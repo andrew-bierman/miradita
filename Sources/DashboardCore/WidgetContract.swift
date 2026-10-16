@@ -103,6 +103,17 @@ public enum WidgetValue: Sendable {
     }
 }
 public enum WidgetIssue: String, Sendable { case unavailable, authentication, unsupported }
+/// Latest domain failure is separate from the last successful measurement.
+public struct WidgetFailedResponse: Sendable {
+    public let issue: WidgetIssue
+    public let reason: String?
+    public let document: SourceDocument?
+    public let receivedAt: Date
+    public let source: String
+}
+
+public enum FailureValuePolicy: Sendable { case preserveProvided, retainLastSuccessful }
+
 public struct WidgetSnapshot: Identifiable, Sendable {
     public var id: String { config.id }
     public let config: WidgetConfig
@@ -111,9 +122,15 @@ public struct WidgetSnapshot: Identifiable, Sendable {
     public let sampledAt: Date?
     public let issue: WidgetIssue?
     public let sourceIsStale: Bool
-    public init(config: WidgetConfig, value: WidgetValue, sampledAt: Date?, issue: WidgetIssue? = nil, sourceIsStale: Bool = false) {
+    public let sourceDocument: SourceDocument?
+    public let failureValuePolicy: FailureValuePolicy
+    public let failedResponse: WidgetFailedResponse?
+    public init(config: WidgetConfig, value: WidgetValue, sampledAt: Date?, issue: WidgetIssue? = nil, sourceIsStale: Bool = false, sourceDocument: SourceDocument? = nil, failedResponse: WidgetFailedResponse? = nil, failureValuePolicy: FailureValuePolicy = .preserveProvided) {
         self.config = config
         self.sourceIsStale = sourceIsStale
+        self.sourceDocument = sourceDocument
+        self.failureValuePolicy = failureValuePolicy
+        self.failedResponse = failedResponse
         if value.family != config.family {
             self.value = .unsupported("Unsupported value for \(config.title)")
             self.issue = .unsupported
@@ -129,7 +146,16 @@ public struct WidgetSnapshot: Identifiable, Sendable {
     }
     /// A failed refresh keeps last-known values and measurement time, scoped to this card.
     public func failing(_ issue: WidgetIssue) -> WidgetSnapshot {
-        WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue, sourceIsStale: sourceIsStale)
+        WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue, sourceIsStale: sourceIsStale, sourceDocument: sourceDocument, failedResponse: failedResponse)
+    }
+    public func retainingSample(after response: WidgetSnapshot, receivedAt: Date) -> WidgetSnapshot {
+        guard let issue = response.issue else { return response }
+        let reason: String?
+        if case .unsupported(let description) = response.value { reason = description } else { reason = nil }
+        return WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue,
+            sourceIsStale: sourceIsStale, sourceDocument: sourceDocument,
+            failedResponse: .init(issue: issue, reason: reason, document: response.sourceDocument,
+                receivedAt: receivedAt, source: response.config.source))
     }
     public func refreshed(value: WidgetValue, sampledAt: Date) -> WidgetSnapshot {
         WidgetSnapshot(config: config, value: value, sampledAt: sampledAt)

@@ -42,6 +42,7 @@ public struct OperationalSource: Codable, Hashable, Identifiable, Sendable {
     public var staleAfter: TimeInterval
     public var freshness: Freshness?
     public var homepage: HomepageBinding?
+    public var homepageBeszel: HomepageBeszelBinding?
     public var rawValue: String { id }
     public var family: WidgetConfig.Family {
         switch presentation { case .statistics: .statistics; case .list: .list; case .health: .health; case .gauges: .gauges; case .timeSeries: .timeSeries }
@@ -49,8 +50,9 @@ public struct OperationalSource: Codable, Hashable, Identifiable, Sendable {
     public var emptyValue: WidgetValue {
         switch presentation { case .statistics: .statistics([]); case .list: .list([]); case .health: .health([]); case .gauges: .gauges([]); case .timeSeries: .timeSeries([]) }
     }
-    public init(id: String, title: String, presentation: Presentation, endpoint: URL, fields: [OperationalField], staleAfter: TimeInterval = 180, freshness: Freshness? = nil, homepage: HomepageBinding? = nil, activity: ActivityBinding? = nil, provenance: SourceProvenance = .live) {
+    public init(id: String, title: String, presentation: Presentation, endpoint: URL, fields: [OperationalField], staleAfter: TimeInterval = 180, freshness: Freshness? = nil, homepage: HomepageBinding? = nil, activity: ActivityBinding? = nil, provenance: SourceProvenance = .live, homepageBeszel: HomepageBeszelBinding? = nil) {
         self.provenance = provenance
+        self.homepageBeszel = homepageBeszel
         self.id = id; self.title = title; self.presentation = presentation; self.endpoint = endpoint; self.fields = fields
         self.staleAfter = staleAfter; self.freshness = freshness; self.homepage = homepage; self.activity = activity
     }
@@ -76,7 +78,8 @@ public struct OperationalSource: Codable, Hashable, Identifiable, Sendable {
             guard presentation == .list, fields.isEmpty, freshness == nil,
                   AgentActivitySummary.validAlias(activity.host) else { throw ConfigurationError.invalid }
         }
-        try DeploymentConfiguration.validateEndpoint(endpoint)
+        try DeploymentConfiguration.validateEndpoint(endpoint, allowsHomepageSystems: homepageBeszel != nil)
+        try homepageBeszel?.validate(source: self)
         if let homepage { guard homepage.index >= 0, homepage.index < 32, !homepage.group.isEmpty, !homepage.service.isEmpty, homepage.group.count <= 120, homepage.service.count <= 120 else { throw ConfigurationError.invalid } }
         if let freshness {
             guard [freshness.stateKey, freshness.ageKey, freshness.freshValue, freshness.staleValue, freshness.authenticationValue].allSatisfy({ !$0.isEmpty && $0.count <= 120 }),
@@ -109,12 +112,12 @@ public struct DeploymentConfiguration: Codable, Sendable {
         guard data.count <= 262_144 else { throw ConfigurationError.invalid }
         return data
     }
-    static func validateEndpoint(_ url: URL) throws {
+    static func validateEndpoint(_ url: URL, allowsHomepageSystems: Bool = false) throws {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               ["https", "http"].contains(parts.scheme?.lowercased() ?? ""),
               let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
               parts.fragment == nil, parts.port.map({ (1...65535).contains($0) }) ?? true,
-              !(parts.queryItems ?? []).contains(where: { !["group", "service", "index"].contains($0.name) }) else { throw ConfigurationError.invalid }
+              !(parts.queryItems ?? []).contains(where: { !(allowsHomepageSystems ? ["group", "service", "index", "endpoint"] : ["group", "service", "index"]).contains($0.name) }) else { throw ConfigurationError.invalid }
         if parts.scheme?.lowercased() == "http" {
             let lower = host.lowercased()
             let components = lower.split(separator: ".", omittingEmptySubsequences: false)

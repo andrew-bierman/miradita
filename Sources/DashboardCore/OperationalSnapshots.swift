@@ -21,6 +21,7 @@ public enum OperationalSnapshots {
     }
 
     public static func decode(_ data: Data, source: OperationalSource, now: Date) -> WidgetSnapshot {
+        if source.homepageBeszel != nil { return HomepageBeszelAdapter.decode(data, source: source, now: now) }
         let values = data.count <= 262_144 ? ((try? JSONDecoder().decode(Scalars.self, from: data).values) ?? [:]) : [:]
         var issue: WidgetIssue? = values.isEmpty ? .unavailable : nil
         var sampledAt: Date?
@@ -40,7 +41,7 @@ public enum OperationalSnapshots {
             }
         }
         func projected(_ field: OperationalField) -> StatisticValue {
-            guard issue == nil, let value = values[field.key] else { return .missing }
+            guard !SourceDocument.isCredentialKey(field.key), issue == nil, let value = values[field.key] else { return .missing }
             switch (field.kind, value) {
             case (.count, .number(let number)) where number.isFinite && number >= 0 && number.rounded(.down) == number: return value
             case (.number, .number(let number)) where number.isFinite: return value
@@ -85,6 +86,6 @@ public enum OperationalSnapshots {
                                  minimum: range.minimum, maximum: range.maximum)
             })
         }
-        return WidgetSnapshot(config: .init(id: source.id, title: source.title, family: source.family, source: "Configured source", staleAfter: source.staleAfter, provenance: source.provenance ?? .live), value: payload, sampledAt: sampledAt, issue: issue, sourceIsStale: stale)
+        return WidgetSnapshot(config: .init(id: source.id, title: source.title, family: source.family, source: "Configured source", staleAfter: source.staleAfter, provenance: source.provenance ?? .live), value: payload, sampledAt: sampledAt, issue: issue, sourceIsStale: stale, sourceDocument: SourceDocument(data: data), failureValuePolicy: .retainLastSuccessful)
     }
 }

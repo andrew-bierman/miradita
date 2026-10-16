@@ -108,8 +108,8 @@ public actor OperationalClient: OperationalProviding {
                             try appendUnsupported(title: name, reason: "Malformed widget: expected an object.")
                             continue
                         }
-                        guard widget["type"] as? String == "customapi" else {
-                            try appendUnsupported(title: name, reason: "Unsupported widget type: only explicitly bound customapi widgets are imported.")
+                        guard let widgetType = widget["type"] as? String, ["customapi", "beszel"].contains(widgetType) else {
+                            try appendUnsupported(title: name, reason: "Unsupported widget type: only explicitly bound customapi and Beszel widgets are imported.")
                             continue
                         }
                         let source = deployment.sources.first {
@@ -126,6 +126,21 @@ public actor OperationalClient: OperationalProviding {
                             continue
                         }
                         guard seen.insert(source.rawValue).inserted else { throw ConfigurationError.invalid }
+                        if widgetType == "beszel" {
+                            guard let provider = source.homepageBeszel,
+                                  let selected = provider.importedFields(widget: widget) else {
+                                try appendUnsupported(title: name, reason: "Homepage Beszel needs a matching typed systems source and systemId, supported version (1 or 2), and known mode-compatible fields.")
+                                continue
+                            }
+                            cards.append(.init(id: source.rawValue, type: "statistics", title: name,
+                                binding: .init(source: source.rawValue, fieldKeys: selected),
+                                notice: "Homepage Beszel systems proxy; authentication stays on Homepage. History is not supplied by this widget. " + normalization))
+                            continue
+                        }
+                        guard source.homepageBeszel == nil else {
+                            try appendUnsupported(title: name, reason: "This customapi widget is bound to a Beszel provider. Correct the source type before importing.")
+                            continue
+                        }
                         let allowed = source.fields.map(\.key)
                         var keys: [String] = [], labels: [String: String] = [:]
                         var translated = 0, unsupported = 0
