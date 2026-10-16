@@ -38,7 +38,7 @@ targets:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         UILaunchScreen: {}
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
   BeszelMobile:
     type: application
     platform: iOS

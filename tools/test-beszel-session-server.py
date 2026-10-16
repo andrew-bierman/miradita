@@ -70,15 +70,19 @@ class Handler(BaseHTTPRequestHandler):
         if kind is None: self.reply(404, {}, 'unknown'); return
         if self.headers.get('Authorization') != TOKEN:
             self.reply(401, {}, kind); return
+        time.sleep(self.server.response_delay)
         self.reply(200, payload(kind), kind)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--duration', type=int, default=600, choices=range(1, 1801), metavar='1..1800')
+    parser.add_argument('--response-delay', type=float, default=0)
     args = parser.parse_args()
+    if not 0 <= args.response_delay <= 5: parser.error('response delay must be between 0 and 5 seconds')
     with HTTPServer(('127.0.0.1', 0), Handler) as server:
         server.counts = Counter()
+        server.response_delay = args.response_delay
         server.timeout = 0.5
         print(json.dumps({'fixture': 'beszel-session-e2e-v1', 'origin': 'http://127.0.0.1:' + str(server.server_port)}), flush=True)
         deadline = time.monotonic() + args.duration

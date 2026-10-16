@@ -145,6 +145,7 @@ struct WidgetCard: View {
             if let configurationNotice {
                 Text(configurationNotice).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
+            if snapshot.failedResponse != nil { Text("Last known sample").font(.caption).foregroundStyle(.orange) }
             if let issue = snapshot.issue {
                 Label(issueText(issue), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 if issue == .authentication {
@@ -152,7 +153,7 @@ struct WidgetCard: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if snapshot.config.family != .unsupported && snapshot.isStale(at: now) { Text(snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : String(localized: "Stale sample", locale: locale)).font(.caption).foregroundStyle(.orange) }
+            if snapshot.failedResponse == nil && snapshot.config.family != .unsupported && snapshot.isStale(at: now) { Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : String(localized: "Stale sample", locale: locale)).font(.caption).foregroundStyle(.orange) }
             switch snapshot.value {
             case .statistics(let statistics):
                 ForEach(statistics) { stat in
@@ -237,7 +238,7 @@ private struct WidgetDetail: View {
                 detailRow {
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : snapshot.isStale(at: presentationDate ?? context.date) ? String(localized: "Stale sample", locale: locale) : String(localized: "Current sample", locale: locale))
+                            Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : snapshot.isStale(at: presentationDate ?? context.date) ? String(localized: "Stale sample", locale: locale) : String(localized: "Current sample", locale: locale))
                             if let date = snapshot.sampledAt {
                                 Text("Sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))")
                             }
@@ -289,6 +290,36 @@ private struct WidgetDetail: View {
                     detailRow { Text(description) }
                 }
             }
+            if let failure = snapshot.failedResponse {
+                Section("Last received failure response") {
+                    detailRow { Text("Showing the last known sample. A subsequent request did not supply a usable measurement.") }
+                    detailRow { Text(failure.reason ?? "The source reported an authentication or availability failure.") }
+                    detailRow { Text("Response received: \(failure.receivedAt.formatted()) — request time, not measurement time") }
+                    if let document = failure.document {
+                        if let reason = document.unavailableReason { detailRow { Text(reason) } }
+                        if let root = document.root {
+                            NavigationLink("Inspect last received failure response") {
+                                SourceValueDetail(title: "Last received failure response", value: root)
+                            }
+                        }
+                    }
+                }
+            }
+            if let document = snapshot.sourceDocument {
+                Section(snapshot.failedResponse == nil ? "Source data" : "Last known sample data") {
+                    detailRow {
+                        Text("Source-provided fields, including values not selected for this card. Types and array order are retained. Credential-named values are hidden. This is the same reported snapshot, not a separate live request.")
+                    }
+                    if let reason = document.unavailableReason {
+                        detailRow { Text(reason) }
+                    }
+                    if let root = document.root {
+                        NavigationLink("Inspect source data") {
+                            SourceValueDetail(title: "Source data", value: root)
+                        }.accessibilityIdentifier("widget-source-data")
+                    }
+                }
+            }
             Button("Back") { dismiss() }.accessibilityIdentifier("widget-detail-back")
         }
         .navigationTitle(snapshot.config.title)
@@ -296,6 +327,46 @@ private struct WidgetDetail: View {
     }
     private func detailRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         WidgetDetailRow(content: content())
+    }
+}
+/// Each container opens a native page; large responses do not create a deeply indented TV row.
+private struct SourceValueDetail: View {
+    let title: String
+    let value: SourceValue
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        List {
+            Section("Source-provided \(value.typeName.lowercased())") {
+                switch value {
+                case .object(let fields):
+                    if fields.isEmpty { WidgetDetailRow(content: Text("Empty object")) }
+                    ForEach(fields.indices, id: \.self) { index in
+                        sourceRow(name: fields[index].name, value: fields[index].value)
+                    }
+                case .array(let values):
+                    if values.isEmpty { WidgetDetailRow(content: Text("Empty array")) }
+                    ForEach(values.indices, id: \.self) { index in
+                        sourceRow(name: "[\(index)]", value: values[index])
+                    }
+                default:
+                    WidgetDetailRow(content: Text(value.displayText))
+                }
+            }
+            Button("Back") { dismiss() }
+        }
+        .navigationTitle(title)
+        .accessibilityIdentifier("source-data-detail")
+    }
+    @ViewBuilder private func sourceRow(name: String, value: SourceValue) -> some View {
+        NavigationLink {
+            SourceValueDetail(title: name, value: value)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(name).font(.headline)
+                Text(value.typeName).font(.caption).foregroundStyle(.secondary)
+                Text(value.displayText).lineLimit(2)
+            }
+        }
     }
 }
 private struct WidgetDetailRow<Content: View>: View {

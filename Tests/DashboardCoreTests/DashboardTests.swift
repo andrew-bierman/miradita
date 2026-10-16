@@ -34,9 +34,9 @@ final class DashboardTests: XCTestCase {
         XCTAssertNil(store.error)
         XCTAssertFalse(store.loading)
     }
-    func testClientRequiresHTTPSOrigin() throws {
+    func testClientAcceptsExplicitHTTPAndHTTPSRootsWithoutEmbeddedIdentity() throws {
         XCTAssertNoThrow(try BeszelClient(baseURL: URL(string: "https://metrics.example.invalid")!))
-        XCTAssertThrowsError(try BeszelClient(baseURL: URL(string: "http://example.com")!))
+        XCTAssertNoThrow(try BeszelClient(baseURL: URL(string: "http://example.com")!))
         XCTAssertThrowsError(try BeszelClient(baseURL: URL(string: "https://metrics.example.invalid@evil.com")!))
     }
 }

@@ -8,31 +8,31 @@ public struct SessionIdentity: Codable, Hashable, Sendable {
     public let version: Int
     public let collection: String
     public init(server: ServerAddress, accountID: String) throws {
+        try self.init(server: server, accountID: accountID, policy: server.url.scheme!)
+    }
+    private init(server: ServerAddress, accountID: String, policy: String) throws {
         guard !accountID.isEmpty, accountID.utf8.count <= 256,
               !accountID.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { throw DashboardError.invalidResponse }
         self.origin = server.url
         self.accountID = accountID
-        self.transportPolicy = server.url.scheme == "https" ? "https" : "developerPrivateIPv4"
+        self.transportPolicy = policy
         self.version = 1
         self.collection = "users"
     }
     public init(origin: URL, accountID: String) throws {
-        let server: ServerAddress
-        #if DEBUG
-        if origin.scheme == "http" { server = try ServerAddress(privateNetwork: origin.absoluteString) }
-        else { server = try ServerAddress(origin.absoluteString) }
-        #else
-        server = try ServerAddress(origin.absoluteString)
-        #endif
-        try self.init(server: server, accountID: accountID)
+        try self.init(server: ServerAddress(origin.absoluteString), accountID: accountID)
     }
     private enum CodingKeys: String, CodingKey { case origin, accountID, transportPolicy, version, collection }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        try self.init(origin: container.decode(URL.self, forKey: .origin), accountID: container.decode(String.self, forKey: .accountID))
-        guard try container.decode(String.self, forKey: .transportPolicy) == transportPolicy,
-              try container.decode(Int.self, forKey: .version) == version,
-              try container.decode(String.self, forKey: .collection) == collection else { throw DashboardError.invalidResponse }
+        let server = try ServerAddress(container.decode(URL.self, forKey: .origin).absoluteString)
+        let policy = try container.decode(String.self, forKey: .transportPolicy)
+        let legacy = policy == "developerPrivateIPv4" && (try? ServerAddress(privateNetwork: server.url.absoluteString)) == server
+        guard policy == server.url.scheme || legacy,
+              try container.decode(Int.self, forKey: .version) == 1,
+              try container.decode(String.self, forKey: .collection) == "users" else { throw DashboardError.invalidResponse }
+        // Preserve old identity bytes/semantics so Keychain selection and deletion stay scoped.
+        try self.init(server: server, accountID: container.decode(String.self, forKey: .accountID), policy: policy)
     }
 }
 
@@ -122,16 +122,7 @@ public protocol SessionTokenStore: Sendable {
         var candidate: BeszelClient?
         do {
             guard let credential = try store.loadSelected() else { return }
-            let server: ServerAddress
-            if credential.identity.origin.scheme == "https" { server = try ServerAddress(credential.identity.origin.absoluteString) }
-            else {
-                #if DEBUG
-                guard credential.identity.transportPolicy == "developerPrivateIPv4" else { throw DashboardError.unsafeURL }
-                server = try ServerAddress(privateNetwork: credential.identity.origin.absoluteString)
-                #else
-                throw DashboardError.unsafeURL
-                #endif
-            }
+            let server = try ServerAddress(credential.identity.origin.absoluteString)
             let next = try clientFactory(server)
             candidate = next
             try await next.restore(credential)

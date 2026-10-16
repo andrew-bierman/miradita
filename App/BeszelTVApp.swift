@@ -1,3 +1,6 @@
+#if AUTH_ACCEPTANCE
+import Darwin
+#endif
 import SwiftUI
 import Charts
 
@@ -105,7 +108,6 @@ struct DashboardView: View {
                         }.font(.caption).padding(.vertical, 12)
                         }.scrollIndicators(.hidden)
                     }
-                    if restoringSession { ProgressView("Restoring saved Beszel sign-in…").accessibilityIdentifier("session-restoring") }
                     if let error = session.error {
                         Label(error, systemImage: "exclamationmark.lock.fill").foregroundStyle(.orange)
                             .accessibilityIdentifier("session-error")
@@ -131,8 +133,6 @@ struct DashboardView: View {
                             .foregroundStyle(.orange).accessibilityIdentifier("dashboard-deployment-error")
                     }
                     if let previewError { Text(previewError).foregroundStyle(.orange) }
-                    if hasHostCards && store.loading { ProgressView("Loading host metrics…") }
-                    if operational.loading && !liveSources.isEmpty { ProgressView("Refreshing Homepage sources…") }
                     if hasHostCards, let error = store.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
@@ -170,6 +170,14 @@ struct DashboardView: View {
                     Text("Select a computer for history • Refreshes every 30 seconds")
                         .font(.caption).foregroundStyle(.secondary)
                 }.padding(DashboardStyle.pagePadding)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if restoringSession || store.loading || operational.loading {
+                    ProgressView(restoringSession ? "Restoring saved sign-in…" : "Refreshing…")
+                        .font(.caption).padding(12).background(.regularMaterial, in: Capsule())
+                        .padding(DashboardStyle.pagePadding)
+                        .allowsHitTesting(false).accessibilityIdentifier("dashboard-refresh-status")
+                }
             }
             .background(GeometryReader { geometry in
                 Color.clear.onAppear { contentWidth = geometry.size.width }
@@ -250,13 +258,13 @@ struct DashboardView: View {
                         .accessibilityIdentifier("connection")
                         .accessibilityHint(session.client == nil ? String(localized: "Sign in to replace computer demo data with Beszel metrics", locale: locale) : String(localized: "Forgets the saved Beszel session. Homepage sources continue refreshing", locale: locale))
                         Button("Refresh", systemImage: "arrow.clockwise") {
+                            guard !store.loading, !operational.loading else { return }
                             Task {
                                 async let hosts: Void = refreshHosts()
                                 async let summaries: Void = operational.refresh(sources: liveSources)
                                 _ = await (hosts, summaries)
                             }
                         }
-                            .disabled(store.loading || operational.loading)
                             #if os(macOS)
                             .keyboardShortcut("r", modifiers: .command)
                             #endif
@@ -270,13 +278,7 @@ struct DashboardView: View {
         if let identity = session.identity {
             // This identity came from the authenticated coordinator/Keychain,
             // never from the nonsecret server-selection preference alone.
-            #if DEBUG
-            if identity.origin.scheme == "http" {
-                selectedServer = try? ServerAddress(privateNetwork: identity.origin.absoluteString)
-            } else { selectedServer = try? ServerAddress(identity.origin.absoluteString) }
-            #else
             selectedServer = try? ServerAddress(identity.origin.absoluteString)
-            #endif
             savedServerOrigin = identity.origin.absoluteString
         }
         if let client = session.client { store.use(client, demo: false) }
@@ -325,6 +327,11 @@ struct DashboardView: View {
             }
             let hosts = store.hosts.filter { card.binding.hostId == nil || card.binding.hostId == $0.id }
             if hosts.isEmpty {
+                if (store.loading || restoringSession), card.binding.hostId == nil {
+                    return (0..<runtimeColumns.count).map { index in
+                        TelevisionCell(id: .init(cardID: card.id, hostID: "pending-\(index)"), card: card)
+                    }
+                }
                 return card.binding.hostId == nil ? [] : [TelevisionCell(id: .init(cardID: card.id, hostID: card.binding.hostId), card: card)]
             }
             return hosts.map { host in
@@ -372,10 +379,14 @@ struct DashboardView: View {
                 }.dashboardCardStyle().accessibilityIdentifier("host-\(host.id)")
                     .accessibilityHint("Opens CPU and memory history")
             }
-            if hosts.isEmpty && card.binding.hostId != nil { Text("Configured host is not visible").foregroundStyle(.orange) }
+            if hosts.isEmpty {
+                if store.loading || restoringSession {
+                    LoadingDashboardCard(title: "Loading computer", compact: card.presentationDensity == .compact)
+                } else if card.binding.hostId != nil { Text("Configured host is not visible").foregroundStyle(.orange) }
+            }
         } else {
             if deployment.configuration.source(id: card.binding.source) != nil && operational.snapshots[card.binding.source] == nil {
-                ProgressView("Loading \(card.title ?? "Homepage")…")
+                LoadingDashboardCard(title: card.title ?? "Loading source", compact: card.presentationDensity == .compact)
             } else {
                 WidgetCard(snapshot: configuredSnapshot(card), now: now, compact: card.presentationDensity == .compact, configurationNotice: card.notice)
             }
@@ -391,8 +402,14 @@ struct DashboardView: View {
         } else if card.type == "list" && card.binding.source == "demo:services" {
             example = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" }
         } else { example = nil }
+        if let example, case .unsupported = example.value {
+            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title,
+                family: .unsupported, source: example.config.source, provenance: example.config.provenance),
+                value: example.value, sampledAt: example.sampledAt, issue: example.issue,
+                sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse)
+        }
         guard let example, example.config.family.rawValue == card.type else {
-            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? (["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported)
+            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? (["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported, sourceDocument: example?.sourceDocument, failedResponse: example?.failedResponse)
         }
         let value: WidgetValue
         if case .statistics(let statistics) = example.value {
@@ -428,10 +445,28 @@ struct DashboardView: View {
                                  minimum: item?.minimum ?? 0, maximum: item?.maximum ?? 1)
             })
         } else { value = example.value }
-        return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale)
+        return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse)
     }
     private func useDemo() { store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true) }
 }
+private struct LoadingDashboardCard: View {
+    let title: String
+    let compact: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(title).font(.title2.bold())
+            ForEach(0..<(compact ? 2 : 3), id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 4).fill(.quaternary).frame(height: 28)
+            }
+            Text("Waiting for first sample").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(DashboardStyle.cardPadding)
+        .frame(maxWidth: .infinity, minHeight: compact ? 180 : 320, alignment: .topLeading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct HostCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -539,7 +574,6 @@ struct ConnectionView: View {
     @Environment(\.locale) private var locale
     let session: BeszelSessionCoordinator
     let connected: (ServerAddress) -> Void
-    private let initialServer: ServerAddress?
     @Environment(\.dismiss) private var dismiss
     @State private var serverText: String
     @State private var email = ""
@@ -551,7 +585,6 @@ struct ConnectionView: View {
     init(server: ServerAddress?, session: BeszelSessionCoordinator, connected: @escaping (ServerAddress) -> Void) {
         self.session = session
         self.connected = connected
-        self.initialServer = server
         _serverText = State(initialValue: server?.url.absoluteString ?? "")
     }
     var body: some View {
@@ -559,12 +592,12 @@ struct ConnectionView: View {
         VStack(alignment: .leading, spacing: 24) {
             Text("Connect to Beszel").font(.largeTitle).bold().accessibilityAddTraits(.isHeader)
             Text("Use your existing Beszel account. Private servers require access to their network.")
-            TextField("HTTPS Beszel server", text: $serverText).autocorrectionDisabled().disabled(working)
+            TextField("Beszel server URL", text: $serverText).autocorrectionDisabled().disabled(working)
                 #if !os(macOS)
                 .textInputAutocapitalization(.never).keyboardType(.URL)
                 #endif
                 .accessibilityIdentifier("beszel-server")
-            Text(initialServer?.url.scheme == "http" ? String(localized: "Private development server. Credentials go to the displayed origin over its private network connection.", locale: locale) : String(localized: "Credentials go only to the HTTPS server shown above. Other sources connect separately.", locale: locale)).font(.callout).foregroundStyle(.secondary)
+            Text((try? ServerAddress(serverText))?.url.scheme == "http" ? String(localized: "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.", locale: locale) : String(localized: "Credentials go only to the server shown above. HTTPS is recommended. Other sources connect separately.", locale: locale)).font(.callout).foregroundStyle(.secondary)
             TextField("Email", text: $email).textContentType(.username)
                 #if !os(macOS)
                 .textInputAutocapitalization(.never)
@@ -587,12 +620,7 @@ struct ConnectionView: View {
                         defer { password = ""; working = false }
                         do {
                             let address: ServerAddress
-                            #if DEBUG
-                            if let initialServer, serverText == initialServer.url.absoluteString { address = initialServer }
-                            else { address = try ServerAddress(serverText) }
-                            #else
                             address = try ServerAddress(serverText)
-                            #endif
                             let previousRevision = session.revision
                             await session.signIn(server: address, email: email, password: password, remember: remember)
                             guard !Task.isCancelled else { return }
@@ -617,6 +645,18 @@ struct ConnectionView: View {
         }.frame(maxWidth: .infinity)
         #if os(macOS)
         .frame(minWidth: 580, minHeight: 480)
+        #endif
+        #if AUTH_ACCEPTANCE
+        .task {
+            // Paired-device test intake only; never compiled into a distribution build.
+            do {
+            if let supplied = try AuthAcceptanceIntake.consume() {
+                serverText = supplied.origin
+                email = supplied.email
+                password = supplied.password
+            } else { error = "Acceptance handoff missing" }
+            } catch { self.error = "Acceptance handoff error \((error as NSError).code)" }
+        }
         #endif
         .onDisappear { loginTask?.cancel(); if working { session.cancelPending() }; password = "" }
     }
@@ -660,19 +700,19 @@ func network(_ value: Double?) -> String { MetricFormatting.network(value) }
 #Preview("Dashboard · Dark") { DashboardView().preferredColorScheme(.dark) }
 #Preview("Dashboard · Accessible text") { DashboardView().environment(\.dynamicTypeSize, .accessibility3) }
 #Preview("Stale card") {
-    HostCard(host: HostSnapshot(id: "preview", name: "Mac Mini", status: "up", sampledAt: .distantPast, cpu: 23, memory: 45, disk: 62, bytesPerSecond: nil, history: []), now: .now, interrupted: false).padding(60)
+    HostCard(host: HostSnapshot(id: "preview", name: "Sample computer", status: "up", sampledAt: .distantPast, cpu: 23, memory: 45, disk: 62, bytesPerSecond: nil, history: []), now: .now, interrupted: false).padding(60)
 }
 
 enum DashboardStyle {
     #if os(tvOS)
-    static let headerLayout = AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+    static var headerLayout: AnyLayout { AnyLayout(HStackLayout(alignment: .top, spacing: 20)) }
     static let pagePadding: CGFloat = 64
     static let cardPadding: CGFloat = 32
     static let spacing: CGFloat = 24
     static let metric = Font.title.weight(.semibold)
     static let minimumCardWidth: CGFloat = 580
     #else
-    static let headerLayout = AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+    static var headerLayout: AnyLayout { AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) }
     static let pagePadding: CGFloat = 24
     static let cardPadding: CGFloat = 20
     static let spacing: CGFloat = 20
@@ -740,6 +780,39 @@ struct TelevisionCardLayout: Layout {
             subview.place(at: CGPoint(x: bounds.minX + CGFloat(visualColumn) * (cellWidth + spacing), y: y),
                           anchor: .topLeading, proposal: ProposedViewSize(width: cellWidth, height: nil))
         }
+    }
+}
+#endif
+
+#if AUTH_ACCEPTANCE
+private enum AuthAcceptanceIntake {
+    struct Profile: Decodable { let origin: String; let email: String; let password: String }
+    static func consume() throws -> Profile? {
+        let file = URL.cachesDirectory.appendingPathComponent("auth-acceptance.json")
+        let descriptor = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard descriptor >= 0 else {
+            if errno == ENOENT { return nil }
+            throw NSError(domain: "AcceptanceOpen", code: 1000 + Int(errno))
+        }
+        defer { close(descriptor) }
+        // Unlink before reading/populating. Failure must never leave a usable plaintext handoff.
+        guard unlink(file.path) == 0 else { throw NSError(domain: "AcceptanceUnlink", code: 2000 + Int(errno)) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size <= 16_384 else { throw DashboardError.invalidResponse }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while data.count <= 16_384 {
+            let count = read(descriptor, &buffer, min(buffer.count, 16_385 - data.count))
+            if count == 0 { break }
+            guard count > 0 else { throw DashboardError.invalidResponse }
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        guard data.count <= 16_384 else { throw DashboardError.invalidResponse }
+        let profile = try JSONDecoder().decode(Profile.self, from: data)
+        _ = try ServerAddress(profile.origin)
+        guard !profile.email.isEmpty, !profile.password.isEmpty else { throw DashboardError.invalidResponse }
+        return profile
     }
 }
 #endif

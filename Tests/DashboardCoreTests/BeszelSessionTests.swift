@@ -204,16 +204,39 @@ private final class SessionStub: URLProtocol, @unchecked Sendable {
         XCTAssertNil(session.client); XCTAssertNil(try storage.loadSelected())
         XCTAssertTrue(session.error?.contains("expired") == true)
     }
+    func testLegacyPrivateIdentityPreservesSelectionAndRejectsDNSPolicyForgery() async throws {
+        let json = #"{"origin":"http://100.64.0.10:8090","accountID":"fixture","transportPolicy":"developerPrivateIPv4","version":1,"collection":"users"}"#
+        let legacy = try JSONDecoder().decode(SessionIdentity.self, from: Data(json.utf8))
+        XCTAssertEqual(legacy.transportPolicy, "developerPrivateIPv4")
+        success()
+        let storage = SessionMemoryStore()
+        let saved = try SessionCredential(identity: legacy, token: "synthetic-token")
+        try storage.save(saved)
+        let restored = coordinator(storage)
+        await restored.restore()
+        XCTAssertEqual(restored.identity, legacy)
+        XCTAssertNotNil(restored.client)
+        SessionStub.set { _ in (401, "{}") }
+        do { try await restored.client?.validateSession(); XCTFail("Expected revoked legacy session") } catch {}
+        await restored.handleAuthenticationFailure()
+        XCTAssertNil(restored.client)
+        XCTAssertNil(try storage.loadSelected(), "Revocation must delete the original legacy selection")
+
+        XCTAssertEqual(try JSONDecoder().decode(SessionIdentity.self, from: JSONEncoder().encode(legacy)), legacy)
+        let forged = json.replacingOccurrences(of: "100.64.0.10", with: "example.invalid")
+        XCTAssertThrowsError(try JSONDecoder().decode(SessionIdentity.self, from: Data(forged.utf8)))
+    }
     func testPrivateOriginRelaunchNeedsNoLaunchArgumentAndIdentityRejectsTampering() async throws {
-        #if DEBUG
-        success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
-        let privateServer = try ServerAddress(privateNetwork: "http://127.0.0.1:8090")
-        await session.signIn(server: privateServer, email: "fixture", password: "synthetic")
-        let relaunched = coordinator(storage); await relaunched.restore()
-        XCTAssertEqual(relaunched.identity?.origin, privateServer.url)
-        #else
-        XCTAssertThrowsError(try ServerAddress("http://127.0.0.1:8090"))
-        #endif
+        for origin in ["http://hub.example.ts.net:8090/", "http://100.64.0.10:8090/"] {
+            success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
+            let supplied = try ServerAddress(origin)
+            await session.signIn(server: supplied, email: "fixture", password: "synthetic")
+            XCTAssertNotNil(session.client)
+            let relaunched = coordinator(storage); await relaunched.restore()
+            XCTAssertEqual(relaunched.identity?.origin, supplied.url)
+            XCTAssertEqual(relaunched.identity?.transportPolicy, "http")
+            XCTAssertNotNil(relaunched.client)
+        }
         let identity = try SessionIdentity(server: ServerAddress("https://EXAMPLE.invalid:443/"), accountID: "a")
         XCTAssertEqual(identity.origin.absoluteString, "https://example.invalid")
         let data = try JSONEncoder().encode(identity)

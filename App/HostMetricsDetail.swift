@@ -294,6 +294,7 @@ struct HostMetricsDetail: View {
         let id: String
         let title: String
         let unit: String
+        var boundedPercentage = true
         let read: (MetricPoint) -> Double?
     }
     private var series: [Series] {
@@ -346,13 +347,18 @@ struct HostMetricsDetail: View {
             add(.filesystems, "filesystem-read:\(id)", String(localized: "\(id) read", locale: locale), "MiB/s", { $0.metrics?.filesystems.first { $0.id == id }?.readBytesPerSecond.map { $0 / 1_048_576 } })
             add(.filesystems, "filesystem-write:\(id)", String(localized: "\(id) write", locale: locale), "MiB/s", { $0.metrics?.filesystems.first { $0.id == id }?.writeBytesPerSecond.map { $0 / 1_048_576 } })
         }
+        for metric in HostMetricChartCatalog.additionalSeries(history: host.history, visibleSectionIDs: Set(sections.map(\.rawValue))) {
+            result.append(Series(id: metric.id,
+                title: metric.sectionID == "battery" ? metric.title : String(localized: String.LocalizationValue(metric.title), locale: locale),
+                unit: metric.unit, boundedPercentage: metric.boundedPercentage, read: metric.read))
+        }
         return result
     }
     private func chartPoints(_ metric: Series) -> [MetricSeriesPoint] {
         MetricSeries.oneMinutePoints(from: host.history, value: metric.read)
     }
     private func chartDomain(_ metric: Series, points: [MetricSeriesPoint]) -> ClosedRange<Double> {
-        if metric.unit == "%" { return 0...100 }
+        if metric.unit == "%", metric.boundedPercentage { return 0...100 }
         let minimum = min(0, points.map(\.value).min() ?? 0)
         let maximum = max(1, points.map(\.value).max() ?? 1)
         let padded = maximum + max(abs(minimum), maximum) * 0.1

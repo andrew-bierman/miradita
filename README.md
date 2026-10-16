@@ -2,7 +2,7 @@
 
 Native configurable monitoring dashboard built with SwiftUI and Swift Charts. tvOS is the first release target; TestFlight comes before App Store submission.
 
-**Development snapshot, not a release candidate.** This initial sanitized baseline predates the current authentication, HTTP/DNS and Settings fixes. Do not use its build success as evidence of real-device readiness. Existing Apple targets outside tvOS are experimental.
+**Development snapshot, not a release candidate.** This snapshot includes the reviewed HTTP/DNS, retention and stable-refresh fixes; View/Edit/Settings integration remains in progress. Do not use its build success as evidence of real-device readiness. Existing Apple targets outside tvOS are experimental.
 
 ## Build and test
 
@@ -34,11 +34,15 @@ Checkboxes describe individual milestones, not blanket integration completion. T
 - [x] [Publish the initial sanitized source privately (#15)](https://github.com/andrew-bierman/miradita/issues/15) — fresh history, private deployment material excluded, baseline `9c948f0`.
 - [x] [Establish generic renderer families and deterministic fixtures (#3)](https://github.com/andrew-bierman/miradita/issues/3) — populated statistics, lists, health, gauges and time-series examples; this is renderer coverage, not full backend parity.
 - [x] [Run the exported baseline's local package checks (#10)](https://github.com/andrew-bierman/miradita/issues/10) — 215 XCTest tests, three explicit opt-in skips, zero failures; seven additional formatting tests passed.
-- [x] [Verify physical authentication and clean restoration in a newer local Release build (#1, #9)](https://github.com/andrew-bierman/miradita/issues/1) — implementation-owner device evidence reports a real-auth test passing in 58.250 seconds and clean restoration in 26.723 seconds. **Local build evidence only:** those changes are not in this published snapshot. This does not close the full auth, persistence or E2E acceptance scope.
+- [x] [Verify physical authentication and clean restoration in a newer local Release build (#1, #9)](https://github.com/andrew-bierman/miradita/issues/1) — implementation-owner device evidence reports a real-auth test passing in 58.250 seconds and clean restoration in 26.723 seconds. **Physical evidence applies to the owner-built normal Release;** this export carries the sanitized implementation. This does not close the full auth, persistence or E2E acceptance scope.
+
+- [x] [Preserve Homepage source data and distinguish failed responses (#4)](https://github.com/andrew-bierman/miradita/issues/4) — typed nested values and source-scoped last-good recovery; selected fields no longer define retained response data. Dynamic field editing and full board parity remain open.
+- [x] [Verify stable refresh on physical TV (#16)](https://github.com/andrew-bierman/miradita/issues/16) — three manual refreshes and 35 seconds across polling showed zero card shift; real two-host detail/back and session relaunch passed in 77.871 seconds. This is not all-day soak acceptance.
+- [x] [Verify updated sanitized export locally (#15)](https://github.com/andrew-bierman/miradita/issues/15) — 242 XCTest cases, three skips, zero failures; seven formatter tests; unsigned Release build passed.
 
 ### Remaining acceptance and partial work
 
-The renderer, fixtures, private publication and local device checks above are completed portions of these open workstreams. Current authenticated fixes still need a reviewed, sanitized source transfer. No full-platform or release-ready claim follows from these milestones.
+The renderer, fixtures, private publication and local device checks above are completed portions of these open workstreams. Further field discovery, Settings and provider parity work remains active. No full-platform or release-ready claim follows from these milestones.
 
 - [ ] [Fix real authentication and self-hosted HTTP/DNS setup](https://github.com/andrew-bierman/miradita/issues/1) — release blocker
 - [ ] [Inventory and close Beszel field, chart and history gaps](https://github.com/andrew-bierman/miradita/issues/2) — release
@@ -56,4 +60,8 @@ The renderer, fixtures, private publication and local device checks above are co
 - [ ] [Evaluate Homarr, Home Assistant and Android after v1](https://github.com/andrew-bierman/miradita/issues/14) — future
 - [ ] [Maintain sanitized source and reproducible CI baseline](https://github.com/andrew-bierman/miradita/issues/15) — release
 
-CI is configured but the [initial hosted run failed](https://github.com/andrew-bierman/miradita/actions/runs/38952163748). Its package-contract step passed; the unsigned tvOS Release build failed. Hosted CI acceptance remains pending under #15; local package passes are separate evidence.
+The previous [hosted run failed](https://github.com/andrew-bierman/miradita/actions/runs/38952163748). Its package step passed; the older compiler rejected a shared AnyLayout static value. This checkpoint uses computed layouts. A new hosted run must verify that fix; local passes remain separate evidence.
+
+## Provider and presentation contract
+
+Provider adapters preserve supported relevant source data within explicit resource/pagination/history bounds. Typed descriptors carry known semantics, units and availability, with safe forward-compatible unknowns. Persisted presentation configuration selects fields/charts/density; compact defaults must not determine data fetched or retained. Credentials are excluded from field catalogs and raw display. The source inspector is a fallback, not completion of field discovery/customization. [Canonical checkbox ledger](https://github.com/andrew-bierman/miradita/issues/19).

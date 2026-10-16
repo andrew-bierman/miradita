@@ -5,7 +5,10 @@ public struct ServerAddress: Equatable, Sendable {
     public let url: URL
 
     public init(_ text: String) throws {
-        url = try Self.origin(text, scheme: "https")
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let scheme = URLComponents(string: trimmed)?.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { throw DashboardError.unsafeURL }
+        url = try Self.origin(trimmed, scheme: scheme)
     }
 
     #if DEBUG
@@ -17,7 +20,9 @@ public struct ServerAddress: Equatable, Sendable {
         return try? ServerAddress(privateNetwork: arguments[index + 1])
     }
 
-    /// Preview-only HTTP access to explicitly injected private IPv4 origins.
+    #endif
+
+    /// Legacy private-origin validation for saved development identities.
     /// DNS names are excluded: their resolution cannot establish a private boundary.
     public init(privateNetwork text: String) throws {
         let origin = try Self.origin(text, scheme: "http")
@@ -37,7 +42,6 @@ public struct ServerAddress: Equatable, Sendable {
         guard isPrivate else { throw DashboardError.unsafeURL }
         url = origin
     }
-    #endif
 
     private static func origin(_ text: String, scheme: String) throws -> URL {
         guard !text.isEmpty,

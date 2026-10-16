@@ -835,14 +835,14 @@
         }
       }
     },
-    "Credentials go only to the HTTPS server shown above. Other sources connect separately.": {
+    "Credentials go only to the server shown above. HTTPS is recommended. Other sources connect separately.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Credentials go only to the HTTPS server shown above. Other sources connect separately."
+            "value": "Credentials go only to the server shown above. HTTPS is recommended. Other sources connect separately."
           }
         }
       }
@@ -1320,14 +1320,14 @@
         }
       }
     },
-    "HTTPS Beszel server": {
+    "Beszel server URL": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HTTPS Beszel server"
+            "value": "Beszel server URL"
           }
         }
       }
@@ -1888,14 +1888,14 @@
         }
       }
     },
-    "Private development server. Credentials go to the displayed origin over its private network connection.": {
+    "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Private development server. Credentials go to the displayed origin over its private network connection."
+            "value": "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended."
           }
         }
       }
@@ -2663,14 +2663,14 @@
         }
       }
     },
-    "Use an HTTPS server root without credentials, paths, queries or fragments.": {
+    "Use an HTTP or HTTPS server root without credentials, paths, queries or fragments.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use an HTTPS server root without credentials, paths, queries or fragments."
+            "value": "Use an HTTP or HTTPS server root without credentials, paths, queries or fragments."
           }
         }
       }

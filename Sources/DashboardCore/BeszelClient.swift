@@ -16,6 +16,7 @@ public actor BeszelClient: DashboardProvider {
     public init(server: ServerAddress) throws {
         self.baseURL = server.url
         let config = URLSessionConfiguration.ephemeral
+        config.tlsMinimumSupportedProtocolVersion = .TLSv12
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil

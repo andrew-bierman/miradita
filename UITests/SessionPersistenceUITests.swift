@@ -21,7 +21,7 @@ final class SessionPersistenceUITests: XCTestCase {
         let fixtureArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                 "-dashboard.configuration.v1", "fixture-only",
                                 "-dashboard.deployment.v1", "fixture-only"]
-        app.launchArguments = fixtureArguments + ["--private-beszel-origin", origin]
+        app.launchArguments = fixtureArguments
         app.launch()
         // Recover only this fixture after an interrupted prior test; never touch another account.
         if app.buttons["host-sessionfixture1"].waitForExistence(timeout: 5) {
@@ -38,13 +38,19 @@ final class SessionPersistenceUITests: XCTestCase {
             app.terminate()
         }
         XCTAssertTrue(app.buttons["connection"].isEnabled)
-        for _ in 0..<4 { XCUIRemote.shared.press(.right) }
-        XCUIRemote.shared.press(.up)
-        if !app.buttons["connection"].hasFocus { XCUIRemote.shared.press(.left) }
-        XCTAssertTrue(app.buttons["connection"].hasFocus)
+        focus(app.buttons["connection"], in: app)
+        guard app.buttons["connection"].hasFocus else { throw NSError(domain: "SessionUITest", code: 3) }
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.textFields["beszel-server"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["beszel-server"].value as? String, origin)
+        guard app.textFields["beszel-server"].waitForExistence(timeout: 5) else { throw NSError(domain: "SessionUITest", code: 4) }
+        // Use normal user entry, replacing only a previous loopback fixture URL.
+        let previous = app.textFields["beszel-server"].value as? String ?? ""
+        let existingFixture = previous.hasPrefix("http://127.0.0.1:")
+        guard existingFixture || previous.isEmpty || previous == "Beszel server URL" else {
+            throw XCTSkip("Isolated simulator contains an unrelated server selection")
+        }
+        let erase = String(repeating: XCUIKeyboardKey.delete.rawValue, count: existingFixture ? previous.count : 0)
+        try enter(erase + origin + "/", into: app.textFields["beszel-server"], app: app)
+        XCTAssertEqual(app.textFields["beszel-server"].value as? String, origin + "/")
         try enter("session-e2e@example.invalid", into: app.textFields["Beszel account email"], app: app)
         try enter("synthetic-test-only", into: app.secureTextFields["Password"], app: app)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "remember-beszel-session").firstMatch.exists)
@@ -56,6 +62,22 @@ final class SessionPersistenceUITests: XCTestCase {
         XCTAssertEqual(signedIn["auth_200"], 1)
         let firstSystems = signedIn["systems_200", default: 0]
         XCTAssertGreaterThan(firstSystems, 0)
+
+        if environment["BESZELTV_REFRESH_LAYOUT_CHECK"] == "1" {
+            let refresh = app.buttons["Refresh"]
+            focus(refresh, in: app)
+            XCTAssertTrue(refresh.hasFocus)
+            let host = app.buttons["host-sessionfixture1"]
+            let restingFrame = host.frame
+            XCUIRemote.shared.press(.select)
+            let refreshingFrame = host.frame
+            print("REFRESH_GEOMETRY beforeY=\(restingFrame.minY) duringY=\(refreshingFrame.minY)")
+            XCTAssertEqual(refreshingFrame.minY, restingFrame.minY, accuracy: 1, "Refreshing must not move existing computer cards")
+            XCTAssertTrue(refresh.hasFocus, "Loading must not remove the focused refresh control")
+            let busy = app.descendants(matching: .any).matching(identifier: "dashboard-refresh-status").firstMatch
+            XCTAssertTrue(busy.wait(for: \.exists, toEqual: false, timeout: 15))
+            XCTAssertEqual(host.frame.minY, restingFrame.minY, accuracy: 1)
+        }
 
         app.terminate()
         app.launchArguments = fixtureArguments // No origin, login or token injected.
@@ -74,6 +96,91 @@ final class SessionPersistenceUITests: XCTestCase {
         XCTAssertEqual(app.buttons["connection"].label, "Connect")
         let afterForget = try await counters(origin)
         XCTAssertEqual(afterForget["auth_200"], 1)
+    }
+
+    /// Opt-in paired-device acceptance. Credentials enter inside the app, never XCTest.
+    @MainActor func testRealAccountRemoteSubmitHistoryAndRestoration() throws {
+        guard ProcessInfo.processInfo.environment["BESZELTV_REAL_ACCEPTANCE"] == "1" else {
+            throw XCTSkip("Requires explicit paired-device acceptance setup and disabled attachments")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch() // Preserve all personal preferences and source configuration.
+        let connection = app.buttons["connection"]
+        guard connection.waitForExistence(timeout: 20) else { throw NSError(domain: "RealAcceptance", code: 1) }
+        let restoreOnly = ProcessInfo.processInfo.environment["BESZELTV_REAL_RESTORE_ONLY"] == "1"
+        if restoreOnly {
+            guard connection.wait(for: \.label, toEqual: "Disconnect and forget", timeout: 30) else {
+                throw NSError(domain: "RealAcceptance", code: 8)
+            }
+        } else {
+            guard connection.label == "Connect" else { throw NSError(domain: "RealAcceptance", code: 9) }
+            focus(connection, in: app)
+            guard connection.hasFocus else { throw NSError(domain: "RealAcceptance", code: 2) }
+            XCUIRemote.shared.press(.select)
+            let submit = app.buttons["sign-in-submit"]
+            guard submit.waitForExistence(timeout: 10), submit.wait(for: \.isEnabled, toEqual: true, timeout: 10) else {
+                let stages = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Acceptance handoff'"))
+                for index in 0..<stages.count { print(stages.element(boundBy: index).label) }
+                throw NSError(domain: "RealAcceptance", code: 3)
+            }
+            focus(submit, in: app)
+            guard submit.hasFocus else { throw NSError(domain: "RealAcceptance", code: 4) }
+            XCUIRemote.shared.press(.select)
+        }
+        let hosts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'host-' AND NOT identifier BEGINSWITH 'host-fixture-'") )
+        guard hosts.firstMatch.waitForExistence(timeout: 30) else { throw NSError(domain: "RealAcceptance", code: 5) }
+        XCTAssertEqual(hosts.count, 2, "Expected two real computer cards")
+        XCTAssertEqual(connection.label, "Disconnect and forget")
+        if ProcessInfo.processInfo.environment["BESZELTV_REAL_REFRESH_CHECK"] == "1" {
+            let refresh = app.buttons["Refresh"]
+            focus(refresh, in: app)
+            XCTAssertTrue(refresh.hasFocus)
+            let baseline = hosts.firstMatch.frame.minY
+            var largestShift: CGFloat = 0
+            for _ in 0..<3 {
+                XCUIRemote.shared.press(.select)
+                largestShift = max(largestShift, abs(hosts.firstMatch.frame.minY - baseline))
+                XCTAssertTrue(refresh.hasFocus)
+                let busy = app.descendants(matching: .any).matching(identifier: "dashboard-refresh-status").firstMatch
+                XCTAssertTrue(busy.wait(for: \.exists, toEqual: false, timeout: 20))
+            }
+            // Observe across the production 30-second polling interval without injecting data.
+            for _ in 0..<35 {
+                Thread.sleep(forTimeInterval: 1)
+                largestShift = max(largestShift, abs(hosts.firstMatch.frame.minY - baseline))
+                XCTAssertTrue(refresh.hasFocus)
+            }
+            print("PHYSICAL_REFRESH maxCardShift=\(largestShift) manualRefreshes=3 observationSeconds=35")
+            XCTAssertLessThanOrEqual(largestShift, 1)
+        }
+        for index in 0..<2 {
+            let host = hosts.element(boundBy: index)
+            focus(host, in: app)
+            guard host.hasFocus else { throw NSError(domain: "RealAcceptance", code: 6) }
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.staticTexts["BESZEL HISTORY"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["CPU & memory • Latest 60 samples"].exists)
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(host.wait(for: \.hasFocus, toEqual: true, timeout: 5))
+        }
+        XCUIRemote.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(hosts.firstMatch.waitForExistence(timeout: 15))
+        app.terminate(); app.launch()
+        XCTAssertTrue(hosts.firstMatch.waitForExistence(timeout: 30), "Real app Keychain must restore without another credential entry")
+        XCTAssertEqual(connection.label, "Disconnect and forget")
+        XCTAssertEqual(hosts.count, 2)
+        if ProcessInfo.processInfo.environment["BESZELTV_REAL_FORGET"] == "1" {
+            focus(connection, in: app)
+            guard connection.hasFocus else { throw NSError(domain: "RealAcceptance", code: 7) }
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 15))
+            app.terminate(); app.launch()
+            XCTAssertEqual(connection.label, "Connect")
+            XCTAssertFalse(hosts.firstMatch.exists)
+        }
+        // Leave the app visible; no screenshots, text injection, or private AX dumps.
     }
 
     @MainActor

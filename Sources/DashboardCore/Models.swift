@@ -36,7 +36,7 @@ public enum DashboardError: Error, LocalizedError, Equatable {
         case .authentication: String(localized: "Sign-in required or expired. Connect again with your existing Beszel account.")
         case .unavailable: String(localized: "Server unreachable. Check your connection; retrying automatically.")
         case .invalidResponse: String(localized: "The hub returned an unsupported response.")
-        case .unsafeURL: String(localized: "Use an HTTPS server root without credentials, paths, queries or fragments.")
+        case .unsafeURL: String(localized: "Use an HTTP or HTTPS server root without credentials, paths, queries or fragments.")
         case .transport(let code):
             if code == URLError.appTransportSecurityRequiresSecureConnection.rawValue {
                 "Connection blocked by this build's transport security policy (Network -1022). Use HTTPS or contact the developer."
