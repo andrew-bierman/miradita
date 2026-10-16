@@ -1,0 +1,10 @@
+{
+  "page": 1, "perPage": 500, "totalPages": 1, "totalItems": 2,
+  "items": [
+    {"id": "synthetic-alpha", "name": "DEMO Server", "status": "up", "updated": "2026-10-16 12:00:00.000Z",
+     "info": {"cpu": 0, "mp": 42, "dp": 25, "bb": 2048, "u": 86400, "v": "synthetic", "la": [0.5, 0.25, 0.1], "futureMetric": null},
+     "extensions": {"counter": 9007199254740993, "enabled": true, "disks": [{"name": "DEMO volume", "used": 128}], "token": "synthetic-redaction-marker"}},
+    {"id": "synthetic-beta", "name": "DEMO Workstation", "status": "down", "updated": "2026-10-16 11:59:00.000Z", "info": {"cpu": null, "mp": 50, "dp": 30, "bb": 0}}
+  ],
+  "syntheticProvenance": "Hand-authored contract fixture; not a live Homepage capture"
+}

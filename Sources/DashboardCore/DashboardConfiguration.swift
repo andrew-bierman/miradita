@@ -9,8 +9,10 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         public var id: String
         public var title: String
         public var cardIDs: [String]
-        public init(id: String, title: String, cardIDs: [String]) {
-            self.id = id; self.title = title; self.cardIDs = cardIDs
+        /// Position in the original import snapshot, not in a future remote response.
+        public var sourcePath: SourceFieldPath?
+        public init(id: String, title: String, cardIDs: [String], sourcePath: SourceFieldPath? = nil) {
+            self.id = id; self.title = title; self.cardIDs = cardIDs; self.sourcePath = sourcePath
         }
     }
     public struct Binding: Codable, Equatable, Sendable {
@@ -64,14 +66,17 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
     public var columns: Int
     public var cards: [Card]
     public var sections: [Section]?
+    public var importEvidence: BoardImportEvidence?
     /// A read-only projection: loading a legacy board never migrates its saved bytes.
     public var orderedSections: [Section] {
         sections ?? [.init(id: "dashboard", title: title, cardIDs: cards.map(\.id))]
     }
-    public init(version: Int = 1, title: String, columns: Int = 2, cards: [Card], sections: [Section]? = nil) {
-        self.version = version; self.title = title; self.columns = columns; self.cards = cards; self.sections = sections
+    public init(version: Int = 1, title: String, columns: Int = 2, cards: [Card], sections: [Section]? = nil, importEvidence: BoardImportEvidence? = nil) {
+        self.version = version; self.title = title; self.columns = columns; self.cards = cards; self.sections = sections; self.importEvidence = importEvidence
     }
+    /// Network/native-layout budget stays separate from the local evidence envelope.
     public static let maximumBytes = 262_144
+    public static let maximumStoredBytes = maximumBytes + BoardImportEvidence.maximumBytes + 1_024
     public static let standard = DashboardConfiguration(title: "At a glance", cards: [.init(id: "computers", type: "hosts", binding: .init(source: "beszel"))])
     public static let showcase = DashboardConfiguration(title: "Home overview", cards: standard.cards + [
         .init(id: "books", type: "statistics", title: "Audiobooks", binding: .init(source: "demo:audiobookshelf"), compact: true),
@@ -79,6 +84,12 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         .init(id: "services", type: "list", binding: .init(source: "demo:services"))
     ])
     public func validated() throws -> Self {
+        try importEvidence?.validated()
+        var layoutOnly = self
+        layoutOnly.importEvidence = nil
+        let budgetEncoder = JSONEncoder()
+        budgetEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard try budgetEncoder.encode(layoutOnly).count <= Self.maximumBytes else { throw ConfigurationError.tooLarge }
         guard version == 1, (1...4).contains(columns), !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 120,
               cards.count <= 32, Set(cards.map(\.id)).count == cards.count else { throw ConfigurationError.invalid }
         if let sections {
@@ -103,8 +114,12 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         return self
     }
     public static func decode(_ data: Data) throws -> Self {
-        guard data.count <= maximumBytes else { throw ConfigurationError.tooLarge }
-        do { return try JSONDecoder().decode(Self.self, from: data).validated() }
+        guard data.count <= maximumStoredBytes else { throw ConfigurationError.tooLarge }
+        do {
+            let candidate = try JSONDecoder().decode(Self.self, from: data)
+            guard data.count <= maximumBytes || candidate.importEvidence != nil else { throw ConfigurationError.tooLarge }
+            return try candidate.validated()
+        }
         catch let error as ConfigurationError { throw error }
         catch { throw ConfigurationError.invalid }
     }
@@ -112,8 +127,15 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         _ = try validated()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(self)
-        guard data.count <= Self.maximumBytes else { throw ConfigurationError.tooLarge }
-        return data
+        if data.count <= Self.maximumStoredBytes { return data }
+        // Pretty-print nesting can expand independently valid evidence. Keep the layout and
+        // save a visible unavailable receipt instead of silently dropping part of its tree.
+        guard let evidence = importEvidence else { throw ConfigurationError.tooLarge }
+        var receiptOnly = self
+        receiptOnly.importEvidence = evidence.unavailable("Original import evidence exceeds the combined local storage budget after encoding. No partial board or report was saved. Re-preview the source to inspect it.")
+        let receipt = try encoder.encode(receiptOnly)
+        guard receipt.count <= Self.maximumStoredBytes else { throw ConfigurationError.tooLarge }
+        return receipt
     }
 }
 public enum ConfigurationError: LocalizedError {
@@ -123,7 +145,7 @@ public enum ConfigurationError: LocalizedError {
         switch self {
         case .featureUnavailable(let reason): reason
         case .invalid: String(localized: "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs.")
-        case .tooLarge: String(localized: "Configuration exceeds the 256 KB limit.")
+        case .tooLarge: String(localized: "Configuration exceeds its supported size limit.")
         case .download: String(localized: "Could not load configuration. Use an HTTPS URL without credentials, query, or fragment. Redirects are not accepted.")
         }
     }
@@ -157,20 +179,22 @@ public enum ConfigurationError: LocalizedError {
         do {
             let candidate = try Self.preview(data, policy: policy)
             let canonical = try candidate.encoded()
+            let saved = try DashboardConfiguration.decode(canonical)
             defaults.set(canonical, forKey: Self.storageKey)
-            configuration = candidate; error = nil
+            configuration = saved; error = nil
             return true
         } catch { self.error = (error as? ConfigurationError ?? .invalid).localizedDescription; return false }
     }
     /// Validates an import for review without changing the saved dashboard.
     public static func preview(_ data: Data, policy: CapabilityPolicy = .current) throws -> DashboardConfiguration {
         do {
-            guard data.count <= DashboardConfiguration.maximumBytes else { throw ConfigurationError.tooLarge }
+            guard data.count <= DashboardConfiguration.maximumStoredBytes else { throw ConfigurationError.tooLarge }
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let candidate: DashboardConfiguration
             if object?["version"] != nil {
                 candidate = try DashboardConfiguration.decode(data)
             } else {
+                guard data.count <= DashboardConfiguration.maximumBytes else { throw ConfigurationError.tooLarge }
                 guard policy.allows(.homarrImport) else {
                     throw ConfigurationError.featureUnavailable("Homarr import is unavailable in this build. Existing native configurations are preserved.")
                 }

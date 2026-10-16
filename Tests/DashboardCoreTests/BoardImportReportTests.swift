@@ -12,7 +12,9 @@ final class BoardImportReportTests: XCTestCase {
     func testPreviewPreservesCandidateAndAccountsForEachMapping() throws {
         let data = Data(board.utf8)
         let preview = try OperationalClient.decodeConfiguredBoardPreview(data, deployment: deployment)
-        XCTAssertEqual(preview.configuration, try OperationalClient.decodeConfiguredBoard(data, deployment: deployment))
+        var layoutOnly = preview.configuration
+        layoutOnly.importEvidence = nil
+        XCTAssertEqual(layoutOnly, try OperationalClient.decodeConfiguredBoard(data, deployment: deployment))
         let mappings = preview.report.entries.filter { $0.path.components.count == 7 }
         XCTAssertEqual(mappings.map(\.outcome), [.applied, .translated, .unsupported, .unsupported])
         XCTAssertTrue(preview.report.entries.contains { $0.reason.contains("Unknown mapping property") })
@@ -47,7 +49,9 @@ final class BoardImportReportTests: XCTestCase {
         XCTAssertNil(preview.document.root)
         XCTAssertNotNil(preview.document.unavailableReason)
         XCTAssertNotNil(preview.report.unavailableReason)
-        XCTAssertEqual(preview.configuration, try OperationalClient.decodeConfiguredBoard(data, deployment: deployment))
+        var layoutOnly = preview.configuration
+        layoutOnly.importEvidence = nil
+        XCTAssertEqual(layoutOnly, try OperationalClient.decodeConfiguredBoard(data, deployment: deployment))
     }
     func testURLValuesAreHiddenUnderUnknownKeysAndArrays() throws {
         let raw = #"{"siteMonitor":"private-host","unknown":"https://user:pass@example.test/path?token=secret","items":["prefix https://example.test/?key=secret",{"other":"//user:pass@example.test/path"}],"safe":"Queue ready"}"#

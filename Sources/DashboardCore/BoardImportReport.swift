@@ -1,6 +1,5 @@
 import Foundation
 
-/// Transient import evidence. Deliberately not Codable: never persist raw source configuration.
 public enum BoardImportPreviewError: LocalizedError {
     case ambiguousObjectKeys
     public var errorDescription: String? {
@@ -8,6 +7,7 @@ public enum BoardImportPreviewError: LocalizedError {
     }
 }
 
+/// Transient preview. Persist only the bounded, redacted BoardImportEvidence projection.
 public struct BoardImportPreview: Sendable {
     public let configuration: DashboardConfiguration
     public let report: BoardImportReport
@@ -51,15 +51,20 @@ public struct BoardImportReport: Sendable {
             guard let number = (try? JSONSerialization.jsonObject(with: Data(token.utf8), options: [.fragmentsAllowed])) as? NSNumber else { return nil }
             return number.stringValue
         }
-        func visit(_ groups: SourceValue, _ path: [SourceFieldPath.Component]) {
+        func visit(_ groups: SourceValue, _ path: [SourceFieldPath.Component], ancestorNames: [String] = []) {
             guard case .array(let groups) = groups else { return }
             for (groupIndex, group) in groups.enumerated() {
                 let groupPath = path + [.index(groupIndex)]
                 let groupFields = object(group)
-                record(groupPath, .normalized, "Group ancestry and array order are retained here; native sections are flat. Empty groups do not create cards.")
+                let names = ancestorNames + [string(groupFields, "name") ?? ""]
+                let indices = groupPath.compactMap { component -> Int? in
+                    if case .index(let index) = component { return index }; return nil
+                }
+                let layout = try? HomepageLayoutProjection.group(names: names, indices: indices)
+                record(groupPath, .normalized, layout?.titleNotice ?? "Group ancestry is retained in section labels and typed source locations; native sections remain flat and preserve source order. Empty groups remain in the source evidence but do not create cards.")
                 for field in groupFields where field.name != "services" && field.name != "groups" {
                     record(groupPath + [.key(field.name)], field.name == "name" ? .applied : .retainedForInspection,
-                           field.name == "name" ? "Used as a native section title when the group contains cards." : "Group metadata is inspectable but not applied to the native layout.")
+                           field.name == "name" ? "Used in the native section breadcrumb when the group contains cards; the exact group remains at its typed source location." : "Group metadata is inspectable but not applied to the native layout.")
                 }
                 if case .array(let services) = value(groupFields, "services") {
                     for (serviceIndex, service) in services.enumerated() {
@@ -133,7 +138,7 @@ public struct BoardImportReport: Sendable {
                         }
                     }
                 }
-                if let nested = value(groupFields, "groups") { visit(nested, groupPath + [.key("groups")]) }
+                if let nested = value(groupFields, "groups") { visit(nested, groupPath + [.key("groups")], ancestorNames: names) }
             }
         }
         if let root = document.root { visit(root, []) }
@@ -157,7 +162,8 @@ extension SourceDocument {
             case .array(let values): return .array(values.map(redact))
             case .string(let text):
                 // Also catches embedded URLs under unfamiliar keys and in arrays.
-                let hasURL = text.range(of: #"[A-Za-z][A-Za-z0-9+.-]*://|(^|\s)//[^\s]+"#, options: .regularExpression) != nil
+                let hasURL = text.contains("://") || (text.contains("//") &&
+                    text.range(of: #"(^|\s)//[^\s]+"#, options: .regularExpression) != nil)
                 return hasURL ? .redacted : value
             default: return value
             }

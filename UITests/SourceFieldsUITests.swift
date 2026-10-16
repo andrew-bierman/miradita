@@ -72,7 +72,7 @@ final class SourceFieldsUITests: XCTestCase {
 
 
     /// Synthetic HTTP import preview; cancel must leave the persisted board intact.
-    @MainActor func testHomepageImportReportCancelPreservesLayout() async throws {
+    @MainActor func testHomepageImportReportCancelAndSavedEvidenceSurviveRelaunch() async throws {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false
         let environment = ProcessInfo.processInfo.environment
@@ -128,8 +128,49 @@ final class SourceFieldsUITests: XCTestCase {
         try select(app, "settings-advanced")
         XCTAssertTrue(savedTitle.waitForExistence(timeout: 5))
         XCTAssertTrue(savedTitle.label.contains("Import acceptance unchanged"))
+
+        // Apply only in this disposable layout, then verify the saved source evidence
+        // through native Settings after a normal process relaunch.
+        try select(app, "configuration-homepage")
+        XCTAssertTrue(candidate.waitForExistence(timeout: 15))
+        try select(app, "configuration-use-preview")
+        XCTAssertTrue(app.buttons["configuration-saved-import"].waitForExistence(timeout: 5))
+        app.terminate(); app.launchArguments = baseArguments; app.launch()
+        XCTAssertTrue(app.buttons.matching(identifier: "widget-field-lab").firstMatch.waitForExistence(timeout: 15))
+        XCUIRemote.shared.press(.menu)
+        try select(app, "dashboard-settings-open")
+        try select(app, "settings-advanced")
+        try select(app, "configuration-saved-import")
+        try select(app, "import-original-board")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "source-data-detail").firstMatch.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        try select(app, "import-report-close")
+        XCTAssertTrue(app.buttons["configuration-saved-import"].waitForExistence(timeout: 5))
         #else
         throw XCTSkip("Synthetic board-preview test requires a disposable DEBUG simulator")
+        #endif
+    }
+
+    @MainActor func testCaptureSavedImportEvidence() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else {
+            throw XCTSkip("Requires the previously seeded disposable synthetic simulator")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication(); app.launchArguments = baseArguments; app.launch()
+        XCUIRemote.shared.press(.menu)
+        try select(app, "dashboard-settings-open")
+        try select(app, "settings-advanced")
+        XCTAssertTrue(app.buttons["configuration-saved-import"].waitForExistence(timeout: 5))
+        let setup = XCTAttachment(screenshot: app.screenshot()); setup.name = "Synthetic saved import Settings"; setup.lifetime = .keepAlways; add(setup)
+        try select(app, "configuration-saved-import")
+        XCTAssertTrue(app.buttons["import-original-board"].waitForExistence(timeout: 5))
+        let report = XCTAttachment(screenshot: app.screenshot()); report.name = "Synthetic saved import coverage"; report.lifetime = .keepAlways; add(report)
+        try select(app, "import-original-board")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "source-data-detail").firstMatch.waitForExistence(timeout: 5))
+        let document = XCTAttachment(screenshot: app.screenshot()); document.name = "Synthetic saved source document"; document.lifetime = .keepAlways; add(document)
+        #else
+        throw XCTSkip("Synthetic import captures require a disposable DEBUG simulator")
         #endif
     }
 

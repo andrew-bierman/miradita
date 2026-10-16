@@ -75,9 +75,11 @@ public actor OperationalClient: OperationalProviding {
         let configuration = try decodeConfiguredBoard(data, deployment: deployment)
         let original = SourceDocument(data: data)
         guard !original.hasDuplicateObjectKeys else { throw BoardImportPreviewError.ambiguousObjectKeys }
-        return BoardImportPreview(configuration: configuration,
-            report: BoardImportReport.homepage(document: original, deployment: deployment),
-            document: original.redactedForBoardInspection())
+        let report = BoardImportReport.homepage(document: original, deployment: deployment)
+        let document = original.redactedForBoardInspection()
+        var candidate = configuration
+        candidate.importEvidence = BoardImportEvidence(document: document, report: report, cardIDs: candidate.cards.map(\.id))
+        return BoardImportPreview(configuration: candidate, report: report, document: document)
     }
 
     static func decodeConfiguredBoard(_ data: Data, deployment: DeploymentConfiguration) throws -> DashboardConfiguration {
@@ -97,11 +99,13 @@ public actor OperationalClient: OperationalProviding {
             cards.append(.init(id: "homepage-unsupported-\(cards.count)", type: "unsupported", title: title,
                 binding: .init(source: "homepage:unsupported"), notice: reason + " " + normalization))
         }
-        func visit(_ groups: [[String: Any]], depth: Int) throws {
+        func visit(_ groups: [[String: Any]], depth: Int, ancestorNames: [String] = [], ancestorIndices: [Int] = []) throws {
             guard depth <= 8 else { throw ConfigurationError.invalid }
-            for group in groups {
+            for (groupIndex, group) in groups.enumerated() {
                 guard let groupName = group["name"] as? String,
                       let services = group["services"] as? [[String: Any]] else { throw ConfigurationError.invalid }
+                let names = ancestorNames + [groupName]
+                let indices = ancestorIndices + [groupIndex]
                 let sectionID = "homepage-group-\(groupOrdinal)"
                 groupOrdinal += 1
                 let firstCard = cards.count
@@ -189,11 +193,12 @@ public actor OperationalClient: OperationalProviding {
                     }
                 }
                 if cards.count > firstCard {
-                    sections.append(.init(id: sectionID, title: groupName, cardIDs: cards[firstCard...].map(\.id)))
+                    let layout = try HomepageLayoutProjection.group(names: names, indices: indices)
+                    sections.append(.init(id: sectionID, title: layout.title, cardIDs: cards[firstCard...].map(\.id), sourcePath: layout.sourcePath))
                 }
                 if let rawNested = group["groups"] {
                     guard let nested = rawNested as? [[String: Any]] else { throw ConfigurationError.invalid }
-                    try visit(nested, depth: depth + 1)
+                    try visit(nested, depth: depth + 1, ancestorNames: names, ancestorIndices: indices)
                 }
             }
         }

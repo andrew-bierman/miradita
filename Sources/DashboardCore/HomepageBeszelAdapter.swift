@@ -53,8 +53,9 @@ public struct HomepageBeszelBinding: Codable, Hashable, Sendable {
                 ?? (version as? NSNumber).map { String(cString: $0.objCType) != "c" && ["1", "2"].contains($0.stringValue) } ?? false
             guard supported else { return nil }
         }
-        guard widget.keys.contains("fields") else { return defaultFields }
-        guard let chosen = widget["fields"] as? [String], !chosen.isEmpty,
+        // Homepage withWidgetFields uses defaults for absent or null field selections.
+        guard let rawFields = widget["fields"], !(rawFields is NSNull) else { return defaultFields }
+        guard let chosen = rawFields as? [String], !chosen.isEmpty,
               Set(chosen).count == chosen.count, chosen.allSatisfy({ fields.map(\.key).contains($0) }) else { return nil }
         return chosen
     }
@@ -94,16 +95,23 @@ public enum HomepageBeszelAdapter {
     }
 
     public static func decode(_ data: Data, source: OperationalSource, now: Date) -> WidgetSnapshot {
+        let document = SourceDocument(data: data)
         let provenance = "Homepage Beszel systems proxy — independent of direct Beszel"
         func config(_ family: WidgetConfig.Family, suffix: String = "") -> WidgetConfig {
             .init(id: source.id, title: source.title, family: family, source: provenance + suffix,
                   staleAfter: source.staleAfter, provenance: source.provenance ?? .live)
         }
         func unsupported(_ reason: String) -> WidgetSnapshot {
-            .init(config: config(.unsupported), value: .unsupported(reason), sampledAt: nil, issue: .unsupported, sourceDocument: SourceDocument(data: data), failureValuePolicy: .retainLastSuccessful)
+            .init(config: config(.unsupported), value: .unsupported(reason), sampledAt: nil, issue: .unsupported, sourceDocument: document, failureValuePolicy: .retainLastSuccessful)
         }
         guard let binding = source.homepageBeszel, (try? source.validated()) != nil else {
             return unsupported("Homepage Beszel requires a matching systems proxy source binding.")
+        }
+        guard document.root != nil else {
+            return unsupported("Homepage Beszel summary could not be validated. " + (document.unavailableReason ?? "Source inspection is unavailable."))
+        }
+        guard !document.hasDuplicateObjectKeys else {
+            return unsupported("Homepage Beszel returned duplicate JSON field names. The source document is retained, but its summary is ambiguous.")
         }
         guard data.count <= 262_144, let page = try? JSONDecoder().decode(Page.self, from: data),
               page.page == 1, (1...500).contains(page.perPage), page.totalPages >= 0, page.totalItems >= 0,
@@ -152,6 +160,6 @@ public enum HomepageBeszelAdapter {
                       value: values[field.key] ?? .missing, unit: field.unit)
         }
         return .init(config: config(.statistics, suffix: incomplete ? " — selected system from bounded first page" : ""),
-                     value: .statistics(payload), sampledAt: sampledAt, sourceDocument: SourceDocument(data: data), failureValuePolicy: .retainLastSuccessful)
+                     value: .statistics(payload), sampledAt: sampledAt, sourceDocument: document, failureValuePolicy: .retainLastSuccessful)
     }
 }

@@ -20,6 +20,7 @@ struct ConfigurationView: View {
     @State private var candidate: DashboardConfiguration?
     @State private var boardPreview: BoardImportPreview?
     @State private var showImportReport = false
+    @State private var showSavedImport = false
     @State private var replacement: DashboardConfiguration?
     @State private var confirmReplacement = false
     private var busy: Bool { store.loading || homepageLoading }
@@ -33,6 +34,12 @@ struct ConfigurationView: View {
                     .accessibilityIdentifier("configuration-saved-title")
                 Text("\(store.configuration.cards.count) cards • \(deployment.configuration.sources.count) configured sources")
                     .foregroundStyle(.secondary)
+                if store.configuration.importEvidence != nil {
+                    Button("Inspect saved import") { showSavedImport = true }
+                        .accessibilityIdentifier("configuration-saved-import")
+                    Text("The saved source snapshot records the import, including unsupported content. Later layout edits do not rewrite that original evidence.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if !store.configuration.cards.isEmpty {
                     Button("Card layout & metrics") {
                         let saved = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? ""
@@ -135,7 +142,12 @@ struct ConfigurationView: View {
             if refreshDraftAfterMetrics { updateDraft() }
         }) { HostMetricVisibilityView(store: store) }
         .editorPresentation(isPresented: $showImportReport) {
-            if let boardPreview { NavigationStack { BoardImportReportView(preview: boardPreview) } }
+            if let boardPreview { NavigationStack { BoardImportReportView(report: boardPreview.report, document: boardPreview.document, saved: false) } }
+        }
+        .editorPresentation(isPresented: $showSavedImport) {
+            if let evidence = store.configuration.importEvidence {
+                NavigationStack { BoardImportReportView(report: evidence.report, document: evidence.sourceDocument, saved: true) }
+            }
         }
         .alert("Replace saved layout?", isPresented: $confirmReplacement) {
             Button("Replace layout", role: .destructive) {
@@ -148,7 +160,7 @@ struct ConfigurationView: View {
             if !initializedDraft { updateDraft(); importError = store.error; initializedDraft = true }
         }
         .onDisappear {
-            guard !showSources, !showHostMetrics, !showImportReport else { return }
+            guard !showSources, !showHostMetrics, !showImportReport, !showSavedImport else { return }
             download?.cancel(); draft = ""; url = ""; candidate = nil; boardPreview = nil
         }
     }
@@ -314,24 +326,26 @@ struct DeploymentView: View {
     }
 }
 
-/// Import evidence is transient; applying a candidate saves only its native configuration.
+/// Shared inspector for a transient preview or a saved, redacted import snapshot.
 private struct BoardImportReportView: View {
-    let preview: BoardImportPreview
+    let report: BoardImportReport
+    let document: SourceDocument
+    let saved: Bool
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         List {
             Section("Coverage") {
-                Text(preview.report.normalization)
-                Text("Inspection does not change the saved dashboard. Original board values are not saved with the imported layout. Credential and connection fields are hidden; treat other source-provided text as private.")
-                if let reason = preview.report.unavailableReason { Text(reason) }
-                if let root = preview.document.root {
+                Text(report.normalization)
+                Text(saved ? "This is the source snapshot recorded at import, not a fresh fetch or a claim that later layout edits match it. Known credential and connection fields are hidden; other source-provided text may be private." : "Inspection leaves your dashboard unchanged. Using this dashboard saves a bounded, redacted source snapshot and its import outcomes. Known credential and connection fields are hidden; other source-provided text may be private.")
+                if let reason = report.unavailableReason { Text(reason) }
+                if let root = document.root {
                     NavigationLink("Inspect original board") { SourceValueDetail(title: "Original board", value: root) }
                         .accessibilityIdentifier("import-original-board")
                 }
             }
             Section("Source outcomes") {
-                ForEach(preview.report.entries.indices, id: \.self) { index in
-                    let entry = preview.report.entries[index]
+                ForEach(report.entries.indices, id: \.self) { index in
+                    let entry = report.entries[index]
                     NavigationLink {
                         SourceValueDetail(title: "Import outcome", value: .object([
                             .init(name: "Path", value: .string(entry.path.displayPath)),
