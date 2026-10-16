@@ -2,9 +2,9 @@
 
 Native configurable monitoring dashboard built with SwiftUI and Swift Charts. tvOS is the first release target; TestFlight comes before App Store submission.
 
-**Development snapshot, not a release candidate.** This snapshot includes the reviewed HTTP/DNS, retention and stable-refresh fixes; View/Edit/Settings integration remains in progress. Do not use its build success as evidence of real-device readiness. Existing Apple targets outside tvOS are experimental.
+**Development snapshot, not a release candidate.** This snapshot includes the reviewed HTTP/DNS, retention and stable-refresh fixes; View/Edit/Settings integration remains in progress. The stability build passed bounded physical checks, but the requested View/Edit/Settings UI is not yet installed and physically accepted. It is not ready for user UI review or distribution. Existing Apple targets outside tvOS are experimental.
 
-## Build and test
+## 🛠 Build and test
 
 Use macOS with Xcode, Swift 6 and the tvOS SDK. Open `BeszelTV.xcodeproj`, select `BeszelTV` and an installed Apple TV simulator. No credentials are needed for fixture tests.
 
@@ -15,17 +15,19 @@ xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -
 
 `project.yml` is the XcodeGen source. Regenerate only with XcodeGen installed and inspect the resulting diff. Device signing, App Store Connect configuration and distribution are separate owner-controlled steps.
 
-## Architecture and scope
+See [setup](docs/setup.md), [testing](docs/testing.md) and [architecture](docs/architecture.md) for contributor workflows. The product name is Miradita; `BeszelTV` remains the current Xcode project/scheme name.
+
+## 🧭 Architecture and scope
 
 `Sources/DashboardCore` contains provider clients, typed configuration, session lifecycle, persistence contracts, metrics and deterministic fixtures. `App` contains native presentation and Charts. `Tests` covers contracts and state; `UITests` covers simulator/device workflows.
 
 Beszel uses a direct provider, so omissions in its native charts are not automatically Homepage limitations. Homepage is the first dashboard integration being proved against an explicit source inventory. Homarr is limited offline/import compatibility, not a completed second live backend. Synthetic renderer examples do not establish live integration fidelity.
 
-## Privacy and contribution
+## 🔐 Privacy and contribution
 
 Never commit credentials, session tokens, private server URLs, account exports, screenshots of personal data or test result bundles. Store local test material outside version control. Use dedicated test accounts and sanitized outcomes. See [contributing](CONTRIBUTING.md), [security](SECURITY.md), [snapshot scope](docs/snapshot.md) and [third-party notices](THIRD_PARTY_NOTICES.md). No public source license has been selected.
 
-## Roadmap
+## 🗺 Roadmap
 
 Checkboxes describe individual milestones, not blanket integration completion. The linked issues remain open until all their acceptance criteria pass. Partial work is explicitly separated from remaining release gates.
 
@@ -48,7 +50,7 @@ The renderer, fixtures, private publication and local device checks above are co
 - [ ] [Inventory and close Beszel field, chart and history gaps](https://github.com/andrew-bierman/miradita/issues/2) — release
 - [ ] [Validate backend-neutral configuration and feature policy](https://github.com/andrew-bierman/miradita/issues/3) — release
 - [ ] [Prove Homepage integration against source inventory](https://github.com/andrew-bierman/miradita/issues/4) — release
-- [ ] [Complete supported agent feeds and Pigeon contracts](https://github.com/andrew-bierman/miradita/issues/5) — follow-up
+- [ ] [Validate activity and queue provider contracts](https://github.com/andrew-bierman/miradita/issues/5) — follow-up
 - [ ] [Add clean viewing mode and safe idle controls](https://github.com/andrew-bierman/miradita/issues/6) — release
 - [ ] [Organize native Settings and reliable remote configuration](https://github.com/andrew-bierman/miradita/issues/7) — release blocker
 - [ ] [Verify all-day refresh and recovery lifecycle](https://github.com/andrew-bierman/miradita/issues/8) — release
@@ -60,7 +62,13 @@ The renderer, fixtures, private publication and local device checks above are co
 - [ ] [Evaluate Homarr, Home Assistant and Android after v1](https://github.com/andrew-bierman/miradita/issues/14) — future
 - [ ] [Maintain sanitized source and reproducible CI baseline](https://github.com/andrew-bierman/miradita/issues/15) — release
 
-The previous [hosted run failed](https://github.com/andrew-bierman/miradita/actions/runs/38952163748). Its package step passed; the older compiler rejected a shared AnyLayout static value. This checkpoint uses computed layouts. A new hosted run must verify that fix; local passes remain separate evidence.
+- [ ] [Finish stable refresh across the new UI and all-day use (#16)](https://github.com/andrew-bierman/miradita/issues/16)
+- [ ] [Complete rich demo and card coverage (#17)](https://github.com/andrew-bierman/miradita/issues/17)
+- [ ] [Finalize product branding (#18)](https://github.com/andrew-bierman/miradita/issues/18)
+- [ ] [Plan safe optional iCloud configuration sync (#20)](https://github.com/andrew-bierman/miradita/issues/20)
+- [ ] [Support named saved layouts without overwriting personal boards (#21)](https://github.com/andrew-bierman/miradita/issues/21)
+
+[Hosted native checks passed](https://github.com/andrew-bierman/miradita/actions/runs/38957798097) for source snapshot `6cc7ee2d2c0fbbd62019b1c101ab7d60b9b7332a`. CI checks package contracts and an unsigned tvOS Release build; physical UI, authentication and distribution remain separate gates.
 
 ## Provider and presentation contract
 

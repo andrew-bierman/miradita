@@ -1,12 +1,18 @@
 ---
-name: Capability request
-about: Source capability and native acceptance scope
+name: Feature request
+about: Describe a user need and bounded acceptance
 ---
 
-## User outcome
+## User need
 
-## Source capability and evidence
+## Proposed behavior and scope
 
-## Acceptance criteria
+## Acceptance
 
-## Limits and test plan
+- [ ] User-visible flow and persistence behavior specified
+- [ ] Provider/rendering/data-retention boundaries identified
+- [ ] Release-critical versus optional scope identified
+
+## Dependencies and open decisions
+
+Link the canonical ledger and related issues. Do not claim an integration works based only on renderer examples or describe planned behavior as shipped.
