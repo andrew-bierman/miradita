@@ -1,0 +1,96 @@
+[
+  {
+    "name": "Examples",
+    "services": [
+      {
+        "name": "Queue counters",
+        "widgets": [
+          {
+            "type": "customapi",
+            "service_name": "Queue counters",
+            "service_group": "Examples",
+            "index": 0,
+            "mappings": [
+              {
+                "field": "pending",
+                "label": "Pending"
+              },
+              {
+                "field": "claimed",
+                "label": "Claimed"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Worker list",
+        "widgets": [
+          {
+            "type": "customapi",
+            "service_name": "Worker list",
+            "service_group": "Examples",
+            "index": 0,
+            "mappings": [
+              {
+                "field": "gateway",
+                "label": "Gateway"
+              },
+              {
+                "field": "heartbeat",
+                "label": "Heartbeat"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Service health",
+        "widgets": [
+          {
+            "type": "customapi",
+            "service_name": "Service health",
+            "service_group": "Examples",
+            "index": 0,
+            "mappings": [
+              {
+                "field": "status",
+                "label": "Service"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Storage capacity",
+        "widgets": [
+          {
+            "type": "customapi",
+            "service_name": "Storage capacity",
+            "service_group": "Examples",
+            "index": 0,
+            "mappings": [
+              {
+                "field": "used",
+                "label": "Disk used"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Observed agents",
+        "widgets": [
+          {
+            "type": "customapi",
+            "service_name": "Observed agents",
+            "service_group": "Examples",
+            "index": 0,
+            "mappings": []
+          }
+        ]
+      }
+    ],
+    "groups": []
+  }
+]

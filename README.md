@@ -1,0 +1,45 @@
+# Miradita
+
+Native configurable monitoring dashboard built with SwiftUI and Swift Charts. tvOS is the first release target; TestFlight comes before App Store submission.
+
+**Development snapshot, not a release candidate.** This initial sanitized baseline predates the current authentication, HTTP/DNS and Settings fixes. Do not use its build success as evidence of real-device readiness. Existing Apple targets outside tvOS are experimental.
+
+## Build and test
+
+Use macOS with Xcode, Swift 6 and the tvOS SDK. Open `BeszelTV.xcodeproj`, select `BeszelTV` and an installed Apple TV simulator. No credentials are needed for fixture tests.
+
+```sh
+swift test --scratch-path .build/package-tests --cache-path .build/package-cache
+xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+```
+
+`project.yml` is the XcodeGen source. Regenerate only with XcodeGen installed and inspect the resulting diff. Device signing, App Store Connect configuration and distribution are separate owner-controlled steps.
+
+## Architecture and scope
+
+`Sources/DashboardCore` contains provider clients, typed configuration, session lifecycle, persistence contracts, metrics and deterministic fixtures. `App` contains native presentation and Charts. `Tests` covers contracts and state; `UITests` covers simulator/device workflows.
+
+Beszel uses a direct provider, so omissions in its native charts are not automatically Homepage limitations. Homepage is the first dashboard integration being proved against an explicit source inventory. Homarr is limited offline/import compatibility, not a completed second live backend. Synthetic renderer examples do not establish live integration fidelity.
+
+## Privacy and contribution
+
+Never commit credentials, session tokens, private server URLs, account exports, screenshots of personal data or test result bundles. Store local test material outside version control. Use dedicated test accounts and sanitized outcomes. See [contributing](CONTRIBUTING.md), [security](SECURITY.md), [snapshot scope](docs/snapshot.md) and [third-party notices](THIRD_PARTY_NOTICES.md). No public source license has been selected.
+
+## Roadmap
+
+The following open issues carry acceptance criteria. Work uses small issue-linked gitmoji commits; issues remain open until evidence verifies the requested behavior.
+- [Fix real authentication and self-hosted HTTP/DNS setup](https://github.com/andrew-bierman/miradita/issues/1) — release blocker
+- [Inventory and close Beszel field, chart and history gaps](https://github.com/andrew-bierman/miradita/issues/2) — release
+- [Validate backend-neutral configuration and feature policy](https://github.com/andrew-bierman/miradita/issues/3) — release
+- [Prove Homepage integration against source inventory](https://github.com/andrew-bierman/miradita/issues/4) — release
+- [Complete supported agent feeds and Pigeon contracts](https://github.com/andrew-bierman/miradita/issues/5) — follow-up
+- [Add clean viewing mode and safe idle controls](https://github.com/andrew-bierman/miradita/issues/6) — release
+- [Organize native Settings and reliable remote configuration](https://github.com/andrew-bierman/miradita/issues/7) — release blocker
+- [Verify all-day refresh and recovery lifecycle](https://github.com/andrew-bierman/miradita/issues/8) — release
+- [Verify session security and persistence boundaries](https://github.com/andrew-bierman/miradita/issues/9) — release blocker
+- [Gate release on real E2E and screenshot evidence](https://github.com/andrew-bierman/miradita/issues/10) — release blocker
+- [Audit native Apple accessibility, localization and Charts](https://github.com/andrew-bierman/miradita/issues/11) — release
+- [Complete dashboard customization persistence](https://github.com/andrew-bierman/miradita/issues/12) — release
+- [Prepare TestFlight and App Store review access](https://github.com/andrew-bierman/miradita/issues/13) — release blocker
+- [Evaluate Homarr, Home Assistant and Android after v1](https://github.com/andrew-bierman/miradita/issues/14) — future
+- [Maintain sanitized source and reproducible CI baseline](https://github.com/andrew-bierman/miradita/issues/15) — release

@@ -1,0 +1,33 @@
+{
+  "/queue": {
+    "state": "Credential required",
+    "age": "Never checked",
+    "pending": 0,
+    "claimed": 0
+  },
+  "/workers": {
+    "state": "Fresh",
+    "age": "5s",
+    "gateway": "Running",
+    "heartbeat": "Unknown"
+  },
+  "/health": {
+    "state": "Fresh",
+    "age": "3s",
+    "status": "degraded"
+  },
+  "/capacity": {
+    "state": "Stale",
+    "age": "240s",
+    "used": 94.5
+  },
+  "/activity": {
+    "version": 1,
+    "host": "example-host",
+    "provider": "codex",
+    "coverage": "connected-observed-sessions",
+    "collectorGeneration": "fixture-generation",
+    "collectorCheckedAt": "2027-01-15T08:00:00Z",
+    "sessions": []
+  }
+}

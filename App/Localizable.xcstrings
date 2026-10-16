@@ -1,0 +1,2880 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ GiB": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ GiB"
+          }
+        }
+      }
+    },
+    "%@ MiB/s": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ MiB/s"
+          }
+        }
+      }
+    },
+    "%@ history in %@, %lld reported samples": {
+      "extractionState": "manual",
+      "comment": "Metric name, unit and numeric sample count. Preserve all placeholders.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ history in %@, %lld reported samples"
+          }
+        }
+      }
+    },
+    "%@ memory used": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ memory used"
+          }
+        }
+      }
+    },
+    "%@ not reported by this agent.": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ not reported by this agent."
+          }
+        }
+      }
+    },
+    "%@ power": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ power"
+          }
+        }
+      }
+    },
+    "%@ read": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ read"
+          }
+        }
+      }
+    },
+    "%@ used": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ used"
+          }
+        }
+      }
+    },
+    "%@ utilization": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ utilization"
+          }
+        }
+      }
+    },
+    "%@ write": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ write"
+          }
+        }
+      }
+    },
+    "%@ • %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ • %@"
+          }
+        }
+      }
+    },
+    "1 minute": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 minute"
+          }
+        }
+      }
+    },
+    "15 minutes": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 minutes"
+          }
+        }
+      }
+    },
+    "5 minutes": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 minutes"
+          }
+        }
+      }
+    },
+    "About & privacy": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About & privacy"
+          }
+        }
+      }
+    },
+    "Additional filesystems": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Additional filesystems"
+          }
+        }
+      }
+    },
+    "Agent version": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent version"
+          }
+        }
+      }
+    },
+    "All computers": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All computers"
+          }
+        }
+      }
+    },
+    "Apply JSON": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply JSON"
+          }
+        }
+      }
+    },
+    "Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services."
+          }
+        }
+      }
+    },
+    "BESZEL DETAILS • Live source": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BESZEL DETAILS • Live source"
+          }
+        }
+      }
+    },
+    "BESZEL HISTORY": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BESZEL HISTORY"
+          }
+        }
+      }
+    },
+    "Back to dashboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to dashboard"
+          }
+        }
+      }
+    },
+    "Beszel account email": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel account email"
+          }
+        }
+      }
+    },
+    "Beszel and Homepage sources configured": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel and Homepage sources configured"
+          }
+        }
+      }
+    },
+    "Beszel and other sources configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel and other sources configured"
+          }
+        }
+      }
+    },
+    "Beszel credentials and its session are not saved between app launches. Disconnect clears the Beszel session and restores computer demo data. It does not stop Homepage requests. To remove Homepage sources, use Configure dashboard and Reset.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel credentials and its session are not saved between app launches. Disconnect clears the Beszel session and restores computer demo data. It does not stop Homepage requests. To remove Homepage sources, use Configure dashboard and Reset."
+          }
+        }
+      }
+    },
+    "COMPATIBILITY DEMO • Fixtures only": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "COMPATIBILITY DEMO • Fixtures only"
+          }
+        }
+      }
+    },
+    "CPU": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU"
+          }
+        }
+      }
+    },
+    "CPU %": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU %"
+          }
+        }
+      }
+    },
+    "CPU %@ • RAM %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU %@ • RAM %@"
+          }
+        }
+      }
+    },
+    "CPU %@ • RAM %@ • Disk %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU %@ • RAM %@ • Disk %@"
+          }
+        }
+      }
+    },
+    "CPU & memory • Latest %lld samples": {
+      "extractionState": "manual",
+      "comment": "Count is loaded historical samples, not seconds.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "CPU & memory • Latest %lld sample"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "CPU & memory • Latest %lld samples"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CPU and memory history, %lld samples": {
+      "extractionState": "manual",
+      "comment": "Count is loaded historical samples, not seconds.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "CPU and memory history, %lld sample"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "CPU and memory history, %lld samples"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Cache / buffers": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache / buffers"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Card density": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card density"
+          }
+        }
+      }
+    },
+    "Card layout & metrics": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card layout & metrics"
+          }
+        }
+      }
+    },
+    "Cards identify their data source below": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards identify their data source below"
+          }
+        }
+      }
+    },
+    "Change the layout and cards without rebuilding. Import native JSON or a decoded Homarr board export. Do not include credentials in configuration. Invalid input keeps your last valid dashboard.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the layout and cards without rebuilding. Import native JSON or a decoded Homarr board export. Do not include credentials in configuration. Invalid input keeps your last valid dashboard."
+          }
+        }
+      }
+    },
+    "Check that this Beszel account has access to your hosts.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that this Beszel account has access to your hosts."
+          }
+        }
+      }
+    },
+    "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations."
+          }
+        }
+      }
+    },
+    "Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available."
+          }
+        }
+      }
+    },
+    "Choose history metric": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose history metric"
+          }
+        }
+      }
+    },
+    "Choose sections for each computer card's Detailed metrics screen. Changes save immediately. Home cards and their CPU history remain available.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose sections for each computer card's Detailed metrics screen. Changes save immediately. Home cards and their CPU history remain available."
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Compact": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        }
+      }
+    },
+    "Computer detail metrics": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer detail metrics"
+          }
+        }
+      }
+    },
+    "Computer: %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer: %@"
+          }
+        }
+      }
+    },
+    "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state."
+          }
+        }
+      }
+    },
+    "Computers show sample metrics until you connect to Beszel. Homepage cards use their own source and may need authorization.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers show sample metrics until you connect to Beszel. Homepage cards use their own source and may need authorization."
+          }
+        }
+      }
+    },
+    "Computers start with sample data. Connect signs in to the Beszel server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers start with sample data. Connect signs in to the Beszel server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state."
+          }
+        }
+      }
+    },
+    "Configuration JSON": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration JSON"
+          }
+        }
+      }
+    },
+    "Configuration exceeds the 256 KB limit.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration exceeds the 256 KB limit."
+          }
+        }
+      }
+    },
+    "Configuration or Homarr board JSON": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration or Homarr board JSON"
+          }
+        }
+      }
+    },
+    "Configure dashboard": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure dashboard"
+          }
+        }
+      }
+    },
+    "Configure sources": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure sources"
+          }
+        }
+      }
+    },
+    "Configured host is not visible": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configured host is not visible"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        }
+      }
+    },
+    "Connect to Beszel": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to Beszel"
+          }
+        }
+      }
+    },
+    "Connecting • Waiting for Beszel metrics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting • Waiting for Beszel metrics"
+          }
+        }
+      }
+    },
+    "Connection error": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection error"
+          }
+        }
+      }
+    },
+    "Continuous samples": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuous samples"
+          }
+        }
+      }
+    },
+    "Could not import the configured board. Open Configure dashboard to retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not import the configured board. Open Configure dashboard to retry."
+          }
+        }
+      }
+    },
+    "Could not load configuration. Use an HTTPS URL without credentials, query, or fragment. Redirects are not accepted.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load configuration. Use an HTTPS URL without credentials, query, or fragment. Redirects are not accepted."
+          }
+        }
+      }
+    },
+    "Could not read Homepage. Your current board is unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read Homepage. Your current board is unchanged."
+          }
+        }
+      }
+    },
+    "Credentials and connections": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials and connections"
+          }
+        }
+      }
+    },
+    "Credentials are kept only for this session. Sign in again after the app restarts.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials are kept only for this session. Sign in again after the app restarts."
+          }
+        }
+      }
+    },
+    "Credentials go only to the HTTPS server shown above. Other sources connect separately.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials go only to the HTTPS server shown above. Other sources connect separately."
+          }
+        }
+      }
+    },
+    "Critical": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Critical"
+          }
+        }
+      }
+    },
+    "Current": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        }
+      }
+    },
+    "Current sample": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current sample"
+          }
+        }
+      }
+    },
+    "DEMO DATA • Fixtures only • %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DEMO DATA • Fixtures only • %@"
+          }
+        }
+      }
+    },
+    "DEMO DATA • Synthetic examples only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DEMO DATA • Synthetic examples only"
+          }
+        }
+      }
+    },
+    "DEMO DETAILS • Sample data": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DEMO DETAILS • Sample data"
+          }
+        }
+      }
+    },
+    "DEMO HISTORY": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DEMO HISTORY"
+          }
+        }
+      }
+    },
+    "DEMO • Fixtures only • %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DEMO • Fixtures only • %@"
+          }
+        }
+      }
+    },
+    "DEMO • Sample data, not live metrics": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DEMO • Sample data, not live metrics"
+          }
+        }
+      }
+    },
+    "DISK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DISK"
+          }
+        }
+      }
+    },
+    "DOWN": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DOWN"
+          }
+        }
+      }
+    },
+    "Dashboard configuration": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dashboard configuration"
+          }
+        }
+      }
+    },
+    "Demo computers • Homepage sources configured": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo computers • Homepage sources configured"
+          }
+        }
+      }
+    },
+    "Demo computers • Other sources configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo computers • Other sources configured"
+          }
+        }
+      }
+    },
+    "Demo scenes": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo scenes"
+          }
+        }
+      }
+    },
+    "Detailed": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detailed"
+          }
+        }
+      }
+    },
+    "Detailed metrics": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detailed metrics"
+          }
+        }
+      }
+    },
+    "Detailed sample time unavailable": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detailed sample time unavailable"
+          }
+        }
+      }
+    },
+    "Detailed sample: %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detailed sample: %@"
+          }
+        }
+      }
+    },
+    "Detailed sections are hidden. Choose visible metrics in Configure dashboard.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detailed sections are hidden. Choose visible metrics in Configure dashboard."
+          }
+        }
+      }
+    },
+    "Disconnect": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect"
+          }
+        }
+      }
+    },
+    "Disconnect and forget": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect and forget"
+          }
+        }
+      }
+    },
+    "Disconnects Beszel only. Homepage sources continue refreshing": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnects Beszel only. Homepage sources continue refreshing"
+          }
+        }
+      }
+    },
+    "Disk": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk"
+          }
+        }
+      }
+    },
+    "Disk activity": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk activity"
+          }
+        }
+      }
+    },
+    "Disk read": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk read"
+          }
+        }
+      }
+    },
+    "Disk write": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk write"
+          }
+        }
+      }
+    },
+    "Download": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        }
+      }
+    },
+    "Email": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email"
+          }
+        }
+      }
+    },
+    "Empty": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty"
+          }
+        }
+      }
+    },
+    "Example board": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example board"
+          }
+        }
+      }
+    },
+    "Example board and Reset save immediately. Close keeps your saved layout; Apply JSON validates and saves your edits.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example board and Reset save immediately. Close keeps your saved layout; Apply JSON validates and saves your edits."
+          }
+        }
+      }
+    },
+    "Expired session": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expired session"
+          }
+        }
+      }
+    },
+    "Field unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Field unavailable"
+          }
+        }
+      }
+    },
+    "Filesystems": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filesystems"
+          }
+        }
+      }
+    },
+    "Forget saved sign-in": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget saved sign-in"
+          }
+        }
+      }
+    },
+    "Forgets the saved Beszel session. Homepage sources continue refreshing": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgets the saved Beszel session. Homepage sources continue refreshing"
+          }
+        }
+      }
+    },
+    "Gaps mean the value was not reported. History covers the latest loaded one-minute samples.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaps mean the value was not reported. History covers the latest loaded one-minute samples."
+          }
+        }
+      }
+    },
+    "Graphics": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphics"
+          }
+        }
+      }
+    },
+    "Graphics metrics": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphics metrics"
+          }
+        }
+      }
+    },
+    "HTTPS Beszel server": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS Beszel server"
+          }
+        }
+      }
+    },
+    "HTTPS configuration URL": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS configuration URL"
+          }
+        }
+      }
+    },
+    "Healthy": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Healthy"
+          }
+        }
+      }
+    },
+    "Healthy demo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Healthy demo"
+          }
+        }
+      }
+    },
+    "History": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        }
+      }
+    },
+    "History metric": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History metric"
+          }
+        }
+      }
+    },
+    "Homepage sources configured • Status shown on each card": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homepage sources configured • Status shown on each card"
+          }
+        }
+      }
+    },
+    "Host down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host down"
+          }
+        }
+      }
+    },
+    "Host no longer visible": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host no longer visible"
+          }
+        }
+      }
+    },
+    "Hub request failed (HTTP %lld).": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hub request failed (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Import current Homepage": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import current Homepage"
+          }
+        }
+      }
+    },
+    "Import your endpoint and field mappings as JSON. Saved on this device. Do not include credentials. Sources must return sanitized data; configure authorization at your adapter.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import your endpoint and field mappings as JSON. Saved on this device. Do not include credentials. Sources must return sanitized data; configure authorization at your adapter."
+          }
+        }
+      }
+    },
+    "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs."
+          }
+        }
+      }
+    },
+    "LIVE SOURCE • %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE SOURCE • %@"
+          }
+        }
+      }
+    },
+    "LIVE • Beszel": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE • Beszel"
+          }
+        }
+      }
+    },
+    "Last known measurements": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known measurements"
+          }
+        }
+      }
+    },
+    "Last known sample": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known sample"
+          }
+        }
+      }
+    },
+    "Latest reported: %@ at %@": {
+      "extractionState": "manual",
+      "comment": "Telemetry summary. Preserve placeholders and binary unit semantics.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest reported: %@ at %@"
+          }
+        }
+      }
+    },
+    "Load average": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load average"
+          }
+        }
+      }
+    },
+    "Load average (1 minute)": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load average (1 minute)"
+          }
+        }
+      }
+    },
+    "Load configuration URL": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load configuration URL"
+          }
+        }
+      }
+    },
+    "Memory": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory"
+          }
+        }
+      }
+    },
+    "Memory %": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory %"
+          }
+        }
+      }
+    },
+    "Memory used": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory used"
+          }
+        }
+      }
+    },
+    "Memory used / total": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory used / total"
+          }
+        }
+      }
+    },
+    "Memory utilization": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory utilization"
+          }
+        }
+      }
+    },
+    "Memory: %@ • Disk: %@": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory: %@ • Disk: %@"
+          }
+        }
+      }
+    },
+    "Network": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network"
+          }
+        }
+      }
+    },
+    "Network download": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network download"
+          }
+        }
+      }
+    },
+    "Network unavailable": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network unavailable"
+          }
+        }
+      }
+    },
+    "Network upload": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network upload"
+          }
+        }
+      }
+    },
+    "No": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        }
+      }
+    },
+    "No history available for this host.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No history available for this host."
+          }
+        }
+      }
+    },
+    "No hosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hosts"
+          }
+        }
+      }
+    },
+    "No hosts visible": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hosts visible"
+          }
+        }
+      }
+    },
+    "No native provider for this type and binding.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No native provider for this type and binding."
+          }
+        }
+      }
+    },
+    "No reported history": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reported history"
+          }
+        }
+      }
+    },
+    "No reported values": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reported values"
+          }
+        }
+      }
+    },
+    "No sample available": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sample available"
+          }
+        }
+      }
+    },
+    "Not reported": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reported"
+          }
+        }
+      }
+    },
+    "Observed range: %@–%@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observed range: %@–%@ %@"
+          }
+        }
+      }
+    },
+    "Observed this session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observed this session"
+          }
+        }
+      }
+    },
+    "Only values reported by this agent are available. Missing capabilities are not zero.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only values reported by this agent are available. Missing capabilities are not zero."
+          }
+        }
+      }
+    },
+    "Opens CPU and memory history": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens CPU and memory history"
+          }
+        }
+      }
+    },
+    "Opens source status and all reported values": {
+      "extractionState": "manual",
+      "comment": "Widget detail UI. English source only; no translation verification claimed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens source status and all reported values"
+          }
+        }
+      }
+    },
+    "Outage": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outage"
+          }
+        }
+      }
+    },
+    "Password": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password"
+          }
+        }
+      }
+    },
+    "Power": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Power"
+          }
+        }
+      }
+    },
+    "Private development server. Credentials go to the displayed origin over its private network connection.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private development server. Credentials go to the displayed origin over its private network connection."
+          }
+        }
+      }
+    },
+    "Public or private-network HTTPS JSON only; no redirects or authentication. URL is not saved.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public or private-network HTTPS JSON only; no redirects or authentication. URL is not saved."
+          }
+        }
+      }
+    },
+    "RAM": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RAM"
+          }
+        }
+      }
+    },
+    "Range: %@–%@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range: %@–%@ %@"
+          }
+        }
+      }
+    },
+    "Read": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        }
+      }
+    },
+    "Remember on this device": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember on this device"
+          }
+        }
+      }
+    },
+    "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources."
+          }
+        }
+      }
+    },
+    "Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only."
+          }
+        }
+      }
+    },
+    "Remove sources": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove sources"
+          }
+        }
+      }
+    },
+    "Reported range: %@ to %@, across %lld samples.": {
+      "extractionState": "manual",
+      "comment": "Telemetry summary. Preserve placeholders and binary unit semantics.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reported range: %@ to %@, across %lld samples."
+          }
+        }
+      }
+    },
+    "Reported values": {
+      "extractionState": "manual",
+      "comment": "Widget detail UI. English source only; no translation verification claimed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reported values"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        }
+      }
+    },
+    "Restoring saved Beszel sign-in…": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring saved Beszel sign-in…"
+          }
+        }
+      }
+    },
+    "Retry saved sign-in": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry saved sign-in"
+          }
+        }
+      }
+    },
+    "STALE • Last known": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "STALE • Last known"
+          }
+        }
+      }
+    },
+    "Sample time unavailable": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample time unavailable"
+          }
+        }
+      }
+    },
+    "Sample: %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample: %@"
+          }
+        }
+      }
+    },
+    "Save sources": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save sources"
+          }
+        }
+      }
+    },
+    "Saved layout: %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved layout: %@"
+          }
+        }
+      }
+    },
+    "Saved on this device": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device"
+          }
+        }
+      }
+    },
+    "Saves a layout with example data cards": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves a layout with example data cards"
+          }
+        }
+      }
+    },
+    "Saves the default computer layout": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves the default computer layout"
+          }
+        }
+      }
+    },
+    "Select a computer for history • Refreshes every 30 seconds": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a computer for history • Refreshes every 30 seconds"
+          }
+        }
+      }
+    },
+    "Series": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Series"
+          }
+        }
+      }
+    },
+    "Server unreachable. Check your connection; retrying automatically.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server unreachable. Check your connection; retrying automatically."
+          }
+        }
+      }
+    },
+    "Shared native cards for metrics, statistics, and status lists. Each card owns its freshness and error state.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared native cards for metrics, statistics, and status lists. Each card owns its freshness and error state."
+          }
+        }
+      }
+    },
+    "Showing last known values — connection interrupted": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing last known values — connection interrupted"
+          }
+        }
+      }
+    },
+    "Sign in again": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again"
+          }
+        }
+      }
+    },
+    "Sign in to replace computer demo data with Beszel metrics": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to replace computer demo data with Beszel metrics"
+          }
+        }
+      }
+    },
+    "Sign-in required or expired. Connect again with your existing Beszel account.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in required or expired. Connect again with your existing Beszel account."
+          }
+        }
+      }
+    },
+    "Source JSON": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source JSON"
+          }
+        }
+      }
+    },
+    "Source and freshness": {
+      "extractionState": "manual",
+      "comment": "Widget detail UI. English source only; no translation verification claimed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source and freshness"
+          }
+        }
+      }
+    },
+    "Source authorization required": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source authorization required"
+          }
+        }
+      }
+    },
+    "Source configuration": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source configuration"
+          }
+        }
+      }
+    },
+    "Source unavailable — use Refresh to retry": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source unavailable — use Refresh to retry"
+          }
+        }
+      }
+    },
+    "Sources configured • Status shown on each card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources configured • Status shown on each card"
+          }
+        }
+      }
+    },
+    "Stale": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stale"
+          }
+        }
+      }
+    },
+    "Stale sample": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stale sample"
+          }
+        }
+      }
+    },
+    "Standard": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        }
+      }
+    },
+    "Storage": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage"
+          }
+        }
+      }
+    },
+    "Storage utilization": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage utilization"
+          }
+        }
+      }
+    },
+    "Swap": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap"
+          }
+        }
+      }
+    },
+    "Swap used": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap used"
+          }
+        }
+      }
+    },
+    "Synthetic example history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthetic example history"
+          }
+        }
+      }
+    },
+    "System": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        }
+      }
+    },
+    "Temperature sensors": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperature sensors"
+          }
+        }
+      }
+    },
+    "Temperatures": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperatures"
+          }
+        }
+      }
+    },
+    "The agent has not reported %@ in the loaded samples.": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent has not reported %@ in the loaded samples."
+          }
+        }
+      }
+    },
+    "The hub returned an unsupported response.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The hub returned an unsupported response."
+          }
+        }
+      }
+    },
+    "These invented values demonstrate the widgets. No live services, saved configuration, or credentials are changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These invented values demonstrate the widgets. No live services, saved configuration, or credentials are changed."
+          }
+        }
+      }
+    },
+    "This demo scene contains no computers. Choose Healthy to restore sample metrics.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This demo scene contains no computers. Choose Healthy to restore sample metrics."
+          }
+        }
+      }
+    },
+    "This widget is not supported yet": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This widget is not supported yet"
+          }
+        }
+      }
+    },
+    "Time": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time"
+          }
+        }
+      }
+    },
+    "Total": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        }
+      }
+    },
+    "UP": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UP"
+          }
+        }
+      }
+    },
+    "Unable to connect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to connect."
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        }
+      }
+    },
+    "Understand your data": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Understand your data"
+          }
+        }
+      }
+    },
+    "Unknown": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown"
+          }
+        }
+      }
+    },
+    "Unsupported widget": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported widget"
+          }
+        }
+      }
+    },
+    "Upload": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload"
+          }
+        }
+      }
+    },
+    "Uptime": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uptime"
+          }
+        }
+      }
+    },
+    "Uptime: %@": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uptime: %@"
+          }
+        }
+      }
+    },
+    "Usage %": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage %"
+          }
+        }
+      }
+    },
+    "Use an HTTPS server root without credentials, paths, queries or fragments.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use an HTTPS server root without credentials, paths, queries or fragments."
+          }
+        }
+      }
+    },
+    "Use your existing Beszel account. Private servers require access to their network.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use your existing Beszel account. Private servers require access to their network."
+          }
+        }
+      }
+    },
+    "Used": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used"
+          }
+        }
+      }
+    },
+    "Used / total": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used / total"
+          }
+        }
+      }
+    },
+    "Utilization": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilization"
+          }
+        }
+      }
+    },
+    "Values reflect the reported sample time. Return to the dashboard to check for updates.": {
+      "extractionState": "manual",
+      "comment": "Widget detail UI. English source only; no translation verification claimed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Values reflect the reported sample time. Return to the dashboard to check for updates."
+          }
+        }
+      }
+    },
+    "Version %@ (%@)": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@ (%@)"
+          }
+        }
+      }
+    },
+    "Version 1 • Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version 1 • Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card."
+          }
+        }
+      }
+    },
+    "Waiting for Beszel metrics • Homepage sources configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Beszel metrics • Homepage sources configured"
+          }
+        }
+      }
+    },
+    "Waiting for Beszel metrics • Other sources configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Beszel metrics • Other sources configured"
+          }
+        }
+      }
+    },
+    "Waiting for the next sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the next sample"
+          }
+        }
+      }
+    },
+    "Warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        }
+      }
+    },
+    "When a source is unavailable": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a source is unavailable"
+          }
+        }
+      }
+    },
+    "Widget patterns": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget patterns"
+          }
+        }
+      }
+    },
+    "Write": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
+          }
+        }
+      }
+    },
+    "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.": {
+      "extractionState": "manual",
+      "comment": "Remembered Beszel session UI. English source only.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON."
+          }
+        }
+      }
+    },
+    "Your last valid dashboard configuration is saved locally. Reset replaces it with the default computer layout. The app does not save the configuration download URL. Do not paste passwords or tokens into configuration JSON.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your last valid dashboard configuration is saved locally. Reset replaces it with the default computer layout. The app does not save the configuration download URL. Do not paste passwords or tokens into configuration JSON."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

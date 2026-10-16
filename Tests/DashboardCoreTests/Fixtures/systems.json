@@ -1,0 +1,1 @@
+{"page":1,"totalPages":1,"items":[{"id":"host1","name":"Server","status":"up","updated":"2026-10-15 12:00:00.000Z","info":{"cpu":0,"mp":42,"dp":67,"bb":2097152}},{"id":"host2","name":"Workstation","status":"down","updated":"2026-10-15 11:00:00.000Z","info":{"cpu":33,"mp":56,"dp":38,"b":1.5}}]}

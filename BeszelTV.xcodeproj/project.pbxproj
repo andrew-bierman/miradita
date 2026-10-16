@@ -1,0 +1,1420 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00DC906E8709FA0EEC7AA31D /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */; };
+		01DFB4DBF65C4BF8119A2101 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */; };
+		031D30805FA6C1E47BFB38B3 /* BeszelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */; };
+		032B251138DEB2936B5387F8 /* DeploymentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */; };
+		04B485EF795A1EB023A82BF1 /* AgentActivitySnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */; };
+		06F0A4E5CA0894F08869EE50 /* ObservedTimeSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */; };
+		0733C6938AEE381D65C6D281 /* HomarrBoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */; };
+		0C0E13AC8FAF1E5F98BAEBD1 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC68E671A27D49845A65A4 /* DeploymentStore.swift */; };
+		0E3739542C2A3B54B4173862 /* MetricFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */; };
+		12A51E9F56D96814319193E3 /* FixtureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */; };
+		17168CB0E8EC989F5ED2B022 /* BeszelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */; };
+		1A1953271F048F2A499C732F /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C64E8079944111FA4CA595 /* OperationalClient.swift */; };
+		1B166F80D52B17A8D1E1B927 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC68E671A27D49845A65A4 /* DeploymentStore.swift */; };
+		1C28CAF5700DE1C8BCBAF942 /* BeszelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */; };
+		1D3C697E554D222BD05B7D10 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D24E3C9DDFF195F09AA5E /* Models.swift */; };
+		1E2156BA341DB835ED2F8D80 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC68E671A27D49845A65A4 /* DeploymentStore.swift */; };
+		1E923F51981AC64D77EAC28E /* OperationalSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */; };
+		2018B1D092B3710F6D11945F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */; };
+		210DBB17BA780792000621B1 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */; };
+		25674D89ACAF843A2644B29D /* CapabilityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */; };
+		25CBA6E3D05C4FBECE06E84E /* DashboardMacUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40AB30854FA14DD283646AC6 /* DashboardMacUITests.swift */; };
+		294277248A7B5397AD7FAD55 /* MetricSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */; };
+		303208DDAF4D956648540653 /* KeychainSessionTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */; };
+		30CC9AE7CB80F061FB3B8939 /* ObservedTimeSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */; };
+		32F36FDFF99622F6198A865D /* DeploymentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */; };
+		3392DF41AD9D2A65225A6679 /* HostMetricsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */; };
+		35259C61E094B0654B3CCB2F /* MetricFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */; };
+		358E52B77019BACA0D2D4DE2 /* AgentActivitySnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */; };
+		37DD893CC56B849CF4F76093 /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */; };
+		37E5498534999593F99428FE /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */; };
+		3A21790060DF16CE99F418DF /* ObservedTimeSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */; };
+		3A6CDDDDDA5161A88937B03C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */; };
+		3AAB14E30507430CF3145928 /* HostMetricsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */; };
+		3B3AC376BC09211183A8E549 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */; };
+		3E85719303498656EA722B26 /* OperationalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14FE99BA19B6F496F272580 /* OperationalStore.swift */; };
+		40CE7AC6F3F4CF9DBB93DF0D /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */; };
+		40F0C4FEB0112E9AACE5765D /* BeszelMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78383EACC61C5C6F35677911 /* BeszelMetrics.swift */; };
+		435D9A7C7AE9EEE75038B5B5 /* BeszelTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB9A8EA836896AEEB7A8B0D /* BeszelTVApp.swift */; };
+		46EC6CAA30CF877E87069869 /* WidgetGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11E1AD135331F891356BBFE /* WidgetGallery.swift */; };
+		471CF56AA591ADB4501D7DAD /* OperationalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14FE99BA19B6F496F272580 /* OperationalStore.swift */; };
+		47B85CD04938D8E971320F72 /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */; };
+		492DEBB86A0EDF40F39349C9 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC68E671A27D49845A65A4 /* DeploymentStore.swift */; };
+		499A65FB8BF5800FD156A19F /* HomarrStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C9C867437F3C572381D438 /* HomarrStatistics.swift */; };
+		4A3B85A0E99C625F6C276ABD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C075B6B72697B65FE4161A58 /* Assets.xcassets */; };
+		4B2A548856C181BC8CEACD49 /* HomarrBoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */; };
+		4D1CA1715884F0DF76BCB111 /* OperationalSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */; };
+		4DDE5B1E76EF35E9FCC4292D /* FixtureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */; };
+		4E95397748FF92384E701283 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D24E3C9DDFF195F09AA5E /* Models.swift */; };
+		4F130C8D910A67524D73A807 /* CapabilityEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942E5FA1CF8CBF1982181B4C /* CapabilityEnvironment.swift */; };
+		4FAA94EF917EE686D85757DD /* HostMetricsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */; };
+		4FECBA95C9539208E546305C /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */; };
+		5129487D049EEFC596AF73E7 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */; };
+		534296C3ABBA2E213D813C6F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */; };
+		5433269F3DEB0C0E55403993 /* BeszelMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78383EACC61C5C6F35677911 /* BeszelMetrics.swift */; };
+		58412C1658A5AA4B65FA340E /* DemoShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2E4604BC5733402D27D569 /* DemoShowcase.swift */; };
+		596328254062267B6C0E6248 /* CapabilityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */; };
+		5A6AB47D1097071E9D552CD5 /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C64E8079944111FA4CA595 /* OperationalClient.swift */; };
+		5B2212DB96B306FA8905F408 /* BeszelWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1C26116D3C7AE404C74771 /* BeszelWatchApp.swift */; };
+		5DB0B36FE3AB6FF976709482 /* OperationalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14FE99BA19B6F496F272580 /* OperationalStore.swift */; };
+		5E68B53296D26DB850CFD4BF /* FixtureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */; };
+		5E711422F25E947EF119935A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */; };
+		5F185778F95AF265A97FDF9C /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */; };
+		6128F823B256C555A11D8045 /* HomarrStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C9C867437F3C572381D438 /* HomarrStatistics.swift */; };
+		61B187328653A405EA5E7648 /* ServerAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */; };
+		629242B40B57F633F5222A2A /* CapabilityEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942E5FA1CF8CBF1982181B4C /* CapabilityEnvironment.swift */; };
+		6436B15BE697BD2176216691 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */; };
+		64C6D0CB75338EDF29346606 /* SessionPersistenceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F69DE449C73D37AB911929 /* SessionPersistenceUITests.swift */; };
+		66B516E9890E653AD0B19E53 /* KeychainSessionTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */; };
+		66F809FDFDB3BC25898E471A /* ObservedTimeSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */; };
+		672E9727915A38A2B63CC971 /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */; };
+		691D54E6C137C9A74C483188 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */; };
+		6AEAAB29620736975D13041C /* FixtureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */; };
+		6B724AAB5C412993FB8CF625 /* HomarrStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C9C867437F3C572381D438 /* HomarrStatistics.swift */; };
+		6BC126E9C0CA4D3829073834 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */; };
+		6E9ED348139B4FB219B43537 /* DashboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07771CB6054FCD524F746E7E /* DashboardStore.swift */; };
+		6EB23F306EADEDF300AD881D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */; };
+		70B704A97A5355BCE543FF3A /* KitchenSinkUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6E9EC596CEC18EBB7866858 /* KitchenSinkUITests.swift */; };
+		719881154ED0988A4E5A1EEC /* DeploymentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */; };
+		7579CFA4296193BA56797F17 /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */; };
+		75FD7330BAA4ED0EEF20EEBE /* DashboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07771CB6054FCD524F746E7E /* DashboardStore.swift */; };
+		7862838480BD383ECAA4C76C /* WidgetGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11E1AD135331F891356BBFE /* WidgetGallery.swift */; };
+		7A9FD3AFAA5B74AF54B9C3B7 /* AgentActivitySnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */; };
+		7F87DCCE5DBA4ACF36C6C194 /* BeszelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */; };
+		7FADAABCA1CD615E77B8CA6F /* DemoShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2E4604BC5733402D27D569 /* DemoShowcase.swift */; };
+		7FB50B3FDE6DD1880F839004 /* DeploymentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */; };
+		847B78D0D38C5002558AE26A /* OperationalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14FE99BA19B6F496F272580 /* OperationalStore.swift */; };
+		855EB94B96F328D725195B9B /* OperationalSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */; };
+		85AB541F3D30D6F489C3B468 /* DeploymentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */; };
+		884DB26C80EA7B616AE1A357 /* ServerAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */; };
+		88D19FEBD368EDD38F72AE89 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */; };
+		890763937CB0DFD9302EAFC6 /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */; };
+		8CB80F5FC52C3DBE650E70CA /* HomarrStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C9C867437F3C572381D438 /* HomarrStatistics.swift */; };
+		92692813B70C8E44726BEB01 /* DashboardMobileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 988FF70E704B084788FEA312 /* DashboardMobileUITests.swift */; };
+		95B0A122617E80DF0001F25B /* DemoShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2E4604BC5733402D27D569 /* DemoShowcase.swift */; };
+		997482132A529FCEF3A63796 /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */; };
+		9A1DFA0D92BBFEC2C862CA86 /* ServerAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */; };
+		9A31EB225D9D8FC5DDD75DB6 /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */; };
+		9C1A0548A6130C856624FE38 /* WidgetGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11E1AD135331F891356BBFE /* WidgetGallery.swift */; };
+		9C39636502B8C74F1F8FE9A6 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D24E3C9DDFF195F09AA5E /* Models.swift */; };
+		9F12A1B203419A2C4FDCBF85 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */; };
+		9FF96D606D39B66C11C08A58 /* KeychainSessionTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */; };
+		A1A255110D71569668354314 /* OperationalSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */; };
+		A1CC91A7F788538D992750C3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */; };
+		A7086E020479C8CD6531CFB8 /* DashboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07771CB6054FCD524F746E7E /* DashboardStore.swift */; };
+		A7E03E1891B3B9F0EBB2F256 /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C64E8079944111FA4CA595 /* OperationalClient.swift */; };
+		A8C8FC373B1EFB233270F1A4 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */; };
+		A99F7178FB5B957ED98C7C49 /* CapabilityEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942E5FA1CF8CBF1982181B4C /* CapabilityEnvironment.swift */; };
+		ABC3730F29CAE7E2D908CA30 /* ObservedTimeSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */; };
+		B0173DA9A80918EE33D78ED5 /* OperationalSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */; };
+		B0ADC21614F192A84902331A /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C64E8079944111FA4CA595 /* OperationalClient.swift */; };
+		B25CEF86F5988B613CFACD21 /* HomarrBoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */; };
+		B38A09CE067352B40E2DBDDE /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */; };
+		B431213638B25FC9F1934104 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */; };
+		B4465B5403F2E06AF1B714B4 /* DemoShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2E4604BC5733402D27D569 /* DemoShowcase.swift */; };
+		B46F53D578565F8BE675FCD8 /* BeszelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */; };
+		B8FE9E8FCCD60BD31B3B0871 /* HomarrBoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */; };
+		B962CE69C19A5C49E33606ED /* MetricSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */; };
+		BAA5A5EA610E45D4EF6F2C5E /* MetricSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */; };
+		BB1C4FD759C49E2CB439247D /* MetricSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */; };
+		BFBB64D3970CDE2CD734BF02 /* AgentActivitySnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */; };
+		BFE4CC6F32FD351E6CF9F294 /* ServerAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */; };
+		C02176AD46661F252A5E194C /* MetricFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */; };
+		C16FF1A853C14C03F9B2AF9C /* BeszelMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78383EACC61C5C6F35677911 /* BeszelMetrics.swift */; };
+		C1AFB04564641B0C2141D8D9 /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BFA8D38EB8A5C2A2DF7375F /* ConfigurationView.swift */; };
+		C1B89D506F0B28BCCC9363C4 /* CapabilityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */; };
+		C4E4367D71F971D3A5E9F289 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C075B6B72697B65FE4161A58 /* Assets.xcassets */; };
+		C8521129BCA535979FB65EED /* MetricFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */; };
+		C8FD704C6CA2EA735A0E5A61 /* MetricSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */; };
+		CA056C74311AA2E8E50360A8 /* DashboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07771CB6054FCD524F746E7E /* DashboardStore.swift */; };
+		CA43111D63392605A5A53D2A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D24E3C9DDFF195F09AA5E /* Models.swift */; };
+		CE21DA77173F53668A7DD114 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D24E3C9DDFF195F09AA5E /* Models.swift */; };
+		CF8A3F28815CEA696DB9A743 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */; };
+		D365FC38ABF718CB7CDA2EE8 /* DashboardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5CD0811924F0B6700652D0 /* DashboardUITests.swift */; };
+		D3EA438CDFCEFAFA72B5D28E /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */; };
+		D6F96423606E15DD56E6508A /* FixtureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */; };
+		DA0F0651C846626617CC12EB /* CapabilityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */; };
+		DE06AE204B4A251E6CCBB9B5 /* HostMetricsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */; };
+		DEEC4F054A8CCDE3A8603480 /* DashboardWatchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18175B02D5CC2B68CF90FA43 /* DashboardWatchUITests.swift */; };
+		E181099A71905BA68FC80EF0 /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BFA8D38EB8A5C2A2DF7375F /* ConfigurationView.swift */; };
+		E27B656098772B7231732AF0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C075B6B72697B65FE4161A58 /* Assets.xcassets */; };
+		E2D581DEB9873D423F99743B /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */; };
+		E33547B8516015FCB1B803B6 /* BeszelTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB9A8EA836896AEEB7A8B0D /* BeszelTVApp.swift */; };
+		E3991E5DA37A1C77557D9825 /* HomarrStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C9C867437F3C572381D438 /* HomarrStatistics.swift */; };
+		E478CF2BB46CBAF985B9C23C /* AgentActivitySnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */; };
+		E4FDDE75356DE72C11B44A5F /* BeszelVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A124DBCA3500FAD1C7FC29 /* BeszelVisionApp.swift */; };
+		E616F116E954094AFB4C0C27 /* CapabilityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */; };
+		E7E042306D1E8864875087B1 /* BeszelTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB9A8EA836896AEEB7A8B0D /* BeszelTVApp.swift */; };
+		E99F0039E4CCA7E07963B9B2 /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */; };
+		E99F21699CBE6F58DBFD90B1 /* FlowStateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C150F800EDE80320BD129CA8 /* FlowStateUITests.swift */; };
+		EA583C53A509CB36B53CBFDA /* KeychainSessionTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */; };
+		EE9F309814E9BCE6C085FF6C /* BeszelMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78383EACC61C5C6F35677911 /* BeszelMetrics.swift */; };
+		F12B9A8CA6C681113B08ECAE /* ServerAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */; };
+		F16B665CA71ECEE75E0E7EB2 /* KeychainSessionTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */; };
+		F2B7A22934286FEF06FD1378 /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */; };
+		F2E599B0BF6AAEBC76CFE625 /* OperationalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14FE99BA19B6F496F272580 /* OperationalStore.swift */; };
+		F309E2C715D707E46CB3A244 /* DashboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07771CB6054FCD524F746E7E /* DashboardStore.swift */; };
+		F4ED0D9FB7D6EE8B66E08DED /* BeszelMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78383EACC61C5C6F35677911 /* BeszelMetrics.swift */; };
+		F650C8E9DCA95221E5808597 /* MetricFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */; };
+		F82235E21407966B53483034 /* DemoShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2E4604BC5733402D27D569 /* DemoShowcase.swift */; };
+		F8B88CA3FE375F7F21BED836 /* HomarrBoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */; };
+		F9218EBAD1F9D0D10FFE15E6 /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BFA8D38EB8A5C2A2DF7375F /* ConfigurationView.swift */; };
+		FB7D7377AD40048EE4BDF9E3 /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C64E8079944111FA4CA595 /* OperationalClient.swift */; };
+		FD977CA22C0E0A317B7A47D8 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC68E671A27D49845A65A4 /* DeploymentStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5D39726BC7588EB6FDAC56CC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F06F6A3A2FFC1794F7C647B4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9E6E00D0CF98D9F3DB39F1FA;
+			remoteInfo = BeszelTV;
+		};
+		B792CBDE9CA922AF271699A1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F06F6A3A2FFC1794F7C647B4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EDF8464681A85DDB7ACFF5E8;
+			remoteInfo = BeszelWatch;
+		};
+		CFC55B97F5F2EF814E5FC16F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F06F6A3A2FFC1794F7C647B4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 16AD1022614BECA46609DD47;
+			remoteInfo = BeszelMac;
+		};
+		D2EFACB050530476B01DBBFD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F06F6A3A2FFC1794F7C647B4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1AA902F197174EE24681079C;
+			remoteInfo = BeszelMobile;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		07771CB6054FCD524F746E7E /* DashboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardStore.swift; sourceTree = "<group>"; };
+		0E5D24E3C9DDFF195F09AA5E /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		162068BB983B5A52DAFC3F0E /* BeszelMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BeszelMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		17F69DE449C73D37AB911929 /* SessionPersistenceUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionPersistenceUITests.swift; sourceTree = "<group>"; };
+		18175B02D5CC2B68CF90FA43 /* DashboardWatchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardWatchUITests.swift; sourceTree = "<group>"; };
+		18BC68E671A27D49845A65A4 /* DeploymentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeploymentStore.swift; sourceTree = "<group>"; };
+		1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		270C3049248140903B01519C /* BeszelMobileUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BeszelMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSessionTokenStore.swift; sourceTree = "<group>"; };
+		2A84194169C3863DE3834B86 /* BeszelVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BeszelVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2C1D1BABD30D31A4013C0A20 /* BeszelMacUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BeszelMacUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureProvider.swift; sourceTree = "<group>"; };
+		36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapabilityPolicy.swift; sourceTree = "<group>"; };
+		40AB30854FA14DD283646AC6 /* DashboardMacUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardMacUITests.swift; sourceTree = "<group>"; };
+		41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationalSnapshots.swift; sourceTree = "<group>"; };
+		4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardConfiguration.swift; sourceTree = "<group>"; };
+		4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
+		4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetContract.swift; sourceTree = "<group>"; };
+		670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelSession.swift; sourceTree = "<group>"; };
+		6B2E4604BC5733402D27D569 /* DemoShowcase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoShowcase.swift; sourceTree = "<group>"; };
+		7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		78383EACC61C5C6F35677911 /* BeszelMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelMetrics.swift; sourceTree = "<group>"; };
+		7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivitySnapshots.swift; sourceTree = "<group>"; };
+		82A124DBCA3500FAD1C7FC29 /* BeszelVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelVisionApp.swift; sourceTree = "<group>"; };
+		8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerAddress.swift; sourceTree = "<group>"; };
+		8BFA8D38EB8A5C2A2DF7375F /* ConfigurationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationView.swift; sourceTree = "<group>"; };
+		9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelClient.swift; sourceTree = "<group>"; };
+		942E5FA1CF8CBF1982181B4C /* CapabilityEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapabilityEnvironment.swift; sourceTree = "<group>"; };
+		96C9C867437F3C572381D438 /* HomarrStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomarrStatistics.swift; sourceTree = "<group>"; };
+		988FF70E704B084788FEA312 /* DashboardMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardMobileUITests.swift; sourceTree = "<group>"; };
+		A4C64E8079944111FA4CA595 /* OperationalClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationalClient.swift; sourceTree = "<group>"; };
+		AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricSeries.swift; sourceTree = "<group>"; };
+		AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIdentity.swift; sourceTree = "<group>"; };
+		B5E98B0AE164A9B7A589A781 /* BeszelMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BeszelMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B6E9EC596CEC18EBB7866858 /* KitchenSinkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitchenSinkUITests.swift; sourceTree = "<group>"; };
+		B7C7168E1AF17E0045D823EB /* BeszelWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BeszelWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE5CD0811924F0B6700652D0 /* DashboardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardUITests.swift; sourceTree = "<group>"; };
+		C075B6B72697B65FE4161A58 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C150F800EDE80320BD129CA8 /* FlowStateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowStateUITests.swift; sourceTree = "<group>"; };
+		CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservedTimeSeries.swift; sourceTree = "<group>"; };
+		CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMetricsDetail.swift; sourceTree = "<group>"; };
+		D48689E83FE0840C5CCBC716 /* BeszelTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BeszelTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D90610CD68E4CE31A3338999 /* BeszelWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BeszelWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD1C26116D3C7AE404C74771 /* BeszelWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelWatchApp.swift; sourceTree = "<group>"; };
+		E11E1AD135331F891356BBFE /* WidgetGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetGallery.swift; sourceTree = "<group>"; };
+		F14FE99BA19B6F496F272580 /* OperationalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationalStore.swift; sourceTree = "<group>"; };
+		F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeploymentConfiguration.swift; sourceTree = "<group>"; };
+		F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomarrBoardImporter.swift; sourceTree = "<group>"; };
+		F9CCCF701F2657D8CDB0114B /* BeszelTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BeszelTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricFormatting.swift; sourceTree = "<group>"; };
+		FFB9A8EA836896AEEB7A8B0D /* BeszelTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelTVApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2583B21A62A761254FB37C61 /* DashboardCore */ = {
+			isa = PBXGroup;
+			children = (
+				4C532B259B4D9F1AB72D4D5E /* AgentActivity.swift */,
+				7E5BC9C5F9EF931D3C546956 /* AgentActivitySnapshots.swift */,
+				AEF12B61C32EBF4DBCA2DA48 /* AppIdentity.swift */,
+				9039AC718EE0FB649F4B8EA6 /* BeszelClient.swift */,
+				78383EACC61C5C6F35677911 /* BeszelMetrics.swift */,
+				670EFCF30FC7FD3A6ADCE3F5 /* BeszelSession.swift */,
+				36A13F4EAA2E70FDB79AE578 /* CapabilityPolicy.swift */,
+				4C31CCA49B57A8446496007A /* DashboardConfiguration.swift */,
+				07771CB6054FCD524F746E7E /* DashboardStore.swift */,
+				6B2E4604BC5733402D27D569 /* DemoShowcase.swift */,
+				F415C0002551DDC1A86017B8 /* DeploymentConfiguration.swift */,
+				18BC68E671A27D49845A65A4 /* DeploymentStore.swift */,
+				34E76DA3C2B36CE52ED758CF /* FixtureProvider.swift */,
+				F65BC78A8C44F70286A9DA0E /* HomarrBoardImporter.swift */,
+				96C9C867437F3C572381D438 /* HomarrStatistics.swift */,
+				2A4DB3D1844DBBDB54BEB7AB /* KeychainSessionTokenStore.swift */,
+				AB792FAFFCEE6512A7F78BD7 /* MetricSeries.swift */,
+				0E5D24E3C9DDFF195F09AA5E /* Models.swift */,
+				CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */,
+				A4C64E8079944111FA4CA595 /* OperationalClient.swift */,
+				41F821AA1E8862FEAE054AB2 /* OperationalSnapshots.swift */,
+				F14FE99BA19B6F496F272580 /* OperationalStore.swift */,
+				8AAAE8C256FE30CA5D08F75E /* ServerAddress.swift */,
+				4CD17E71FB31B2DA7B7A46E4 /* WidgetContract.swift */,
+			);
+			name = DashboardCore;
+			path = Sources/DashboardCore;
+			sourceTree = "<group>";
+		};
+		2AFE5F13A5478B7B4B7240F2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				162068BB983B5A52DAFC3F0E /* BeszelMac.app */,
+				2C1D1BABD30D31A4013C0A20 /* BeszelMacUITests.xctest */,
+				B5E98B0AE164A9B7A589A781 /* BeszelMobile.app */,
+				270C3049248140903B01519C /* BeszelMobileUITests.xctest */,
+				F9CCCF701F2657D8CDB0114B /* BeszelTV.app */,
+				D48689E83FE0840C5CCBC716 /* BeszelTVUITests.xctest */,
+				2A84194169C3863DE3834B86 /* BeszelVision.app */,
+				D90610CD68E4CE31A3338999 /* BeszelWatch.app */,
+				B7C7168E1AF17E0045D823EB /* BeszelWatchUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4244AFEB2E9562FE911849C6 = {
+			isa = PBXGroup;
+			children = (
+				67A3405DE9CC25FBFC47C4F8 /* App */,
+				2583B21A62A761254FB37C61 /* DashboardCore */,
+				E25B84D7E8C52C98598EA05F /* MacUITests */,
+				E98AC64654B29E9DB1395E6E /* MobileUITests */,
+				883EABFDA0AEC9A2CF064FA6 /* UITests */,
+				C3B0E39D670408FB29DC203C /* VisionApp */,
+				D3C7ED01EAAD978A96C161F5 /* WatchApp */,
+				D5DA566FE1724CF75B8BDACA /* WatchUITests */,
+				2AFE5F13A5478B7B4B7240F2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		67A3405DE9CC25FBFC47C4F8 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C075B6B72697B65FE4161A58 /* Assets.xcassets */,
+				FFB9A8EA836896AEEB7A8B0D /* BeszelTVApp.swift */,
+				942E5FA1CF8CBF1982181B4C /* CapabilityEnvironment.swift */,
+				8BFA8D38EB8A5C2A2DF7375F /* ConfigurationView.swift */,
+				CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */,
+				7513A803FCCC26A7D4EC52E3 /* Localizable.xcstrings */,
+				FBA2687BA69CCA0CB0EB4EE3 /* MetricFormatting.swift */,
+				1A672521759048BADB0760A5 /* PrivacyInfo.xcprivacy */,
+				E11E1AD135331F891356BBFE /* WidgetGallery.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		883EABFDA0AEC9A2CF064FA6 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				BE5CD0811924F0B6700652D0 /* DashboardUITests.swift */,
+				C150F800EDE80320BD129CA8 /* FlowStateUITests.swift */,
+				B6E9EC596CEC18EBB7866858 /* KitchenSinkUITests.swift */,
+				17F69DE449C73D37AB911929 /* SessionPersistenceUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		C3B0E39D670408FB29DC203C /* VisionApp */ = {
+			isa = PBXGroup;
+			children = (
+				82A124DBCA3500FAD1C7FC29 /* BeszelVisionApp.swift */,
+			);
+			path = VisionApp;
+			sourceTree = "<group>";
+		};
+		D3C7ED01EAAD978A96C161F5 /* WatchApp */ = {
+			isa = PBXGroup;
+			children = (
+				DD1C26116D3C7AE404C74771 /* BeszelWatchApp.swift */,
+			);
+			path = WatchApp;
+			sourceTree = "<group>";
+		};
+		D5DA566FE1724CF75B8BDACA /* WatchUITests */ = {
+			isa = PBXGroup;
+			children = (
+				18175B02D5CC2B68CF90FA43 /* DashboardWatchUITests.swift */,
+			);
+			path = WatchUITests;
+			sourceTree = "<group>";
+		};
+		E25B84D7E8C52C98598EA05F /* MacUITests */ = {
+			isa = PBXGroup;
+			children = (
+				40AB30854FA14DD283646AC6 /* DashboardMacUITests.swift */,
+			);
+			path = MacUITests;
+			sourceTree = "<group>";
+		};
+		E98AC64654B29E9DB1395E6E /* MobileUITests */ = {
+			isa = PBXGroup;
+			children = (
+				988FF70E704B084788FEA312 /* DashboardMobileUITests.swift */,
+			);
+			path = MobileUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		16AD1022614BECA46609DD47 /* BeszelMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 26ABA5696583DD131343FC2F /* Build configuration list for PBXNativeTarget "BeszelMac" */;
+			buildPhases = (
+				DD02D021928EE15EAFEE3D64 /* Sources */,
+				60A599D1AF893BD8EC2FA5A5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BeszelMac;
+			packageProductDependencies = (
+			);
+			productName = BeszelMac;
+			productReference = 162068BB983B5A52DAFC3F0E /* BeszelMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		1AA902F197174EE24681079C /* BeszelMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 490EC7A9307A33C414556915 /* Build configuration list for PBXNativeTarget "BeszelMobile" */;
+			buildPhases = (
+				0135DB3DBA9A9458FA8C95D9 /* Sources */,
+				7ED70E9640B3CD557494586A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BeszelMobile;
+			packageProductDependencies = (
+			);
+			productName = BeszelMobile;
+			productReference = B5E98B0AE164A9B7A589A781 /* BeszelMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+		28022381DC494A0412BE7EAB /* BeszelVision */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AF250E0C9075A9190E28974B /* Build configuration list for PBXNativeTarget "BeszelVision" */;
+			buildPhases = (
+				6727BBDF674FA0C81E121A35 /* Sources */,
+				BA0B6BF265660B5DE7BCBC5E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BeszelVision;
+			packageProductDependencies = (
+			);
+			productName = BeszelVision;
+			productReference = 2A84194169C3863DE3834B86 /* BeszelVision.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2CBD6CF2AFF170D8FDBDE47E /* BeszelTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E511D1D88FEAC10A533704A7 /* Build configuration list for PBXNativeTarget "BeszelTVUITests" */;
+			buildPhases = (
+				8F32F3FAF6776AB3FA53AE5D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7CFE1B13DE2E5121CD33209A /* PBXTargetDependency */,
+			);
+			name = BeszelTVUITests;
+			packageProductDependencies = (
+			);
+			productName = BeszelTVUITests;
+			productReference = D48689E83FE0840C5CCBC716 /* BeszelTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		7855FC12A38B34071B1550DE /* BeszelWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0EBE70B2C8A51A130BAED0B /* Build configuration list for PBXNativeTarget "BeszelWatchUITests" */;
+			buildPhases = (
+				402759FB5347EE379D00CDD9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CB303114E62F6C9D1140A740 /* PBXTargetDependency */,
+			);
+			name = BeszelWatchUITests;
+			packageProductDependencies = (
+			);
+			productName = BeszelWatchUITests;
+			productReference = B7C7168E1AF17E0045D823EB /* BeszelWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		9E6E00D0CF98D9F3DB39F1FA /* BeszelTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5810328F5C592C483E26896 /* Build configuration list for PBXNativeTarget "BeszelTV" */;
+			buildPhases = (
+				55C153C423F348AC7E04F295 /* Sources */,
+				CC65C0C6B74D4EC55FEF00AF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BeszelTV;
+			packageProductDependencies = (
+			);
+			productName = BeszelTV;
+			productReference = F9CCCF701F2657D8CDB0114B /* BeszelTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A68B5CF26E0ABF6B4A04E389 /* BeszelMobileUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 33685E2E6DA4B264E72E420C /* Build configuration list for PBXNativeTarget "BeszelMobileUITests" */;
+			buildPhases = (
+				9AF45B8E812BF1C7C6108085 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC7F50BECC613DCEAD080A44 /* PBXTargetDependency */,
+			);
+			name = BeszelMobileUITests;
+			packageProductDependencies = (
+			);
+			productName = BeszelMobileUITests;
+			productReference = 270C3049248140903B01519C /* BeszelMobileUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		D8DCDCA0781CD7B2CAF62422 /* BeszelMacUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 02DDC3FCAB7816D4836F1453 /* Build configuration list for PBXNativeTarget "BeszelMacUITests" */;
+			buildPhases = (
+				D29F77C0B9389CB2AE7FACAF /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F4ED7E276C4DFDABB85137A1 /* PBXTargetDependency */,
+			);
+			name = BeszelMacUITests;
+			packageProductDependencies = (
+			);
+			productName = BeszelMacUITests;
+			productReference = 2C1D1BABD30D31A4013C0A20 /* BeszelMacUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		EDF8464681A85DDB7ACFF5E8 /* BeszelWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA02FD653579476789A932A7 /* Build configuration list for PBXNativeTarget "BeszelWatch" */;
+			buildPhases = (
+				597ED9C1BA6F6783F25E491F /* Sources */,
+				9F12C96CB386DA6F0850C511 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BeszelWatch;
+			packageProductDependencies = (
+			);
+			productName = BeszelWatch;
+			productReference = D90610CD68E4CE31A3338999 /* BeszelWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F06F6A3A2FFC1794F7C647B4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					2CBD6CF2AFF170D8FDBDE47E = {
+						TestTargetID = 9E6E00D0CF98D9F3DB39F1FA;
+					};
+					7855FC12A38B34071B1550DE = {
+						TestTargetID = EDF8464681A85DDB7ACFF5E8;
+					};
+					A68B5CF26E0ABF6B4A04E389 = {
+						TestTargetID = 1AA902F197174EE24681079C;
+					};
+					D8DCDCA0781CD7B2CAF62422 = {
+						TestTargetID = 16AD1022614BECA46609DD47;
+					};
+				};
+			};
+			buildConfigurationList = ACE7DE8E2DC184B47A6D6309 /* Build configuration list for PBXProject "BeszelTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4244AFEB2E9562FE911849C6;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2AFE5F13A5478B7B4B7240F2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				16AD1022614BECA46609DD47 /* BeszelMac */,
+				D8DCDCA0781CD7B2CAF62422 /* BeszelMacUITests */,
+				1AA902F197174EE24681079C /* BeszelMobile */,
+				A68B5CF26E0ABF6B4A04E389 /* BeszelMobileUITests */,
+				9E6E00D0CF98D9F3DB39F1FA /* BeszelTV */,
+				2CBD6CF2AFF170D8FDBDE47E /* BeszelTVUITests */,
+				28022381DC494A0412BE7EAB /* BeszelVision */,
+				EDF8464681A85DDB7ACFF5E8 /* BeszelWatch */,
+				7855FC12A38B34071B1550DE /* BeszelWatchUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		60A599D1AF893BD8EC2FA5A5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E27B656098772B7231732AF0 /* Assets.xcassets in Resources */,
+				534296C3ABBA2E213D813C6F /* Localizable.xcstrings in Resources */,
+				A1CC91A7F788538D992750C3 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7ED70E9640B3CD557494586A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C4E4367D71F971D3A5E9F289 /* Assets.xcassets in Resources */,
+				5E711422F25E947EF119935A /* Localizable.xcstrings in Resources */,
+				01DFB4DBF65C4BF8119A2101 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9F12C96CB386DA6F0850C511 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2018B1D092B3710F6D11945F /* Localizable.xcstrings in Resources */,
+				B431213638B25FC9F1934104 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA0B6BF265660B5DE7BCBC5E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CF8A3F28815CEA696DB9A743 /* Localizable.xcstrings in Resources */,
+				3A6CDDDDDA5161A88937B03C /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC65C0C6B74D4EC55FEF00AF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A3B85A0E99C625F6C276ABD /* Assets.xcassets in Resources */,
+				6BC126E9C0CA4D3829073834 /* Localizable.xcstrings in Resources */,
+				6EB23F306EADEDF300AD881D /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0135DB3DBA9A9458FA8C95D9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3B3AC376BC09211183A8E549 /* AgentActivity.swift in Sources */,
+				358E52B77019BACA0D2D4DE2 /* AgentActivitySnapshots.swift in Sources */,
+				691D54E6C137C9A74C483188 /* AppIdentity.swift in Sources */,
+				B46F53D578565F8BE675FCD8 /* BeszelClient.swift in Sources */,
+				F4ED0D9FB7D6EE8B66E08DED /* BeszelMetrics.swift in Sources */,
+				37DD893CC56B849CF4F76093 /* BeszelSession.swift in Sources */,
+				E7E042306D1E8864875087B1 /* BeszelTVApp.swift in Sources */,
+				A99F7178FB5B957ED98C7C49 /* CapabilityEnvironment.swift in Sources */,
+				DA0F0651C846626617CC12EB /* CapabilityPolicy.swift in Sources */,
+				F9218EBAD1F9D0D10FFE15E6 /* ConfigurationView.swift in Sources */,
+				672E9727915A38A2B63CC971 /* DashboardConfiguration.swift in Sources */,
+				75FD7330BAA4ED0EEF20EEBE /* DashboardStore.swift in Sources */,
+				B4465B5403F2E06AF1B714B4 /* DemoShowcase.swift in Sources */,
+				32F36FDFF99622F6198A865D /* DeploymentConfiguration.swift in Sources */,
+				0C0E13AC8FAF1E5F98BAEBD1 /* DeploymentStore.swift in Sources */,
+				5E68B53296D26DB850CFD4BF /* FixtureProvider.swift in Sources */,
+				0733C6938AEE381D65C6D281 /* HomarrBoardImporter.swift in Sources */,
+				6128F823B256C555A11D8045 /* HomarrStatistics.swift in Sources */,
+				4FAA94EF917EE686D85757DD /* HostMetricsDetail.swift in Sources */,
+				303208DDAF4D956648540653 /* KeychainSessionTokenStore.swift in Sources */,
+				0E3739542C2A3B54B4173862 /* MetricFormatting.swift in Sources */,
+				BB1C4FD759C49E2CB439247D /* MetricSeries.swift in Sources */,
+				CA43111D63392605A5A53D2A /* Models.swift in Sources */,
+				06F0A4E5CA0894F08869EE50 /* ObservedTimeSeries.swift in Sources */,
+				B0ADC21614F192A84902331A /* OperationalClient.swift in Sources */,
+				855EB94B96F328D725195B9B /* OperationalSnapshots.swift in Sources */,
+				F2E599B0BF6AAEBC76CFE625 /* OperationalStore.swift in Sources */,
+				61B187328653A405EA5E7648 /* ServerAddress.swift in Sources */,
+				D3EA438CDFCEFAFA72B5D28E /* WidgetContract.swift in Sources */,
+				7862838480BD383ECAA4C76C /* WidgetGallery.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		402759FB5347EE379D00CDD9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DEEC4F054A8CCDE3A8603480 /* DashboardWatchUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		55C153C423F348AC7E04F295 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5129487D049EEFC596AF73E7 /* AgentActivity.swift in Sources */,
+				E478CF2BB46CBAF985B9C23C /* AgentActivitySnapshots.swift in Sources */,
+				A8C8FC373B1EFB233270F1A4 /* AppIdentity.swift in Sources */,
+				7F87DCCE5DBA4ACF36C6C194 /* BeszelClient.swift in Sources */,
+				40F0C4FEB0112E9AACE5765D /* BeszelMetrics.swift in Sources */,
+				47B85CD04938D8E971320F72 /* BeszelSession.swift in Sources */,
+				E33547B8516015FCB1B803B6 /* BeszelTVApp.swift in Sources */,
+				629242B40B57F633F5222A2A /* CapabilityEnvironment.swift in Sources */,
+				25674D89ACAF843A2644B29D /* CapabilityPolicy.swift in Sources */,
+				E181099A71905BA68FC80EF0 /* ConfigurationView.swift in Sources */,
+				B38A09CE067352B40E2DBDDE /* DashboardConfiguration.swift in Sources */,
+				A7086E020479C8CD6531CFB8 /* DashboardStore.swift in Sources */,
+				7FADAABCA1CD615E77B8CA6F /* DemoShowcase.swift in Sources */,
+				85AB541F3D30D6F489C3B468 /* DeploymentConfiguration.swift in Sources */,
+				1E2156BA341DB835ED2F8D80 /* DeploymentStore.swift in Sources */,
+				D6F96423606E15DD56E6508A /* FixtureProvider.swift in Sources */,
+				B25CEF86F5988B613CFACD21 /* HomarrBoardImporter.swift in Sources */,
+				8CB80F5FC52C3DBE650E70CA /* HomarrStatistics.swift in Sources */,
+				3AAB14E30507430CF3145928 /* HostMetricsDetail.swift in Sources */,
+				F16B665CA71ECEE75E0E7EB2 /* KeychainSessionTokenStore.swift in Sources */,
+				35259C61E094B0654B3CCB2F /* MetricFormatting.swift in Sources */,
+				C8FD704C6CA2EA735A0E5A61 /* MetricSeries.swift in Sources */,
+				CE21DA77173F53668A7DD114 /* Models.swift in Sources */,
+				66F809FDFDB3BC25898E471A /* ObservedTimeSeries.swift in Sources */,
+				5A6AB47D1097071E9D552CD5 /* OperationalClient.swift in Sources */,
+				A1A255110D71569668354314 /* OperationalSnapshots.swift in Sources */,
+				5DB0B36FE3AB6FF976709482 /* OperationalStore.swift in Sources */,
+				9A1DFA0D92BBFEC2C862CA86 /* ServerAddress.swift in Sources */,
+				40CE7AC6F3F4CF9DBB93DF0D /* WidgetContract.swift in Sources */,
+				9C1A0548A6130C856624FE38 /* WidgetGallery.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		597ED9C1BA6F6783F25E491F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F185778F95AF265A97FDF9C /* AgentActivity.swift in Sources */,
+				BFBB64D3970CDE2CD734BF02 /* AgentActivitySnapshots.swift in Sources */,
+				E2D581DEB9873D423F99743B /* AppIdentity.swift in Sources */,
+				1C28CAF5700DE1C8BCBAF942 /* BeszelClient.swift in Sources */,
+				EE9F309814E9BCE6C085FF6C /* BeszelMetrics.swift in Sources */,
+				7579CFA4296193BA56797F17 /* BeszelSession.swift in Sources */,
+				5B2212DB96B306FA8905F408 /* BeszelWatchApp.swift in Sources */,
+				E616F116E954094AFB4C0C27 /* CapabilityPolicy.swift in Sources */,
+				997482132A529FCEF3A63796 /* DashboardConfiguration.swift in Sources */,
+				F309E2C715D707E46CB3A244 /* DashboardStore.swift in Sources */,
+				95B0A122617E80DF0001F25B /* DemoShowcase.swift in Sources */,
+				7FB50B3FDE6DD1880F839004 /* DeploymentConfiguration.swift in Sources */,
+				1B166F80D52B17A8D1E1B927 /* DeploymentStore.swift in Sources */,
+				4DDE5B1E76EF35E9FCC4292D /* FixtureProvider.swift in Sources */,
+				F8B88CA3FE375F7F21BED836 /* HomarrBoardImporter.swift in Sources */,
+				E3991E5DA37A1C77557D9825 /* HomarrStatistics.swift in Sources */,
+				9FF96D606D39B66C11C08A58 /* KeychainSessionTokenStore.swift in Sources */,
+				C8521129BCA535979FB65EED /* MetricFormatting.swift in Sources */,
+				B962CE69C19A5C49E33606ED /* MetricSeries.swift in Sources */,
+				1D3C697E554D222BD05B7D10 /* Models.swift in Sources */,
+				ABC3730F29CAE7E2D908CA30 /* ObservedTimeSeries.swift in Sources */,
+				FB7D7377AD40048EE4BDF9E3 /* OperationalClient.swift in Sources */,
+				4D1CA1715884F0DF76BCB111 /* OperationalSnapshots.swift in Sources */,
+				471CF56AA591ADB4501D7DAD /* OperationalStore.swift in Sources */,
+				F12B9A8CA6C681113B08ECAE /* ServerAddress.swift in Sources */,
+				F2B7A22934286FEF06FD1378 /* WidgetContract.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6727BBDF674FA0C81E121A35 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9F12A1B203419A2C4FDCBF85 /* AgentActivity.swift in Sources */,
+				04B485EF795A1EB023A82BF1 /* AgentActivitySnapshots.swift in Sources */,
+				88D19FEBD368EDD38F72AE89 /* AppIdentity.swift in Sources */,
+				17168CB0E8EC989F5ED2B022 /* BeszelClient.swift in Sources */,
+				C16FF1A853C14C03F9B2AF9C /* BeszelMetrics.swift in Sources */,
+				37E5498534999593F99428FE /* BeszelSession.swift in Sources */,
+				E4FDDE75356DE72C11B44A5F /* BeszelVisionApp.swift in Sources */,
+				C1B89D506F0B28BCCC9363C4 /* CapabilityPolicy.swift in Sources */,
+				9A31EB225D9D8FC5DDD75DB6 /* DashboardConfiguration.swift in Sources */,
+				CA056C74311AA2E8E50360A8 /* DashboardStore.swift in Sources */,
+				58412C1658A5AA4B65FA340E /* DemoShowcase.swift in Sources */,
+				032B251138DEB2936B5387F8 /* DeploymentConfiguration.swift in Sources */,
+				FD977CA22C0E0A317B7A47D8 /* DeploymentStore.swift in Sources */,
+				12A51E9F56D96814319193E3 /* FixtureProvider.swift in Sources */,
+				B8FE9E8FCCD60BD31B3B0871 /* HomarrBoardImporter.swift in Sources */,
+				499A65FB8BF5800FD156A19F /* HomarrStatistics.swift in Sources */,
+				3392DF41AD9D2A65225A6679 /* HostMetricsDetail.swift in Sources */,
+				EA583C53A509CB36B53CBFDA /* KeychainSessionTokenStore.swift in Sources */,
+				C02176AD46661F252A5E194C /* MetricFormatting.swift in Sources */,
+				BAA5A5EA610E45D4EF6F2C5E /* MetricSeries.swift in Sources */,
+				9C39636502B8C74F1F8FE9A6 /* Models.swift in Sources */,
+				30CC9AE7CB80F061FB3B8939 /* ObservedTimeSeries.swift in Sources */,
+				1A1953271F048F2A499C732F /* OperationalClient.swift in Sources */,
+				1E923F51981AC64D77EAC28E /* OperationalSnapshots.swift in Sources */,
+				847B78D0D38C5002558AE26A /* OperationalStore.swift in Sources */,
+				BFE4CC6F32FD351E6CF9F294 /* ServerAddress.swift in Sources */,
+				4FECBA95C9539208E546305C /* WidgetContract.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8F32F3FAF6776AB3FA53AE5D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D365FC38ABF718CB7CDA2EE8 /* DashboardUITests.swift in Sources */,
+				E99F21699CBE6F58DBFD90B1 /* FlowStateUITests.swift in Sources */,
+				70B704A97A5355BCE543FF3A /* KitchenSinkUITests.swift in Sources */,
+				64C6D0CB75338EDF29346606 /* SessionPersistenceUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9AF45B8E812BF1C7C6108085 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				92692813B70C8E44726BEB01 /* DashboardMobileUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D29F77C0B9389CB2AE7FACAF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				25CBA6E3D05C4FBECE06E84E /* DashboardMacUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DD02D021928EE15EAFEE3D64 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6436B15BE697BD2176216691 /* AgentActivity.swift in Sources */,
+				7A9FD3AFAA5B74AF54B9C3B7 /* AgentActivitySnapshots.swift in Sources */,
+				210DBB17BA780792000621B1 /* AppIdentity.swift in Sources */,
+				031D30805FA6C1E47BFB38B3 /* BeszelClient.swift in Sources */,
+				5433269F3DEB0C0E55403993 /* BeszelMetrics.swift in Sources */,
+				00DC906E8709FA0EEC7AA31D /* BeszelSession.swift in Sources */,
+				435D9A7C7AE9EEE75038B5B5 /* BeszelTVApp.swift in Sources */,
+				4F130C8D910A67524D73A807 /* CapabilityEnvironment.swift in Sources */,
+				596328254062267B6C0E6248 /* CapabilityPolicy.swift in Sources */,
+				C1AFB04564641B0C2141D8D9 /* ConfigurationView.swift in Sources */,
+				E99F0039E4CCA7E07963B9B2 /* DashboardConfiguration.swift in Sources */,
+				6E9ED348139B4FB219B43537 /* DashboardStore.swift in Sources */,
+				F82235E21407966B53483034 /* DemoShowcase.swift in Sources */,
+				719881154ED0988A4E5A1EEC /* DeploymentConfiguration.swift in Sources */,
+				492DEBB86A0EDF40F39349C9 /* DeploymentStore.swift in Sources */,
+				6AEAAB29620736975D13041C /* FixtureProvider.swift in Sources */,
+				4B2A548856C181BC8CEACD49 /* HomarrBoardImporter.swift in Sources */,
+				6B724AAB5C412993FB8CF625 /* HomarrStatistics.swift in Sources */,
+				DE06AE204B4A251E6CCBB9B5 /* HostMetricsDetail.swift in Sources */,
+				66B516E9890E653AD0B19E53 /* KeychainSessionTokenStore.swift in Sources */,
+				F650C8E9DCA95221E5808597 /* MetricFormatting.swift in Sources */,
+				294277248A7B5397AD7FAD55 /* MetricSeries.swift in Sources */,
+				4E95397748FF92384E701283 /* Models.swift in Sources */,
+				3A21790060DF16CE99F418DF /* ObservedTimeSeries.swift in Sources */,
+				A7E03E1891B3B9F0EBB2F256 /* OperationalClient.swift in Sources */,
+				B0173DA9A80918EE33D78ED5 /* OperationalSnapshots.swift in Sources */,
+				3E85719303498656EA722B26 /* OperationalStore.swift in Sources */,
+				884DB26C80EA7B616AE1A357 /* ServerAddress.swift in Sources */,
+				890763937CB0DFD9302EAFC6 /* WidgetContract.swift in Sources */,
+				46EC6CAA30CF877E87069869 /* WidgetGallery.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7CFE1B13DE2E5121CD33209A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9E6E00D0CF98D9F3DB39F1FA /* BeszelTV */;
+			targetProxy = 5D39726BC7588EB6FDAC56CC /* PBXContainerItemProxy */;
+		};
+		CB303114E62F6C9D1140A740 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EDF8464681A85DDB7ACFF5E8 /* BeszelWatch */;
+			targetProxy = B792CBDE9CA922AF271699A1 /* PBXContainerItemProxy */;
+		};
+		CC7F50BECC613DCEAD080A44 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1AA902F197174EE24681079C /* BeszelMobile */;
+			targetProxy = D2EFACB050530476B01DBBFD /* PBXContainerItemProxy */;
+		};
+		F4ED7E276C4DFDABB85137A1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 16AD1022614BECA46609DD47 /* BeszelMac */;
+			targetProxy = CFC55B97F5F2EF814E5FC16F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		008611F6C56294538FB6FB72 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = VisionApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelVision;
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = Debug;
+		};
+		084BCA23DA24717770BCF636 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = WatchApp/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		2BC8FADF94DBB29629D5C0EA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = BeszelMac;
+			};
+			name = Release;
+		};
+		3FE5488E8DE7110EAD344490 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = BeszelTV;
+			};
+			name = Release;
+		};
+		64C660A15C7A626F3D6EFD24 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchTV;
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		6A94177147CCD7FAF75A89F2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_DISPLAY_NAME = Miradita;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelTV;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDK_STAT_CACHE_DIR = "$(PROJECT_DIR)/.build/SDKStatCaches";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				XROS_DEPLOYMENT_TARGET = 1.0;
+			};
+			name = Debug;
+		};
+		8FDFAF18B818E838DA60BE35 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatchUITests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = BeszelWatch;
+			};
+			name = Release;
+		};
+		9A3A0858EFF2E3333A34DB35 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = BeszelMac;
+			};
+			name = Debug;
+		};
+		AC7411DBBE5167CC1BF04EFA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMac;
+				CODE_SIGN_ENTITLEMENTS = App/BeszelMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = "App/BeszelMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		AD162EA180FDC00B493D4F23 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_DISPLAY_NAME = Miradita;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelTV;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDK_STAT_CACHE_DIR = "$(PROJECT_DIR)/.build/SDKStatCaches";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				XROS_DEPLOYMENT_TARGET = 1.0;
+			};
+			name = Release;
+		};
+		BE345FFB24355C283991ACC8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BeszelMobile;
+			};
+			name = Debug;
+		};
+		CAF771A55CFD77FFA428E154 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "App/BeszelMobile-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D3769EAA420879E193255ED1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatchUITests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = BeszelWatch;
+			};
+			name = Debug;
+		};
+		D94E69D113C19CC3CD6A4932 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = WatchApp/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		DE21FBF75C5C28D3821DF729 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchTV;
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		E663E89EE51AB263D30D8F55 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMac;
+				CODE_SIGN_ENTITLEMENTS = App/BeszelMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = "App/BeszelMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		E9822D5E776A410CC16186FA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "App/BeszelMobile-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F34B5949872E76550BBB79FD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = VisionApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelVision;
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = Release;
+		};
+		F46BCEA374AE58EF59F08ADE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = BeszelTV;
+			};
+			name = Debug;
+		};
+		FC184D0D4CEBABF3EEC9B245 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BeszelMobile;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		02DDC3FCAB7816D4836F1453 /* Build configuration list for PBXNativeTarget "BeszelMacUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A3A0858EFF2E3333A34DB35 /* Debug */,
+				2BC8FADF94DBB29629D5C0EA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		26ABA5696583DD131343FC2F /* Build configuration list for PBXNativeTarget "BeszelMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E663E89EE51AB263D30D8F55 /* Debug */,
+				AC7411DBBE5167CC1BF04EFA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		33685E2E6DA4B264E72E420C /* Build configuration list for PBXNativeTarget "BeszelMobileUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE345FFB24355C283991ACC8 /* Debug */,
+				FC184D0D4CEBABF3EEC9B245 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		490EC7A9307A33C414556915 /* Build configuration list for PBXNativeTarget "BeszelMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAF771A55CFD77FFA428E154 /* Debug */,
+				E9822D5E776A410CC16186FA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ACE7DE8E2DC184B47A6D6309 /* Build configuration list for PBXProject "BeszelTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A94177147CCD7FAF75A89F2 /* Debug */,
+				AD162EA180FDC00B493D4F23 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AF250E0C9075A9190E28974B /* Build configuration list for PBXNativeTarget "BeszelVision" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				008611F6C56294538FB6FB72 /* Debug */,
+				F34B5949872E76550BBB79FD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B0EBE70B2C8A51A130BAED0B /* Build configuration list for PBXNativeTarget "BeszelWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D3769EAA420879E193255ED1 /* Debug */,
+				8FDFAF18B818E838DA60BE35 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B5810328F5C592C483E26896 /* Build configuration list for PBXNativeTarget "BeszelTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				64C660A15C7A626F3D6EFD24 /* Debug */,
+				DE21FBF75C5C28D3821DF729 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DA02FD653579476789A932A7 /* Build configuration list for PBXNativeTarget "BeszelWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				084BCA23DA24717770BCF636 /* Debug */,
+				D94E69D113C19CC3CD6A4932 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E511D1D88FEAC10A533704A7 /* Build configuration list for PBXNativeTarget "BeszelTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F46BCEA374AE58EF59F08ADE /* Debug */,
+				3FE5488E8DE7110EAD344490 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F06F6A3A2FFC1794F7C647B4 /* Project object */;
+}

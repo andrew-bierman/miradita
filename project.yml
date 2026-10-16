@@ -1,0 +1,201 @@
+name: BeszelTV
+options:
+  deploymentTarget:
+    tvOS: '17.0'
+    iOS: '17.0'
+    macOS: '14.0'
+    watchOS: '10.0'
+    visionOS: '1.0'
+settings:
+  base:
+    APP_DISPLAY_NAME: Miradita
+    SWIFT_VERSION: '6.0'
+    SWIFT_EMIT_LOC_STRINGS: YES
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelTV
+    CODE_SIGNING_ALLOWED: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CLANG_MODULE_CACHE_PATH: $(PROJECT_DIR)/.build/ModuleCache
+    SWIFT_MODULE_CACHE_PATH: $(PROJECT_DIR)/.build/ModuleCache
+    SDK_STAT_CACHE_DIR: $(PROJECT_DIR)/.build/SDKStatCaches
+targets:
+  BeszelTV:
+    type: application
+    platform: tvOS
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: PerchTV
+    sources:
+      - path: App
+        excludes: ["*.plist", "*.entitlements"]
+      - Sources/DashboardCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  BeszelMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["*.plist", "*.entitlements"]
+      - Sources/DashboardCore
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: PerchMobile
+        PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMobile
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: App/BeszelMobile-Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  BeszelMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes: ["*.plist", "*.entitlements"]
+      - Sources/DashboardCore
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: PerchMac
+        PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMac
+        CODE_SIGN_ENTITLEMENTS: App/BeszelMac.entitlements
+    info:
+      path: App/BeszelMac-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  BeszelWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: WatchApp
+        excludes: ["*.plist", "*.md"]
+      - Sources/DashboardCore
+      - App/MetricFormatting.swift
+      - App/PrivacyInfo.xcprivacy
+      - App/Localizable.xcstrings
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelWatch
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKWatchOnly: true
+  BeszelVision:
+    type: application
+    platform: visionOS
+    sources:
+      - path: VisionApp
+        excludes: ["*.plist", "*.md"]
+      - Sources/DashboardCore
+      - App/HostMetricsDetail.swift
+      - App/MetricFormatting.swift
+      - App/PrivacyInfo.xcprivacy
+      - App/Localizable.xcstrings
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelVision
+    info:
+      path: VisionApp/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+  BeszelWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [WatchUITests]
+    dependencies:
+      - target: BeszelWatch
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelWatchUITests
+  BeszelMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MacUITests]
+    dependencies:
+      - target: BeszelMac
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMacUITests
+  BeszelMobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [MobileUITests]
+    dependencies:
+      - target: BeszelMobile
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+  BeszelTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [UITests]
+    dependencies:
+      - target: BeszelTV
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  BeszelTV:
+    build:
+      targets:
+        BeszelTV: all
+    test:
+      targets: [BeszelTVUITests]
+  BeszelMobile:
+    build:
+      targets:
+        BeszelMobile: all
+    test:
+      targets: [BeszelMobileUITests]
+  BeszelMac:
+    build:
+      targets:
+        BeszelMac: all
+    test:
+      gatherCoverageData: true
+      coverageTargets: [BeszelMac]
+      targets: [BeszelMacUITests]
+  BeszelWatch:
+    build:
+      targets:
+        BeszelWatch: all
+    test:
+      gatherCoverageData: true
+      coverageTargets: [BeszelWatch]
+      targets: [BeszelWatchUITests]
+  BeszelVision:
+    build:
+      targets:
+        BeszelVision: all

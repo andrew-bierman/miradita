@@ -1,0 +1,59 @@
+import XCTest
+import Foundation
+@testable import DashboardCore
+
+final class ServerAddressTests: XCTestCase {
+    func testHTTPSRootAndExplicitPortAreAccepted() throws {
+        XCTAssertEqual(try ServerAddress("https://metrics.example.invalid/").url.absoluteString, "https://metrics.example.invalid")
+        XCTAssertEqual(try ServerAddress("https://metrics.example.invalid:8443").url.port, 8443)
+
+    }
+    func testProductionClientsAcceptValidatedHTTPSOrigins() throws {
+        let address = try ServerAddress("https://metrics.example.invalid")
+        XCTAssertNoThrow(try BeszelClient(server: address))
+        XCTAssertNoThrow(try BeszelClient(baseURL: address.url))
+    }
+    func testUnsafeOrNonRootAddressesAreRejected() {
+        for value in ["http://example.com", "ftp://example.com", "https://", "example.com", "https://user:password@example.com", "https://user@example.com", "https://example.com?", "https://example.com?token=secret", "https://example.com#", "https://example.com/#fragment", "https://example.com/beszel", "https://example.com/%2F", "https://example.com:0", "https://example.com:65536", " https://example.com", "https://example.com ", "https://exam ple.com"] {
+            XCTAssertThrowsError(try ServerAddress(value), value)
+        }
+    }
+    #if DEBUG
+    func testPreviewArgumentRequiresSingleExplicitPrivateOrigin() throws {
+        let arguments = ["BeszelTV", "--unrelated", "fixture", "--private-beszel-origin", "http://100.64.1.2:8090"]
+        let server = try XCTUnwrap(ServerAddress.previewAddress(arguments: arguments))
+        XCTAssertEqual(server.url.absoluteString, "http://100.64.1.2:8090")
+        XCTAssertEqual(server, try ServerAddress(privateNetwork: "http://100.64.1.2:8090"))
+        XCTAssertThrowsError(try ServerAddress(server.url.absoluteString))
+    }
+    func testInvalidPreviewArgumentsNeverSelectAServer() {
+        for arguments in [
+            [], ["BeszelTV"], ["--private-beszel-origin"],
+            ["--private-beszel-origin", ""],
+            ["--private-beszel-origin", "--other"],
+            ["--private-beszel-origin", "http://8.8.8.8"],
+            ["--private-beszel-origin", "https://metrics.example.invalid"],
+            ["--private-beszel-origin", "http://user:password@100.64.1.2:8090"],
+            ["--private-beszel-origin", "http://100.64.1.2:8090/path"],
+            ["--private-beszel-origin", "http://100.64.1.2:8090", "--private-beszel-origin", "http://10.0.0.1"],
+            ["--private-beszel-origin=http://100.64.1.2:8090"]
+        ] {
+            XCTAssertNil(ServerAddress.previewAddress(arguments: arguments), "Unexpected preview server for \(arguments)")
+        }
+    }
+    func testPrivateHTTPPreviewRequiresExplicitInjection() throws {
+        for text in ["http://10.0.0.1:8090/", "http://172.16.0.1", "http://172.31.255.254", "http://192.168.1.1", "http://127.0.0.1", "http://100.64.0.1", "http://100.127.255.254"] {
+            let server = try ServerAddress(privateNetwork: text)
+            XCTAssertEqual(server.url.scheme, "http")
+            XCTAssertNoThrow(try BeszelClient(server: server))
+            XCTAssertThrowsError(try ServerAddress(text))
+            XCTAssertThrowsError(try BeszelClient(baseURL: server.url))
+        }
+    }
+    func testPrivatePreviewRejectsPublicAmbiguousAndCredentialOrigins() {
+        for text in ["http://8.8.8.8", "http://172.15.0.1", "http://172.32.0.1", "http://100.63.0.1", "http://100.128.0.1", "http://192.169.0.1", "http://localhost", "http://private.example.invalid", "http://127.1", "http://0177.0.0.1", "http://10.0.0.256", "http://10.0.0.1.evil.invalid", "http://user@10.0.0.1", "http://10.0.0.1/path", "http://10.0.0.1?token=x", "https://10.0.0.1"] {
+            XCTAssertThrowsError(try ServerAddress(privateNetwork: text), text)
+        }
+    }
+    #endif
+}

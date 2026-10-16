@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "title": "Kitchen sink \u2014 synthetic examples",
+  "columns": 2,
+  "cards": [
+    {
+      "id": "computers",
+      "type": "hosts",
+      "binding": {
+        "source": "beszel"
+      },
+      "density": "standard"
+    },
+    {
+      "id": "example:queue",
+      "type": "statistics",
+      "title": "Queue counters",
+      "binding": {
+        "source": "example:queue"
+      },
+      "density": "standard"
+    },
+    {
+      "id": "example:workers",
+      "type": "list",
+      "title": "Worker list",
+      "binding": {
+        "source": "example:workers"
+      },
+      "density": "standard"
+    },
+    {
+      "id": "example:health",
+      "type": "health",
+      "title": "Service health",
+      "binding": {
+        "source": "example:health"
+      },
+      "density": "standard"
+    },
+    {
+      "id": "example:capacity",
+      "type": "gauges",
+      "title": "Storage capacity",
+      "binding": {
+        "source": "example:capacity"
+      },
+      "density": "standard"
+    },
+    {
+      "id": "example:activity",
+      "type": "list",
+      "title": "Observed agents",
+      "binding": {
+        "source": "example:activity"
+      },
+      "density": "standard"
+    }
+  ]
+}

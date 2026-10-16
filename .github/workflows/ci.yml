@@ -1,0 +1,17 @@
+name: Native checks
+on:
+  pull_request:
+  push:
+    branches: [main, bootstrap/sanitized-baseline]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package contracts
+        run: swift test --scratch-path .build/package-tests --cache-path .build/package-cache
+      - name: Unsigned tvOS Release build
+        run: xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build

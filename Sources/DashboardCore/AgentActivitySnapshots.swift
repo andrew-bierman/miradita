@@ -1,0 +1,31 @@
+import Foundation
+
+/// Presentation of sanitized observations, never inferred agent execution.
+public enum AgentActivitySnapshots {
+    public static func project(_ feed: AgentActivityFeed, source: OperationalSource, now: Date) -> WidgetSnapshot {
+        let coverage = feed.summary?.coverage == .complete ? "Complete coverage" : "Partial coverage"
+        let identity = "\(feed.host) · \(feed.provider.rawValue)"
+        let formatter = ISO8601DateFormatter()
+        var items = feed.sessions.map { session in
+            StatusItem(id: session.id, title: session.id,
+                detail: "\(identity) · Last observed \(formatter.string(from: session.observedAt))",
+                state: "Last observed \(session.state.rawValue)" + (feed.isStale(session, at: now) ? " · Stale" : ""))
+        }
+        let counts: String
+        if let running = feed.runningCount(at: now), let idle = feed.idleCount(at: now) {
+            counts = "Running: \(running) · Idle: \(idle)"
+        } else {
+            counts = "Running: Unknown · Idle: Unknown"
+        }
+        // ':' cannot occur in a validated opaque session alias.
+        items.append(.init(id: "activity:counts", title: "Last observed counts", detail: "\(identity) · \(coverage)", state: counts))
+        let checkedAt = feed.summary?.collectorCheckedAt
+        // The card expires with its earliest session lease, even between successful polls.
+        let sessionLease = feed.sessions.map { $0.observedAt.addingTimeInterval(90).timeIntervalSince(checkedAt ?? now) }.min() ?? 90
+        return WidgetSnapshot(config: .init(id: source.id, title: source.title, family: .list,
+            source: "\(identity) · \(coverage) · Collector check", staleAfter: min(90, max(0, sessionLease)), provenance: source.provenance ?? .live),
+            value: .list(items), sampledAt: checkedAt,
+            issue: feed.unavailable ? .unavailable : nil,
+            sourceIsStale: feed.unavailable || !(feed.summary?.collectorIsFresh(at: now) ?? false) || feed.sessions.contains { feed.isStale($0, at: now) })
+    }
+}

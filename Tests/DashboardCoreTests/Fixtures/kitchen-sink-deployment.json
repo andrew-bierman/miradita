@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "boardURL": "https://dashboard.example.invalid/board",
+  "sources": [
+    {
+      "id": "example:queue",
+      "title": "Queue counters",
+      "presentation": "statistics",
+      "endpoint": "https://dashboard.example.invalid/queue",
+      "fields": [
+        {
+          "key": "pending",
+          "label": "Pending",
+          "kind": "count",
+          "unit": "",
+          "detail": ""
+        },
+        {
+          "key": "claimed",
+          "label": "Claimed",
+          "kind": "count",
+          "unit": "",
+          "detail": ""
+        }
+      ],
+      "staleAfter": 180,
+      "homepage": {
+        "group": "Examples",
+        "service": "Queue counters",
+        "index": 0
+      },
+      "freshness": {
+        "stateKey": "state",
+        "ageKey": "age",
+        "freshValue": "Fresh",
+        "staleValue": "Stale",
+        "authenticationValue": "Credential required"
+      },
+      "provenance": "fixture"
+    },
+    {
+      "id": "example:workers",
+      "title": "Worker list",
+      "presentation": "list",
+      "endpoint": "https://dashboard.example.invalid/workers",
+      "fields": [
+        {
+          "key": "gateway",
+          "label": "Gateway",
+          "kind": "text",
+          "unit": "",
+          "detail": ""
+        },
+        {
+          "key": "heartbeat",
+          "label": "Heartbeat",
+          "kind": "text",
+          "unit": "",
+          "detail": ""
+        }
+      ],
+      "staleAfter": 180,
+      "homepage": {
+        "group": "Examples",
+        "service": "Worker list",
+        "index": 0
+      },
+      "freshness": {
+        "stateKey": "state",
+        "ageKey": "age",
+        "freshValue": "Fresh",
+        "staleValue": "Stale",
+        "authenticationValue": "Credential required"
+      },
+      "provenance": "fixture"
+    },
+    {
+      "id": "example:health",
+      "title": "Service health",
+      "presentation": "health",
+      "endpoint": "https://dashboard.example.invalid/health",
+      "fields": [
+        {
+          "key": "status",
+          "label": "Service",
+          "kind": "text",
+          "unit": "",
+          "detail": "",
+          "healthStates": {
+            "ok": "healthy",
+            "degraded": "warning",
+            "failed": "critical"
+          }
+        }
+      ],
+      "staleAfter": 180,
+      "homepage": {
+        "group": "Examples",
+        "service": "Service health",
+        "index": 0
+      },
+      "freshness": {
+        "stateKey": "state",
+        "ageKey": "age",
+        "freshValue": "Fresh",
+        "staleValue": "Stale",
+        "authenticationValue": "Credential required"
+      },
+      "provenance": "fixture"
+    },
+    {
+      "id": "example:capacity",
+      "title": "Storage capacity",
+      "presentation": "gauges",
+      "endpoint": "https://dashboard.example.invalid/capacity",
+      "fields": [
+        {
+          "key": "used",
+          "label": "Disk used",
+          "kind": "number",
+          "unit": "",
+          "detail": "",
+          "range": {
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      ],
+      "staleAfter": 180,
+      "homepage": {
+        "group": "Examples",
+        "service": "Storage capacity",
+        "index": 0
+      },
+      "freshness": {
+        "stateKey": "state",
+        "ageKey": "age",
+        "freshValue": "Fresh",
+        "staleValue": "Stale",
+        "authenticationValue": "Credential required"
+      },
+      "provenance": "fixture"
+    },
+    {
+      "id": "example:activity",
+      "title": "Observed agents",
+      "presentation": "list",
+      "endpoint": "https://dashboard.example.invalid/activity",
+      "fields": [],
+      "staleAfter": 180,
+      "homepage": {
+        "group": "Examples",
+        "service": "Observed agents",
+        "index": 0
+      },
+      "activity": {
+        "host": "example-host",
+        "provider": "codex"
+      },
+      "provenance": "fixture"
+    }
+  ]
+}

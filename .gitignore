@@ -1,0 +1,11 @@
+.build/
+.DS_Store
+.env
+.env.*
+*.xcresult
+*.xcarchive
+xcuserdata/
+*.xcuserstate
+private/
+*credentials*
+*login.txt

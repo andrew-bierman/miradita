@@ -1,0 +1,307 @@
+import XCTest
+import Foundation
+@testable import DashboardCore
+
+private final class StubProtocol: URLProtocol, @unchecked Sendable {
+    static let state = StubState()
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        do {
+            let (status, data) = try Self.state.respond(request)
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    }
+    override func stopLoading() {}
+}
+private final class StubState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: ((URLRequest) throws -> (Int, Data))?
+    func set(_ handler: @escaping (URLRequest) throws -> (Int, Data)) {
+        lock.lock(); defer { lock.unlock() }; self.handler = handler
+    }
+    func respond(_ request: URLRequest) throws -> (Int, Data) {
+        lock.lock(); defer { lock.unlock() }; return try handler!(request)
+    }
+}
+final class ClientTests: XCTestCase {
+    private func makeClient(server: ServerAddress = try! ServerAddress("https://metrics.example.invalid")) -> BeszelClient {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        return BeszelClient(session: URLSession(configuration: config), server: server)
+    }
+    private func fixture(_ name: String) throws -> Data {
+        try Data(contentsOf: Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")!)
+    }
+    func testPaginationCollectsEveryHostAndFetchesItsOwnHistory() async throws {
+        var requestedPages: [String] = []
+        var filters: [String] = []
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+            if request.url!.path.contains("system_stats") {
+                filters.append(query.first { $0.name == "filter" }!.value!)
+                return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
+            }
+            let page = query.first { $0.name == "page" }!.value!
+            requestedPages.append(page)
+            XCTAssertEqual(query.first { $0.name == "perPage" }?.value, "100")
+            let name = page == "1" ? "Zulu" : "Alpha"
+            return (200, Data("{\"totalPages\":2,\"items\":[{\"id\":\"host\(page)\",\"name\":\"\(name)\",\"status\":\"up\"}]}".utf8))
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture", password: "fixture")
+        let hosts = try await client.fetch()
+        XCTAssertEqual(requestedPages, ["1", "2"])
+        XCTAssertEqual(filters, ["system = 'host1' && type = '1m'", "system = 'host2' && type = '1m'"])
+        XCTAssertEqual(hosts.map(\.name), ["Alpha", "Zulu"])
+        XCTAssertEqual(hosts.map(\.id), ["host2", "host1"])
+    }
+    func testSelectedHTTPSOriginAndEncodedHostFilter() async throws {
+        let server = try ServerAddress("https://metrics.example.invalid:8443/")
+        let systems = try fixture("systems"), history = try fixture("history")
+        StubProtocol.state.set { request in
+            XCTAssertEqual(request.url?.scheme, "https")
+            XCTAssertEqual(request.url?.host, "metrics.example.invalid")
+            XCTAssertEqual(request.url?.port, 8443)
+            if request.httpMethod == "POST" {
+                XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+                return (200, Data(#"{"token":"selected-server-token"}"#.utf8))
+            }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "selected-server-token")
+            if request.url!.path.contains("system_stats") {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+                let filter = query.first { $0.name == "filter" }!.value!
+                XCTAssertTrue(["system = 'host1' && type = '1m'", "system = 'host2' && type = '1m'"].contains(filter))
+                XCTAssertEqual(query.count, 3)
+                return (200, history)
+            }
+            return (200, systems)
+        }
+        let client = makeClient(server: server)
+        try await client.signIn(email: "fixture@example.invalid", password: "fixture-only")
+        let hosts = try await client.fetch()
+        XCTAssertEqual(hosts.count, 2)
+    }
+    func testAuthenticationDoesNotCrossServerInstances() async throws {
+        let first = makeClient(server: try ServerAddress("https://first.example.invalid"))
+        let second = makeClient(server: try ServerAddress("https://second.example.invalid"))
+        StubProtocol.state.set { request in
+            let host = request.url!.host!
+            if request.httpMethod == "POST" {
+                XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+                return (200, try JSONEncoder().encode(["token": host]))
+            }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), host)
+            return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
+        }
+        try await first.signIn(email: "first", password: "fixture-only")
+        do { _ = try await second.fetch(); XCTFail("Another server must need its own authentication") }
+        catch { XCTAssertEqual(error as? DashboardError, .authentication) }
+        try await second.signIn(email: "second", password: "fixture-only")
+        _ = try await first.fetch()
+        _ = try await second.fetch()
+    }
+    func testAuthenticatedWireMappingAndUnits() async throws {
+        let systems = try fixture("systems"), history = try fixture("history")
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" {
+                XCTAssertEqual(request.url?.path, "/api/collections/users/auth-with-password")
+                return (200, Data(#"{"token":"fake-test-token"}"#.utf8))
+            }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "fake-test-token")
+            if request.url!.path.contains("system_stats") {
+                let filter = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "filter" }!.value!
+                XCTAssertTrue(filter.contains("type = '1m'"))
+                if filter == "system = 'host1' && type = '1m'" { return (200, history) }
+                XCTAssertEqual(filter, "system = 'host2' && type = '1m'")
+                return (200, Data(#"{"totalPages":1,"items":[{"created":"2026-10-15 11:00:00.000Z","stats":{"cpu":77,"mp":56}}]}"#.utf8))
+            }
+            return (200, systems)
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture@example.invalid", password: "fixture-only")
+        let hosts = try await client.fetch()
+        let server = hosts.first { $0.name == "Server" }!
+        XCTAssertEqual(server.cpu, 0)
+        XCTAssertEqual(server.memory, 42)
+        XCTAssertEqual(server.disk, 67)
+        XCTAssertEqual(server.bytesPerSecond, 2_097_152)
+        XCTAssertEqual(server.history.map(\.cpu), [12, 23])
+        XCTAssertEqual(hosts.first { $0.name == "Workstation" }?.bytesPerSecond, 1_572_864)
+        XCTAssertEqual(hosts.first { $0.name == "Workstation" }?.history.map(\.cpu), [77])
+    }
+    func testMissingSessionNeverRequestsRecords() async {
+        StubProtocol.state.set { _ in XCTFail("Request without session"); return (500, Data()) }
+        do { _ = try await makeClient().fetch(); XCTFail("Expected auth error") }
+        catch { XCTAssertEqual(error as? DashboardError, .authentication) }
+    }
+    func testHTTPAndMalformedErrorsAreRedacted() async throws {
+        for status in [401, 403, 500, 200] {
+            StubProtocol.state.set { request in
+                if request.httpMethod == "POST" { return (200, Data(#"{"token":"fake"}"#.utf8)) }
+                return (status, Data("sensitive-response-never-display".utf8))
+            }
+            let client = makeClient()
+            try await client.signIn(email: "x", password: "x")
+            do { _ = try await client.fetch(); XCTFail("Expected failure") }
+            catch {
+                XCTAssertFalse(error.localizedDescription.contains("sensitive"))
+                XCTAssertEqual(error as? DashboardError, status == 401 ? .authentication : status == 200 ? .invalidResponse : .http(status))
+            }
+        }
+    }
+    func testRejectedCredentialsAndEmptyTokenNeverAuthorizeRecords() async {
+        for (status, body) in [(400, "private authentication detail"), (200, #"{"token":""}"#)] {
+            StubProtocol.state.set { request in
+                XCTAssertEqual(request.httpMethod, "POST", "Rejected authentication must never issue a records request")
+                return (status, Data(body.utf8))
+            }
+            let client = makeClient()
+            do { try await client.signIn(email: "fixture", password: "fixture"); XCTFail("Expected rejection") }
+            catch { XCTAssertEqual(error as? DashboardError, .authentication) }
+            do { _ = try await client.fetch(); XCTFail("Expected unauthenticated") }
+            catch { XCTAssertEqual(error as? DashboardError, .authentication) }
+        }
+    }
+    func testUnsafeRecordIdentifierCannotReachHistoryFilter() async throws {
+        for identifier in ["host' OR true", "é", "host/name"] {
+            let page = try JSONSerialization.data(withJSONObject: ["totalPages": 1, "items": [["id": identifier, "name": "Fixture"]]])
+            StubProtocol.state.set { request in
+                if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+                XCTAssertFalse(request.url!.path.contains("system_stats"), "Do not construct a filter from an invalid ID")
+                return (200, page)
+            }
+            let client = makeClient()
+            try await client.signIn(email: "fixture", password: "fixture")
+            do { _ = try await client.fetch(); XCTFail("Expected invalid record") }
+            catch { XCTAssertEqual(error as? DashboardError, .invalidResponse) }
+        }
+    }
+    func testUndatedHistoryIsDiscardedAndHostTimestampUsedAsFallback() async throws {
+        let updated = "2026-10-16T12:00:00Z"
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            if request.url!.path.contains("system_stats") {
+                return (200, Data(#"{"totalPages":1,"items":[{"created":"invalid-date","stats":{"cpu":50}}]}"#.utf8))
+            }
+            return (200, Data(#"{"totalPages":1,"items":[{"id":"host1","name":"Fixture","updated":"2026-10-16T12:00:00Z","info":{"b":1e308}}]}"#.utf8))
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture", password: "fixture")
+        let fetched = try await client.fetch()
+        let host = try XCTUnwrap(fetched.first)
+        XCTAssertTrue(host.history.isEmpty)
+        XCTAssertEqual(host.sampledAt, PBDate.parse(updated))
+        XCTAssertNil(host.metrics)
+        XCTAssertNil(host.bytesPerSecond, "Overflowed legacy rate must not reach the UI")
+    }
+    func testEmptyCollectionIsEmptyAndSignOutRemovesSession() async throws {
+        StubProtocol.state.set { request in
+            (200, Data((request.httpMethod == "POST" ? #"{"token":"fake"}"# : #"{"totalPages":0,"items":[]}"#).utf8))
+        }
+        let client = makeClient()
+        try await client.signIn(email: "x", password: "x")
+        let hosts = try await client.fetch()
+        XCTAssertTrue(hosts.isEmpty)
+        await client.signOut()
+        do { _ = try await client.fetch(); XCTFail("Expected signed out") }
+        catch { XCTAssertEqual(error as? DashboardError, .authentication) }
+    }
+    @MainActor func testSimulatedConnectionLossRetainsLastGoodAndRecoversWithoutSigningInAgain() async throws {
+        let systems = try fixture("systems"), history = try fixture("history")
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"simulated-session"}"#.utf8)) }
+            return (200, request.url!.path.contains("system_stats") ? history : systems)
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture@example.invalid", password: "fixture-only")
+        let store = DashboardStore(provider: client)
+        await store.refresh()
+        let previous = try XCTUnwrap(store.hosts.first)
+        let previousDate = try XCTUnwrap(previous.sampledAt)
+        let lastSuccess = store.lastSuccess
+        StubProtocol.state.set { _ in throw URLError(.networkConnectionLost) }
+        await store.refresh()
+        XCTAssertEqual(store.error, DashboardError.transport(URLError.networkConnectionLost.rawValue).localizedDescription)
+        XCTAssertEqual(store.hosts.first?.sampledAt, previousDate)
+        XCTAssertEqual(store.hosts.first?.cpu, previous.cpu)
+        XCTAssertEqual(store.lastSuccess, lastSuccess)
+        XCTAssertTrue(store.hosts[0].isStale(at: previousDate.addingTimeInterval(181)))
+        XCTAssertFalse(store.needsSignIn)
+        XCTAssertFalse(store.loading)
+        let restoredHistory = Data(#"{"totalPages":1,"items":[{"created":"2026-10-16T12:00:00Z","stats":{"cpu":64,"mp":72}}]}"#.utf8)
+        StubProtocol.state.set { request in
+            XCTAssertEqual(request.httpMethod, "GET", "Recovery must reuse the session, not request credentials")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "simulated-session")
+            return (200, request.url!.path.contains("system_stats") ? restoredHistory : systems)
+        }
+        await store.refresh()
+        XCTAssertNil(store.error)
+        XCTAssertFalse(store.needsSignIn)
+        XCTAssertEqual(store.hosts.first?.sampledAt, PBDate.parse("2026-10-16T12:00:00Z"))
+        XCTAssertEqual(store.hosts.first?.history.first?.cpu, 64)
+        XCTAssertNotEqual(store.hosts.first?.sampledAt, previousDate)
+        XCTAssertFalse(store.hosts[0].isStale(at: PBDate.parse("2026-10-16T12:00:01Z")!))
+    }
+    func testTimeoutIsActionable() async {
+        StubProtocol.state.set { _ in throw URLError(.timedOut) }
+        do { try await makeClient().signIn(email: "x", password: "x"); XCTFail("Expected timeout") }
+        catch { XCTAssertEqual(error as? DashboardError, .transport(URLError.timedOut.rawValue)) }
+    }
+    @MainActor func testLateSourceCannotOverwriteNewSource() async throws {
+        let slow = SuspendedProvider()
+        let store = DashboardStore(provider: slow)
+        let pending = Task { await store.refresh() }
+        while !(await slow.started) { await Task.yield() }
+        store.use(FixtureProvider(scenario: .empty), demo: true)
+        await store.refresh()
+        await slow.finish()
+        await pending.value
+        XCTAssertTrue(store.hosts.isEmpty)
+        XCTAssertNil(store.error)
+        XCTAssertFalse(store.loading)
+    }
+    @MainActor func testUnexpectedProviderErrorIsRedactedAndDoesNotRequireSignIn() async {
+        let store = DashboardStore(provider: UnexpectedFailureProvider())
+        await store.refresh()
+        XCTAssertEqual(store.error, "Refresh failed. Retrying automatically.")
+        XCTAssertFalse(store.needsSignIn)
+        XCTAssertFalse(store.loading)
+        XCTAssertNil(store.lastSuccess)
+        store.use(FixtureProvider(scenario: .empty), demo: true)
+        await store.refresh()
+        XCTAssertNil(store.error)
+        XCTAssertNotNil(store.lastSuccess)
+    }
+    @MainActor func testAuthenticationFailureStopsAutomaticRequests() async {
+        let provider = AuthFailureProvider()
+        let store = DashboardStore(provider: provider)
+        await store.refresh()
+        await store.refresh()
+        XCTAssertTrue(store.needsSignIn)
+        let count = await provider.count
+        XCTAssertEqual(count, 1)
+    }
+}
+private actor SuspendedProvider: DashboardProvider {
+    var started = false
+    var continuation: CheckedContinuation<Void, Never>?
+    func fetch() async throws -> [HostSnapshot] {
+        await withCheckedContinuation { continuation = $0; started = true }
+        return try await FixtureProvider().fetch()
+    }
+    func finish() { continuation?.resume(); continuation = nil }
+}
+private actor AuthFailureProvider: DashboardProvider {
+    var count = 0
+    func fetch() async throws -> [HostSnapshot] { count += 1; throw DashboardError.authentication }
+}
+
+private struct UnexpectedFailureProvider: DashboardProvider {
+    func fetch() async throws -> [HostSnapshot] {
+        throw NSError(domain: "private-provider-detail", code: 1, userInfo: [NSLocalizedDescriptionKey: "private upstream payload"])
+    }
+}
