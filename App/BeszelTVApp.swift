@@ -45,8 +45,9 @@ struct DashboardView: View {
     @State private var deployment = DeploymentStore()
     @State private var activeSourceIdentity = ""
     @State private var previewError: String?
-    @State private var showConfiguration = false
-    @State private var showAbout = false
+    @State private var viewMode: DashboardViewMode = .view
+    @State private var showSettings = false
+    @State private var dashboardVisible = true
     @State private var contentWidth: CGFloat = 800
     @State private var fixtureTime = Date()
     @State private var showConnection = false
@@ -71,58 +72,11 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
-                    DashboardStyle.headerLayout {
-                        VStack(alignment: .leading, spacing: 8) {
-                            #if os(tvOS)
-                            Text(configuration.configuration.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                            #endif
-                            Text(sourceSummary).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("dashboard-source-summary")
-                            if !liveSources.isEmpty && store.isDemo && hasHostCards {
-                                Text("Computers show sample metrics until you connect to Beszel. Homepage cards use their own source and may need authorization.")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        #if os(tvOS)
-                        Spacer()
-                        #endif
-                        #if os(tvOS)
-                        HStack { connectionActions }
-                        #endif
-                    }
-                    #if os(tvOS)
-                    // Extend directional focus across the full header, including its title,
-                    // so a lone left-column card can reach the right-aligned controls.
-                    .focusSection()
-                    #endif
-                    if policy.allows(.scenarioGallery) && store.isDemo && hasHostCards {
-                        ScrollView(.horizontal) {
-                        HStack {
-                            Text("Demo scenes").foregroundStyle(.secondary)
-                            ForEach(DemoScenario.allCases) { item in
-                                Button { scenario = item; useDemo() } label: {
-                                    Label(item.localizedTitle(locale: locale), systemImage: scenario == item ? "checkmark.circle.fill" : "circle")
-                                }
-                                    .accessibilityAddTraits(scenario == item ? .isSelected : [])
-                            }
-                        }.font(.caption).padding(.vertical, 12)
-                        }.scrollIndicators(.hidden)
-                    }
                     if let error = session.error {
                         Label(error, systemImage: "exclamationmark.lock.fill").foregroundStyle(.orange)
                             .accessibilityIdentifier("session-error")
-                        if session.client == nil {
-                            Button("Retry saved sign-in") {
-                                Task {
-                                    restoringSession = true
-                                    await session.restore()
-                                    synchronizeSession()
-                                    restoringSession = false
-                                }
-                            }.disabled(session.working).accessibilityIdentifier("session-retry")
-                        }
-                        Button("Forget saved sign-in") { Task { await session.disconnect() } }
-                            .disabled(session.working).accessibilityIdentifier("session-forget")
+                        Button("Connection settings") { showSettings = true }
+                            .accessibilityIdentifier("session-settings")
                     }
                     if let error = configuration.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -157,22 +111,11 @@ struct DashboardView: View {
                             }
                         }
                     }
-                    Button("Configure dashboard") { showConfiguration = true }
-                        .accessibilityIdentifier("configure-dashboard")
-                    if policy.allows(.healthyDemo) {
-                        NavigationLink("Healthy demo") { HealthyDemoView() }.accessibilityIdentifier("healthy-demo")
-                    }
-                    if policy.allows(.scenarioGallery) {
-                        NavigationLink("Widget patterns") { WidgetGallery() }.accessibilityIdentifier("widget-patterns")
-                    }
-                    Button("About & privacy") { showAbout = true }
-                        .accessibilityIdentifier("about-privacy")
-                    Text("Select a computer for history • Refreshes every 30 seconds")
-                        .font(.caption).foregroundStyle(.secondary)
                 }.padding(DashboardStyle.pagePadding)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomTrailing) {
-                if restoringSession || store.loading || operational.loading {
+                if restoringSession || (store.hosts.isEmpty && store.loading) {
                     ProgressView(restoringSession ? "Restoring saved sign-in…" : "Refreshing…")
                         .font(.caption).padding(12).background(.regularMaterial, in: Capsule())
                         .padding(DashboardStyle.pagePadding)
@@ -183,13 +126,21 @@ struct DashboardView: View {
                 Color.clear.onAppear { contentWidth = geometry.size.width }
                     .onChange(of: geometry.size.width) { _, width in contentWidth = width }
             })
-            .sheet(isPresented: $showConfiguration) { ConfigurationView(store: configuration, deployment: deployment) }
-            .sheet(isPresented: $showAbout) { AboutPrivacyView() }
-            #if !os(tvOS)
-            .navigationTitle(configuration.configuration.title)
-            .toolbar { ToolbarItemGroup(placement: .automatic) { connectionActions } }
-            #endif
-            .sheet(isPresented: $showConnection) {
+            .onAppear { dashboardVisible = true }
+            .onDisappear { dashboardVisible = false }
+            .dashboardViewMode($viewMode, needsSetup: needsSetup) { showSettings = true }
+            .editorPresentation(isPresented: $showSettings) {
+                DashboardSettingsView(policy: policy,
+                    connectionSummary: session.client == nil ? "Not connected" : "Connected",
+                    canForgetSession: session.client != nil || session.canRetryRestore || session.error != nil,
+                    connectionBusy: restoringSession || session.working,
+                    isRefreshing: store.loading || operational.loading,
+                    lastHostRefresh: store.lastSuccess,
+                    refresh: refreshAll,
+                    disconnect: { Task { await session.disconnect() } },
+                    destination: settingsDestination)
+            }
+            .editorPresentation(isPresented: $showConnection) {
                 ConnectionView(server: selectedServer, session: session) { server in
                     selectedServer = server
                     savedServerOrigin = server.url.absoluteString
@@ -197,10 +148,15 @@ struct DashboardView: View {
                 }
             }
         }
+        #if os(tvOS)
+        .onExitCommand(perform: dashboardVisible && !showSettings && !showConnection ? {
+            viewMode = viewMode == .view ? .edit : .view
+        } : nil)
+        #endif
         .environment(\.capabilityPolicy, policy)
         .onChange(of: session.revision) { _, _ in synchronizeSession() }
         .onChange(of: scenePhase) { _, phase in
-            guard policy.allows(.beszel), phase == .active, didRestoreSession, !showConnection,
+            guard policy.allows(.beszel), phase == .active, didRestoreSession, !showConnection, !showSettings,
                   session.client == nil, !session.working, session.canRetryRestore else { return }
             Task {
                 restoringSession = true
@@ -249,25 +205,44 @@ struct DashboardView: View {
             await store.poll()
         }
     }
-    @ViewBuilder private var connectionActions: some View {
-                        Button(session.client == nil ? String(localized: "Connect", locale: locale) : String(localized: "Disconnect and forget", locale: locale)) {
-                            if session.client == nil { showConnection = true }
-                            else { Task { await session.disconnect() } }
-                        }
-                        .disabled(!policy.allows(.beszel) || restoringSession || session.working)
-                        .accessibilityIdentifier("connection")
-                        .accessibilityHint(session.client == nil ? String(localized: "Sign in to replace computer demo data with Beszel metrics", locale: locale) : String(localized: "Forgets the saved Beszel session. Homepage sources continue refreshing", locale: locale))
-                        Button("Refresh", systemImage: "arrow.clockwise") {
-                            guard !store.loading, !operational.loading else { return }
-                            Task {
-                                async let hosts: Void = refreshHosts()
-                                async let summaries: Void = operational.refresh(sources: liveSources)
-                                _ = await (hosts, summaries)
-                            }
-                        }
-                            #if os(macOS)
-                            .keyboardShortcut("r", modifiers: .command)
-                            #endif
+    private var needsSetup: Bool {
+        configuration.configuration.cards.isEmpty ||
+        (store.hosts.isEmpty && configuration.configuration.cards.allSatisfy { $0.type == "hosts" })
+    }
+    private func refreshAll() {
+        guard !store.loading, !operational.loading else { return }
+        Task {
+            async let hosts: Void = refreshHosts()
+            async let summaries: Void = operational.refresh(sources: liveSources)
+            _ = await (hosts, summaries)
+        }
+    }
+    @ViewBuilder private func settingsDestination(_ route: DashboardSettingsRoute) -> some View {
+        switch route {
+        case .connection:
+            VStack(alignment: .leading) {
+                if let error = session.error { Text(error).foregroundStyle(.orange) }
+                if session.canRetryRestore {
+                    Button("Retry saved sign-in") {
+                        Task { await session.restore(); synchronizeSession() }
+                    }.accessibilityIdentifier("session-retry")
+                }
+                ConnectionView(server: selectedServer, session: session) { server in
+                    selectedServer = server
+                    savedServerOrigin = server.url.absoluteString
+                    synchronizeSession()
+                }
+            }
+        case .layout: HostMetricVisibilityView(store: configuration)
+        case .sources: DeploymentView(store: deployment)
+        case .fields: SourceFieldSettingsView(deployment: deployment, configuration: configuration, snapshots: operational.snapshots)
+        case .advanced: ConfigurationView(store: configuration, deployment: deployment)
+        case .about: AboutPrivacyView()
+        case .demo: HealthyDemoView()
+        #if DEBUG
+        case .developer: WidgetGallery()
+        #endif
+        }
     }
     private func refreshHosts() async {
         if policy.allows(.beszel) { await store.refresh() }
@@ -286,20 +261,6 @@ struct DashboardView: View {
     }
     private var hasHostCards: Bool {
         configuration.configuration.cards.contains { $0.type == "hosts" && $0.binding.source == "beszel" && policy.resolve(card: $0, source: nil) == nil }
-    }
-    private var sourceSummary: String {
-        if hasHostCards && !store.isDemo && store.lastSuccess == nil {
-            return liveSources.isEmpty
-                ? String(localized: "Connecting • Waiting for Beszel metrics", locale: locale)
-                : String(localized: "Waiting for Beszel metrics • Other sources configured", locale: locale)
-        }
-        if hasHostCards {
-            if !liveSources.isEmpty {
-                return store.isDemo ? String(localized: "Demo computers • Other sources configured", locale: locale) : String(localized: "Beszel and other sources configured", locale: locale)
-            }
-            return store.isDemo ? String(localized: "DEMO • Sample data, not live metrics", locale: locale) : String(localized: "LIVE • Beszel", locale: locale)
-        }
-        return liveSources.isEmpty ? String(localized: "Cards identify their data source below", locale: locale) : String(localized: "Sources configured • Status shown on each card", locale: locale)
     }
     private var liveSources: [OperationalSource] {
         configuration.configuration.cards.compactMap { card in
@@ -362,6 +323,7 @@ struct DashboardView: View {
             ForEach(hosts) { host in
                 NavigationLink { HostDetailView(store: store, hostID: host.id, visibleMetricIDs: card.binding.fieldKeys, configurationNotice: card.notice) } label: {
                     VStack(alignment: .leading) {
+                        if store.isDemo { Text("DEMO DATA • Sample metrics").font(.caption).foregroundStyle(.secondary) }
                         if let title = card.title { Text(title).font(.headline) }
                         if let notice = card.notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
                         if card.presentationDensity == .compact {
@@ -406,10 +368,10 @@ struct DashboardView: View {
             return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title,
                 family: .unsupported, source: example.config.source, provenance: example.config.provenance),
                 value: example.value, sampledAt: example.sampledAt, issue: example.issue,
-                sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse)
+                sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
         }
         guard let example, example.config.family.rawValue == card.type else {
-            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? (["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported, sourceDocument: example?.sourceDocument, failedResponse: example?.failedResponse)
+            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? (["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported, sourceDocument: example?.sourceDocument, failedResponse: example?.failedResponse, fieldNotices: example?.fieldNotices ?? [:])
         }
         let value: WidgetValue
         if case .statistics(let statistics) = example.value {
@@ -445,7 +407,7 @@ struct DashboardView: View {
                                  minimum: item?.minimum ?? 0, maximum: item?.maximum ?? 1)
             })
         } else { value = example.value }
-        return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse)
+        return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
     }
     private func useDemo() { store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true) }
 }
@@ -700,7 +662,7 @@ func network(_ value: Double?) -> String { MetricFormatting.network(value) }
 #Preview("Dashboard · Dark") { DashboardView().preferredColorScheme(.dark) }
 #Preview("Dashboard · Accessible text") { DashboardView().environment(\.dynamicTypeSize, .accessibility3) }
 #Preview("Stale card") {
-    HostCard(host: HostSnapshot(id: "preview", name: "Sample computer", status: "up", sampledAt: .distantPast, cpu: 23, memory: 45, disk: 62, bytesPerSecond: nil, history: []), now: .now, interrupted: false).padding(60)
+    HostCard(host: HostSnapshot(id: "preview", name: "Mac Mini", status: "up", sampledAt: .distantPast, cpu: 23, memory: 45, disk: 62, bytesPerSecond: nil, history: []), now: .now, interrupted: false).padding(60)
 }
 
 enum DashboardStyle {

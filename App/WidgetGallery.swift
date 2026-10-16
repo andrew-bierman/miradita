@@ -251,6 +251,18 @@ private struct WidgetDetail: View {
             if let configurationNotice {
                 Section("Configuration notes") { detailRow { Text(configurationNotice) } }
             }
+            if !snapshot.fieldNotices.isEmpty {
+                Section("Field availability") {
+                    ForEach(snapshot.fieldNotices.keys.sorted(), id: \.self) { key in
+                        detailRow {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(key).font(.headline)
+                                Text(snapshot.fieldNotices[key] ?? "Unavailable")
+                            }
+                        }
+                    }
+                }
+            }
             Section("Reported values") {
                 switch snapshot.value {
                 case .statistics(let statistics):
@@ -330,7 +342,9 @@ private struct WidgetDetail: View {
     }
 }
 /// Each container opens a native page; large responses do not create a deeply indented TV row.
-private struct SourceValueDetail: View {
+#endif
+
+struct SourceValueDetail: View {
     let title: String
     let value: SourceValue
     @Environment(\.dismiss) private var dismiss
@@ -384,7 +398,6 @@ private struct WidgetDetailRow<Content: View>: View {
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(focused ? Color.primary : Color.clear, lineWidth: 3) }
     }
 }
-#endif
 
 private func widgetStatisticText(_ value: StatisticValue, locale: Locale) -> String {
         switch value {

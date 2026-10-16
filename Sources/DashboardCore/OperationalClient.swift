@@ -64,6 +64,22 @@ public actor OperationalClient: OperationalProviding {
         return try Self.decodeConfiguredBoard(await requestData(url), deployment: deployment)
     }
 
+    /// Rich import preview; original candidate-only APIs remain unchanged.
+    public func fetchConfiguredBoardPreview(deployment: DeploymentConfiguration) async throws -> BoardImportPreview {
+        let deployment = try deployment.validated()
+        guard let url = deployment.boardURL else { throw ConfigurationError.invalid }
+        return try Self.decodeConfiguredBoardPreview(await requestData(url), deployment: deployment)
+    }
+
+    static func decodeConfiguredBoardPreview(_ data: Data, deployment: DeploymentConfiguration) throws -> BoardImportPreview {
+        let configuration = try decodeConfiguredBoard(data, deployment: deployment)
+        let original = SourceDocument(data: data)
+        guard !original.hasDuplicateObjectKeys else { throw BoardImportPreviewError.ambiguousObjectKeys }
+        return BoardImportPreview(configuration: configuration,
+            report: BoardImportReport.homepage(document: original, deployment: deployment),
+            document: original.redactedForBoardInspection())
+    }
+
     static func decodeConfiguredBoard(_ data: Data, deployment: DeploymentConfiguration) throws -> DashboardConfiguration {
         _ = try deployment.validated()
         guard data.count <= DashboardConfiguration.maximumBytes,

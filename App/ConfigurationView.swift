@@ -7,6 +7,8 @@ struct ConfigurationView: View {
     let deployment: DeploymentStore
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
+    @State private var initializedDraft = false
+    @State private var refreshDraftAfterMetrics = false
     @State private var showAdvanced = false
     @State private var showSources = false
     @State private var showHostMetrics = false
@@ -16,6 +18,8 @@ struct ConfigurationView: View {
     @State private var importError: String?
     @State private var download: Task<Void, Never>?
     @State private var candidate: DashboardConfiguration?
+    @State private var boardPreview: BoardImportPreview?
+    @State private var showImportReport = false
     @State private var replacement: DashboardConfiguration?
     @State private var confirmReplacement = false
     private var busy: Bool { store.loading || homepageLoading }
@@ -30,7 +34,11 @@ struct ConfigurationView: View {
                 Text("\(store.configuration.cards.count) cards • \(deployment.configuration.sources.count) configured sources")
                     .foregroundStyle(.secondary)
                 if !store.configuration.cards.isEmpty {
-                    Button("Card layout & metrics") { showHostMetrics = true }
+                    Button("Card layout & metrics") {
+                        let saved = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? ""
+                        refreshDraftAfterMetrics = draft == saved
+                        showHostMetrics = true
+                    }
                         .accessibilityIdentifier("configure-host-metrics").disabled(busy)
                 }
                 Button("Configure sources") { showSources = true }
@@ -43,7 +51,7 @@ struct ConfigurationView: View {
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
                 Button("Preview configuration URL") {
-                    candidate = nil; homepageError = nil; importError = nil
+                    candidate = nil; boardPreview = nil; homepageError = nil; importError = nil
                     download = Task {
                         let result = await store.load(from: url)
                         if !Task.isCancelled { candidate = result; importError = store.error }
@@ -69,10 +77,15 @@ struct ConfigurationView: View {
                                 if let reason = policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) { Text(reason) }
                             }.font(.caption)
                         }
+                        if let boardPreview {
+                            Button("Inspect import coverage") { showImportReport = true }
+                                .accessibilityIdentifier("configuration-import-coverage")
+                            Text(boardPreview.report.normalization).font(.caption)
+                        }
                         Text("Using this dashboard replaces your saved layout. Your source connections stay unchanged.").foregroundStyle(.secondary)
-                        Button("Use dashboard") { apply(candidate); self.candidate = nil }
+                        Button("Use dashboard") { apply(candidate); self.candidate = nil; boardPreview = nil }
                             .accessibilityIdentifier("configuration-use-preview").disabled(busy)
-                        Button("Cancel preview") { self.candidate = nil }
+                        Button("Cancel preview") { self.candidate = nil; boardPreview = nil }
                             .accessibilityIdentifier("configuration-cancel-preview")
                     }.padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
@@ -83,7 +96,7 @@ struct ConfigurationView: View {
                 Button(showAdvanced ? "Hide advanced options" : "Advanced: JSON & layout replacement") { showAdvanced.toggle() }
                     .disabled(busy).accessibilityIdentifier("configuration-advanced")
                 if showAdvanced {
-                    VStack(alignment: .leading, spacing: 16) {
+                    Section("Advanced sources") {
                         Text(policy.allows(.homarrImport) ? "Paste native configuration or an experimental decoded Homarr export. Homarr import does not connect to a live backend. Never include credentials." : "Paste native configuration. Homarr import is unavailable in this release. Never include credentials.").foregroundStyle(.secondary)
                         #if os(tvOS)
                         TextField("Configuration or Homarr board JSON", text: $draft).autocorrectionDisabled().textInputAutocapitalization(.never)
@@ -95,7 +108,7 @@ struct ConfigurationView: View {
                             #endif
                         #endif
                         Button("Preview JSON") {
-                            candidate = nil; homepageError = nil; importError = nil
+                            candidate = nil; boardPreview = nil; homepageError = nil; importError = nil
                             do { candidate = try ConfigurationStore.preview(Data(draft.utf8), policy: policy) }
                             catch { homepageError = (error as? ConfigurationError ?? .invalid).localizedDescription }
                         }.accessibilityIdentifier("configuration-apply")
@@ -117,29 +130,41 @@ struct ConfigurationView: View {
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 580)
         #endif
-        .sheet(isPresented: $showSources) { DeploymentView(store: deployment) }
-        .sheet(isPresented: $showHostMetrics, onDismiss: updateDraft) { HostMetricVisibilityView(store: store) }
+        .editorPresentation(isPresented: $showSources) { NavigationStack { DeploymentView(store: deployment) } }
+        .editorPresentation(isPresented: $showHostMetrics, onDismiss: {
+            if refreshDraftAfterMetrics { updateDraft() }
+        }) { HostMetricVisibilityView(store: store) }
+        .editorPresentation(isPresented: $showImportReport) {
+            if let boardPreview { NavigationStack { BoardImportReportView(preview: boardPreview) } }
+        }
         .alert("Replace saved layout?", isPresented: $confirmReplacement) {
             Button("Replace layout", role: .destructive) {
-                if let replacement { apply(replacement); candidate = nil }
+                if let replacement { apply(replacement); candidate = nil; boardPreview = nil }
                 replacement = nil
             }
             Button("Cancel", role: .cancel) { replacement = nil }
         } message: { Text("Your current card layout will be replaced. Source connections will stay unchanged.") }
-        .onAppear { updateDraft(); importError = store.error }
-        .onDisappear { download?.cancel(); draft = ""; url = ""; candidate = nil }
+        .onAppear {
+            if !initializedDraft { updateDraft(); importError = store.error; initializedDraft = true }
+        }
+        .onDisappear {
+            guard !showSources, !showHostMetrics, !showImportReport else { return }
+            download?.cancel(); draft = ""; url = ""; candidate = nil; boardPreview = nil
+        }
     }
     private func previewHomepage() {
-        candidate = nil; homepageLoading = true; homepageError = nil; importError = nil
+        candidate = nil; boardPreview = nil; homepageLoading = true; homepageError = nil; importError = nil
         let generation = deployment.generation
         download = Task {
             defer { homepageLoading = false }
             do {
-                let board = try await OperationalClient().fetchConfiguredBoard(deployment: deployment.configuration)
+                let board = try await OperationalClient().fetchConfiguredBoardPreview(deployment: deployment.configuration)
                 try Task.checkCancellation()
                 guard generation == deployment.generation else { return }
-                candidate = board
+                candidate = board.configuration
+                boardPreview = board
             } catch is CancellationError { }
+            catch let error as BoardImportPreviewError { homepageError = error.localizedDescription }
             catch { homepageError = String(localized: "Could not read Homepage. Check the board endpoint and this device’s network access in Configure sources, then try again. Your current board is unchanged.", locale: locale) }
         }
     }
@@ -150,7 +175,7 @@ struct ConfigurationView: View {
     }
 }
 
-private struct HostMetricVisibilityView: View {
+struct HostMetricVisibilityView: View {
     @Environment(\.locale) private var locale
     let store: ConfigurationStore
     @Environment(\.dismiss) private var dismiss
@@ -212,7 +237,7 @@ private struct HostMetricVisibilityView: View {
     }
 }
 
-private struct DeploymentView: View {
+struct DeploymentView: View {
     let store: DeploymentStore
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
@@ -229,12 +254,10 @@ private struct DeploymentView: View {
         }
     }
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Source configuration").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text("Your saved sources").font(.title2.bold())
+        Form {
+            Section("Saved sources") {
                 if store.configuration.sources.isEmpty {
-                    Text("No operational sources configured. Computer sign-in is available through Connect on the dashboard.").foregroundStyle(.secondary)
+                    Text("No operational sources configured. Computer sign-in is available in Settings → Beszel sign-in.")
                 }
                 ForEach(store.configuration.sources) { source in
                     VStack(alignment: .leading, spacing: 4) {
@@ -242,8 +265,9 @@ private struct DeploymentView: View {
                         Text(sourceType(source.presentation)).foregroundStyle(.secondary)
                     }
                 }
-                Text("Homepage board endpoint").font(.title2.bold())
-                Text("Enter the endpoint that returns your Homepage board. Saving this address keeps all existing sources and field mappings. Leave it blank to remove only the board address.").foregroundStyle(.secondary)
+            }
+            Section("Homepage board endpoint") {
+                Text("Enter the endpoint that returns your Homepage board. Saving keeps existing sources and field mappings. Leave it blank to remove only the board address.")
                 TextField("Board endpoint URL", text: $boardURL).autocorrectionDisabled()
                     .accessibilityIdentifier("deployment-board-url")
                     #if !os(macOS)
@@ -253,23 +277,28 @@ private struct DeploymentView: View {
                 Button("Save board endpoint") { if store.saveBoardURL(boardURL) { dismiss() } }
                     .accessibilityIdentifier("deployment-save-board-url")
                 if let error = store.error { Text(error).foregroundStyle(.orange) }
+            }
+            Section {
                 Button(showAdvanced ? "Hide advanced source options" : "Advanced: source JSON") { showAdvanced.toggle() }
                     .accessibilityIdentifier("deployment-advanced")
-                if showAdvanced {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Import sanitized endpoint and field mappings prepared by your administrator. Saved only on this device. Do not include credentials; authorization belongs at your adapter.")
-                        #if os(tvOS)
-                        TextField("Source JSON", text: $draft).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("deployment-json")
-                        #else
-                        TextEditor(text: $draft).font(.system(.body, design: .monospaced)).frame(minHeight: 280).accessibilityIdentifier("deployment-json")
-                        #endif
-                        Button("Save sources") { if store.apply(Data(draft.utf8)) { dismiss() } }.accessibilityIdentifier("deployment-apply")
-                        Button("Remove sources") { confirmRemoval = true }.accessibilityIdentifier("deployment-remove")
-                    }.padding(.top)
+            }
+            if showAdvanced {
+                Section("Advanced sources") {
+                    Text("Import sanitized endpoint and field mappings. Saved only on this device. Do not include credentials; authorization belongs at your adapter.")
+                    #if os(tvOS)
+                    TextField("Source JSON", text: $draft).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("deployment-json")
+                    #else
+                    TextEditor(text: $draft).font(.system(.body, design: .monospaced)).frame(minHeight: 280).accessibilityIdentifier("deployment-json")
+                    #endif
+                    Button("Save sources") { if store.apply(Data(draft.utf8)) { dismiss() } }.accessibilityIdentifier("deployment-apply")
+                    Button("Remove sources") { confirmRemoval = true }.accessibilityIdentifier("deployment-remove")
                 }
+            }
+            Section {
                 Button("Close") { dismiss() }.accessibilityIdentifier("deployment-close")
-            }.padding(32)
+            }
         }
+        .navigationTitle("Source configuration")
         .alert("Remove saved sources?", isPresented: $confirmRemoval) {
             Button("Remove sources", role: .destructive) { store.reset(); dismiss() }
             Button("Cancel", role: .cancel) { }
@@ -282,5 +311,51 @@ private struct DeploymentView: View {
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 540)
         #endif
+    }
+}
+
+/// Import evidence is transient; applying a candidate saves only its native configuration.
+private struct BoardImportReportView: View {
+    let preview: BoardImportPreview
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        List {
+            Section("Coverage") {
+                Text(preview.report.normalization)
+                Text("Inspection does not change the saved dashboard. Original board values are not saved with the imported layout. Credential and connection fields are hidden; treat other source-provided text as private.")
+                if let reason = preview.report.unavailableReason { Text(reason) }
+                if let root = preview.document.root {
+                    NavigationLink("Inspect original board") { SourceValueDetail(title: "Original board", value: root) }
+                        .accessibilityIdentifier("import-original-board")
+                }
+            }
+            Section("Source outcomes") {
+                ForEach(preview.report.entries.indices, id: \.self) { index in
+                    let entry = preview.report.entries[index]
+                    NavigationLink {
+                        SourceValueDetail(title: "Import outcome", value: .object([
+                            .init(name: "Path", value: .string(entry.path.displayPath)),
+                            .init(name: "Outcome", value: .string(outcomeTitle(entry.outcome))),
+                            .init(name: "Reason", value: .string(entry.reason))
+                        ]))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(entry.path.displayPath).lineLimit(2)
+                            Text(outcomeTitle(entry.outcome)).font(.caption)
+                        }
+                    }
+                }
+            }
+            Button("Done") { dismiss() }.accessibilityIdentifier("import-report-close")
+        }.navigationTitle("Import coverage")
+    }
+    private func outcomeTitle(_ outcome: BoardImportReport.Outcome) -> String {
+        switch outcome {
+        case .retainedForInspection: "Inspection only"
+        case .applied: "Applied"
+        case .translated: "Translated"
+        case .unsupported: "Unsupported"
+        case .normalized: "Normalized"
+        }
     }
 }
