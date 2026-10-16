@@ -123,12 +123,14 @@ public struct WidgetSnapshot: Identifiable, Sendable {
     public let issue: WidgetIssue?
     public let sourceIsStale: Bool
     public let sourceDocument: SourceDocument?
+    public let fieldNotices: [String: String]
     public let failureValuePolicy: FailureValuePolicy
     public let failedResponse: WidgetFailedResponse?
-    public init(config: WidgetConfig, value: WidgetValue, sampledAt: Date?, issue: WidgetIssue? = nil, sourceIsStale: Bool = false, sourceDocument: SourceDocument? = nil, failedResponse: WidgetFailedResponse? = nil, failureValuePolicy: FailureValuePolicy = .preserveProvided) {
+    public init(config: WidgetConfig, value: WidgetValue, sampledAt: Date?, issue: WidgetIssue? = nil, sourceIsStale: Bool = false, sourceDocument: SourceDocument? = nil, failedResponse: WidgetFailedResponse? = nil, failureValuePolicy: FailureValuePolicy = .preserveProvided, fieldNotices: [String: String] = [:]) {
         self.config = config
         self.sourceIsStale = sourceIsStale
         self.sourceDocument = sourceDocument
+        self.fieldNotices = fieldNotices
         self.failureValuePolicy = failureValuePolicy
         self.failedResponse = failedResponse
         if value.family != config.family {
@@ -146,7 +148,7 @@ public struct WidgetSnapshot: Identifiable, Sendable {
     }
     /// A failed refresh keeps last-known values and measurement time, scoped to this card.
     public func failing(_ issue: WidgetIssue) -> WidgetSnapshot {
-        WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue, sourceIsStale: sourceIsStale, sourceDocument: sourceDocument, failedResponse: failedResponse)
+        WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue, sourceIsStale: sourceIsStale, sourceDocument: sourceDocument, failedResponse: failedResponse, failureValuePolicy: failureValuePolicy, fieldNotices: fieldNotices)
     }
     public func retainingSample(after response: WidgetSnapshot, receivedAt: Date) -> WidgetSnapshot {
         guard let issue = response.issue else { return response }
@@ -155,7 +157,7 @@ public struct WidgetSnapshot: Identifiable, Sendable {
         return WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue,
             sourceIsStale: sourceIsStale, sourceDocument: sourceDocument,
             failedResponse: .init(issue: issue, reason: reason, document: response.sourceDocument,
-                receivedAt: receivedAt, source: response.config.source))
+                receivedAt: receivedAt, source: response.config.source), failureValuePolicy: failureValuePolicy, fieldNotices: fieldNotices)
     }
     public func refreshed(value: WidgetValue, sampledAt: Date) -> WidgetSnapshot {
         WidgetSnapshot(config: config, value: value, sampledAt: sampledAt)

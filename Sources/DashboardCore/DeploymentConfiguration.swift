@@ -3,13 +3,16 @@ import Foundation
 public struct OperationalField: Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Sendable { case count, number, text, boolean }
     public var key: String
+    /// Omitted by legacy configurations, where key selects a top-level field.
+    public var path: SourceFieldPath?
     public var label: String
     public var kind: Kind
     public var unit: String
     public var detail: String
     public var healthStates: [String: HealthState]?
     public var range: GaugeRange?
-    public init(key: String, label: String, kind: Kind = .text, unit: String = "", detail: String = "", healthStates: [String: HealthState]? = nil, range: GaugeRange? = nil) {
+    public init(key: String, label: String, kind: Kind = .text, unit: String = "", detail: String = "", healthStates: [String: HealthState]? = nil, range: GaugeRange? = nil, path: SourceFieldPath? = nil) {
+        self.path = path
         self.key = key; self.label = label; self.kind = kind; self.unit = unit; self.detail = detail
         self.healthStates = healthStates; self.range = range
     }
@@ -65,6 +68,13 @@ public struct OperationalSource: Codable, Hashable, Identifiable, Sendable {
             guard freshness != nil, staleAfter > 0 else { throw ConfigurationError.invalid }
         }
         for field in fields {
+            if let path = field.path {
+                guard homepageBeszel == nil, !SourceDocument.isCredentialKey(field.key),
+                      !path.components.contains(where: {
+                          if case .key(let key) = $0 { return SourceDocument.isCredentialKey(key) }
+                          return false
+                      }) else { throw ConfigurationError.invalid }
+            }
             if let states = field.healthStates {
                 guard !states.isEmpty, states.count <= 16, states.keys.allSatisfy({ !$0.isEmpty && $0.count <= 120 }) else { throw ConfigurationError.invalid }
             }

@@ -62,6 +62,32 @@ import Observation
             return false
         }
     }
+    /// The caller supplies the source captured when the draft opened, not a fresh lookup at save time.
+    /// Only its fields change; the latest unrelated stored settings are preserved.
+    @discardableResult public func saveFields(expectedSource: OperationalSource, fields: [OperationalField]) -> Bool {
+        let sourceID = expectedSource.id
+        guard configuration.source(id: sourceID) == expectedSource else {
+            error = "This source changed or was removed since the draft opened. Reopen its settings before saving fields. Nothing was changed."
+            return false
+        }
+        guard let data = defaults.data(forKey: Self.storageKey),
+              var candidate = try? DeploymentConfiguration.decode(data) else {
+            error = "The saved sources are missing or could not be read. Reopen source settings or import a supported configuration. The original stored data is unchanged."
+            return false
+        }
+        guard let index = candidate.sources.firstIndex(where: { $0.id == sourceID }),
+              candidate.sources[index] == expectedSource else {
+            error = "This source changed or was removed since these settings were loaded. Reopen it before saving fields. Nothing was changed."
+            return false
+        }
+        candidate.sources[index].fields = fields
+        do {
+            return apply(try candidate.encoded())
+        } catch {
+            self.error = "These fields are not valid for this source. Check field identities, paths, types and presentation settings. Your saved sources are unchanged."
+            return false
+        }
+    }
     public func reset() {
         defaults.removeObject(forKey: Self.storageKey)
         configuration = .empty
