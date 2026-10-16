@@ -27,19 +27,33 @@ Never commit credentials, session tokens, private server URLs, account exports, 
 
 ## Roadmap
 
-The following open issues carry acceptance criteria. Work uses small issue-linked gitmoji commits; issues remain open until evidence verifies the requested behavior.
-- [Fix real authentication and self-hosted HTTP/DNS setup](https://github.com/andrew-bierman/miradita/issues/1) — release blocker
-- [Inventory and close Beszel field, chart and history gaps](https://github.com/andrew-bierman/miradita/issues/2) — release
-- [Validate backend-neutral configuration and feature policy](https://github.com/andrew-bierman/miradita/issues/3) — release
-- [Prove Homepage integration against source inventory](https://github.com/andrew-bierman/miradita/issues/4) — release
-- [Complete supported agent feeds and Pigeon contracts](https://github.com/andrew-bierman/miradita/issues/5) — follow-up
-- [Add clean viewing mode and safe idle controls](https://github.com/andrew-bierman/miradita/issues/6) — release
-- [Organize native Settings and reliable remote configuration](https://github.com/andrew-bierman/miradita/issues/7) — release blocker
-- [Verify all-day refresh and recovery lifecycle](https://github.com/andrew-bierman/miradita/issues/8) — release
-- [Verify session security and persistence boundaries](https://github.com/andrew-bierman/miradita/issues/9) — release blocker
-- [Gate release on real E2E and screenshot evidence](https://github.com/andrew-bierman/miradita/issues/10) — release blocker
-- [Audit native Apple accessibility, localization and Charts](https://github.com/andrew-bierman/miradita/issues/11) — release
-- [Complete dashboard customization persistence](https://github.com/andrew-bierman/miradita/issues/12) — release
-- [Prepare TestFlight and App Store review access](https://github.com/andrew-bierman/miradita/issues/13) — release blocker
-- [Evaluate Homarr, Home Assistant and Android after v1](https://github.com/andrew-bierman/miradita/issues/14) — future
-- [Maintain sanitized source and reproducible CI baseline](https://github.com/andrew-bierman/miradita/issues/15) — release
+Checkboxes describe individual milestones, not blanket integration completion. The linked issues remain open until all their acceptance criteria pass. Partial work is explicitly separated from remaining release gates.
+
+### Verified milestones
+
+- [x] [Publish the initial sanitized source privately (#15)](https://github.com/andrew-bierman/miradita/issues/15) — fresh history, private deployment material excluded, baseline `9c948f0`.
+- [x] [Establish generic renderer families and deterministic fixtures (#3)](https://github.com/andrew-bierman/miradita/issues/3) — populated statistics, lists, health, gauges and time-series examples; this is renderer coverage, not full backend parity.
+- [x] [Run the exported baseline's local package checks (#10)](https://github.com/andrew-bierman/miradita/issues/10) — 215 XCTest tests, three explicit opt-in skips, zero failures; seven additional formatting tests passed.
+- [x] [Verify physical authentication and clean restoration in a newer local Release build (#1, #9)](https://github.com/andrew-bierman/miradita/issues/1) — implementation-owner device evidence reports a real-auth test passing in 58.250 seconds and clean restoration in 26.723 seconds. **Local build evidence only:** those changes are not in this published snapshot. This does not close the full auth, persistence or E2E acceptance scope.
+
+### Remaining acceptance and partial work
+
+The renderer, fixtures, private publication and local device checks above are completed portions of these open workstreams. Current authenticated fixes still need a reviewed, sanitized source transfer. No full-platform or release-ready claim follows from these milestones.
+
+- [ ] [Fix real authentication and self-hosted HTTP/DNS setup](https://github.com/andrew-bierman/miradita/issues/1) — release blocker
+- [ ] [Inventory and close Beszel field, chart and history gaps](https://github.com/andrew-bierman/miradita/issues/2) — release
+- [ ] [Validate backend-neutral configuration and feature policy](https://github.com/andrew-bierman/miradita/issues/3) — release
+- [ ] [Prove Homepage integration against source inventory](https://github.com/andrew-bierman/miradita/issues/4) — release
+- [ ] [Complete supported agent feeds and Pigeon contracts](https://github.com/andrew-bierman/miradita/issues/5) — follow-up
+- [ ] [Add clean viewing mode and safe idle controls](https://github.com/andrew-bierman/miradita/issues/6) — release
+- [ ] [Organize native Settings and reliable remote configuration](https://github.com/andrew-bierman/miradita/issues/7) — release blocker
+- [ ] [Verify all-day refresh and recovery lifecycle](https://github.com/andrew-bierman/miradita/issues/8) — release
+- [ ] [Verify session security and persistence boundaries](https://github.com/andrew-bierman/miradita/issues/9) — release blocker
+- [ ] [Gate release on real E2E and screenshot evidence](https://github.com/andrew-bierman/miradita/issues/10) — release blocker
+- [ ] [Audit native Apple accessibility, localization and Charts](https://github.com/andrew-bierman/miradita/issues/11) — release
+- [ ] [Complete dashboard customization persistence](https://github.com/andrew-bierman/miradita/issues/12) — release
+- [ ] [Prepare TestFlight and App Store review access](https://github.com/andrew-bierman/miradita/issues/13) — release blocker
+- [ ] [Evaluate Homarr, Home Assistant and Android after v1](https://github.com/andrew-bierman/miradita/issues/14) — future
+- [ ] [Maintain sanitized source and reproducible CI baseline](https://github.com/andrew-bierman/miradita/issues/15) — release
+
+CI is configured but the [initial hosted run failed](https://github.com/andrew-bierman/miradita/actions/runs/38952163748). Its package-contract step passed; the unsigned tvOS Release build failed. Hosted CI acceptance remains pending under #15; local package passes are separate evidence.
