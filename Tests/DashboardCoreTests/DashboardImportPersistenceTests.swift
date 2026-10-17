@@ -240,40 +240,96 @@ final class DashboardImportPersistenceTests: XCTestCase {
         }
     }
 
-    @MainActor func testDeletedAndCrossSectionAnchorsRejectWholeImportThenExplicitResetRecovers() throws {
-        for crossingSections in [false, true] {
-            try isolated { defaults in
-                let store = ConfigurationStore(defaults: defaults, arguments: [])
-                var seeded = try candidate(store.ownedLayout, occurrence: "wire", title: "Source")
-                seeded.configuration.cards.append(.init(id: "source-anchor", type: "statistics", binding: .init(source: "anchor")))
-                seeded.configuration.sections = [.init(id: "source-group", title: "Work", cardIDs: ["imported-card", "source-anchor"]), .init(id: "personal", title: "Personal", cardIDs: ["computers"])]
-                seeded.ownership.baseline?.cards.append(.init(id: "anchor", identity: .binding("anchor"), card: .init(id: "anchor", type: "statistics", binding: .init(source: "anchor"))))
-                seeded.ownership.baseline?.sections = [.init(id: "old-group", identity: .upstream("work"), title: "Work", cardIDs: ["wire", "anchor"])]
-                seeded.ownership.cardMappings["anchor"] = "source-anchor"
-                seeded.ownership.sectionMappings["old-group"] = "source-group"
-                seeded.ownership.overrides.cards["imported-card"] = .init()
-                seeded.ownership.overrides.cards["imported-card"]?.placement = .init(sectionID: "source-group", afterCardID: "source-anchor")
-                XCTAssertTrue(store.applyImport(seeded, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
-                let original = store.ownedLayout
-                let before = defaults.dictionaryRepresentation() as NSDictionary
-                var next = try XCTUnwrap(original.ownership.baseline)
-                if crossingSections {
-                    next.sections = [.init(id: "next-work", identity: .upstream("work"), title: "Work", cardIDs: ["wire"]), .init(id: "next-personal", identity: nil, title: "Other", cardIDs: ["anchor"])]
-                } else {
-                    next.cards.removeAll { $0.id == "anchor" }
-                    next.sections?[0].cardIDs = ["wire"]
-                }
-                var choices = DashboardLayoutReconciliation.Choices(sections: crossingSections ? ["next-personal": "personal"] : [:])
-                XCTAssertThrowsError(try DashboardLayoutResolver.resolve(.prepare(current: original, update: .available(next), choices: choices)))
-                XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, before)
-                XCTAssertEqual(store.ownedLayout, original)
-                choices.resetCardOverrides = ["imported-card"]
-                let corrected = try DashboardLayoutResolver.resolve(.prepare(current: original, update: .available(next), choices: choices))
-                XCTAssertTrue(store.applyImport(corrected, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
-                XCTAssertEqual(store.configuration.cards.count, crossingSections ? 3 : 2)
-                XCTAssertEqual(ConfigurationStore(defaults: defaults, arguments: []).ownedLayout, store.ownedLayout)
+    @MainActor func testRemovedSourceAnchorRebasesCustomizedImportedCardAndPersistsWithoutEarlyWrite() throws {
+        try isolated { defaults in
+            let store = ConfigurationStore(defaults: defaults, arguments: [])
+            var seeded = try anchoredCandidate(store.ownedLayout)
+            let index = try XCTUnwrap(seeded.configuration.cards.firstIndex { $0.id == "imported-card" })
+            seeded.configuration.cards[index].title = "My queue"
+            seeded.configuration.cards[index].binding.fieldKeys = ["waiting"]
+            seeded.configuration.cards[index].size = .large
+            seeded.ownership.overrides.cards["imported-card"]?.title = .set("My queue")
+            seeded.ownership.overrides.cards["imported-card"]?.binding = .set(seeded.configuration.cards[index].binding)
+            seeded.ownership.overrides.cards["imported-card"]?.size = .set(.large)
+            XCTAssertTrue(store.applyImport(seeded, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+            let original = store.ownedLayout
+            let before = defaults.dictionaryRepresentation() as NSDictionary
+            var next = try XCTUnwrap(original.ownership.baseline)
+            next.cards.removeAll { $0.id == "anchor" }
+            next.sections?[0].cardIDs = ["wire"]
+            let preview = try DashboardLayoutReconciliation.prepare(current: original, update: .available(next))
+            XCTAssertEqual(preview.removedCardIDs, ["source-anchor"])
+            XCTAssertTrue(preview.conflicts.isEmpty)
+            let resolved = try DashboardLayoutResolver.resolve(preview)
+            XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, before)
+            XCTAssertEqual(store.ownedLayout, original, "Resolving a preview must not persist the normalized placement")
+            XCTAssertEqual(resolved.configuration.sections?.first?.cardIDs, ["imported-card"])
+            XCTAssertEqual(resolved.configuration.sections?.last?.cardIDs, ["computers"])
+            XCTAssertEqual(resolved.configuration.cards.map(\.id), ["imported-card", "computers"])
+            for card in resolved.configuration.cards {
+                XCTAssertEqual(card, original.configuration.cards.first { $0.id == card.id }, "Rebasing preserves card identity, fields and presentation")
             }
+            var expectedOverrides = original.ownership.overrides
+            expectedOverrides.cards["imported-card"]?.placement = .init(sectionID: "source-group")
+            XCTAssertEqual(resolved.ownership.overrides, expectedOverrides)
+            XCTAssertEqual(resolved.ownership.baseline, next)
+            XCTAssertEqual(resolved.ownership.cardMappings, ["wire": "imported-card"])
+            XCTAssertEqual(resolved.ownership.sectionMappings, ["old-group": "source-group"])
+            XCTAssertTrue(resolved.ownership.missingSourceCards.isEmpty)
+            let reset = try DashboardLayoutResolver.resolve(.prepare(current: original, update: .available(next), choices: .init(resetCardOverrides: ["imported-card"])))
+            var inherited = next.cards[0].card
+            inherited.id = "imported-card"
+            XCTAssertEqual(reset.configuration.cards.first { $0.id == "imported-card" }, inherited)
+            XCTAssertNil(reset.ownership.overrides.cards["imported-card"])
+            XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, before)
+            XCTAssertEqual(store.ownedLayout, original)
+            XCTAssertTrue(store.applyImport(resolved, confirmation: store.importConfirmation(sourceGeneration: 2), sourceGeneration: 2))
+            let restored = ConfigurationStore(defaults: defaults, arguments: [])
+            XCTAssertEqual(restored.ownedLayout, resolved)
+            let saved = defaults.dictionaryRepresentation() as NSDictionary
+            let repeated = try DashboardLayoutResolver.resolve(.prepare(current: restored.ownedLayout, update: .available(next)))
+            XCTAssertEqual(repeated, resolved, "The normalized anchor and native customizations must survive relaunch and another reimport")
+            XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, saved)
+            XCTAssertEqual(restored.ownedLayout, resolved)
         }
+    }
+
+    @MainActor func testCrossSectionAnchorsRejectWholeImportThenExplicitResetRecovers() throws {
+        try isolated { defaults in
+            let store = ConfigurationStore(defaults: defaults, arguments: [])
+            let seeded = try anchoredCandidate(store.ownedLayout)
+            XCTAssertTrue(store.applyImport(seeded, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+            let original = store.ownedLayout
+            let before = defaults.dictionaryRepresentation() as NSDictionary
+            var next = try XCTUnwrap(original.ownership.baseline)
+            next.sections = [.init(id: "next-work", identity: .upstream("work"), title: "Work", cardIDs: ["wire"]), .init(id: "next-personal", identity: nil, title: "Other", cardIDs: ["anchor"])]
+            var choices = DashboardLayoutReconciliation.Choices(sections: ["next-personal": "personal"])
+            XCTAssertThrowsError(try DashboardLayoutResolver.resolve(.prepare(current: original, update: .available(next), choices: choices))) { error in
+                XCTAssertEqual(error as? DashboardOwnershipError, .invalidSelection)
+            }
+            XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, before)
+            XCTAssertEqual(store.ownedLayout, original)
+            choices.resetCardOverrides = ["imported-card"]
+            let corrected = try DashboardLayoutResolver.resolve(.prepare(current: original, update: .available(next), choices: choices))
+            XCTAssertTrue(store.applyImport(corrected, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+            XCTAssertEqual(store.configuration.sections?.first?.cardIDs, ["imported-card"])
+            XCTAssertEqual(store.configuration.sections?.last?.cardIDs, ["computers", "source-anchor"])
+            XCTAssertEqual(store.configuration.cards.map(\.id), ["imported-card", "computers", "source-anchor"])
+            XCTAssertEqual(ConfigurationStore(defaults: defaults, arguments: []).ownedLayout, store.ownedLayout)
+        }
+    }
+
+    @MainActor private func anchoredCandidate(_ current: DashboardOwnedLayout) throws -> DashboardOwnedLayout {
+        var seeded = try candidate(current, occurrence: "wire", title: "Source")
+        seeded.configuration.cards.append(.init(id: "source-anchor", type: "statistics", binding: .init(source: "anchor")))
+        seeded.configuration.sections = [.init(id: "source-group", title: "Work", cardIDs: ["imported-card", "source-anchor"]), .init(id: "personal", title: "Personal", cardIDs: ["computers"])]
+        seeded.ownership.baseline?.cards.append(.init(id: "anchor", identity: .binding("anchor"), card: .init(id: "anchor", type: "statistics", binding: .init(source: "anchor"))))
+        seeded.ownership.baseline?.sections = [.init(id: "old-group", identity: .upstream("work"), title: "Work", cardIDs: ["wire", "anchor"])]
+        seeded.ownership.cardMappings["anchor"] = "source-anchor"
+        seeded.ownership.sectionMappings["old-group"] = "source-group"
+        seeded.ownership.overrides.cards["imported-card"] = .init()
+        seeded.ownership.overrides.cards["imported-card"]?.placement = .init(sectionID: "source-group", afterCardID: "source-anchor")
+        return seeded
     }
 
     @MainActor func testNativeDuplicateRemoveSaveRelaunchAndReimportNeverResurrectsOriginal() throws {
