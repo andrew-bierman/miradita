@@ -19,6 +19,7 @@ It is ordinary product functionality and uses clearly labeled synthetic data.
 The ordinary Settings-to-demo preservation journey passed on the disposable simulator, including all 12 cards and two computers’ 15 metric groups. A focused follow-up passed with the corrected gear, title containment and Back label.
 Check the exact normal Release build before copying these steps into review notes.
 The reviewed synthetic gallery does not establish normal Release or physical acceptance.
+A normal Release build is installed on the paired physical Apple TV, but its walkthrough remains blocked: UIKit reports a foreground-inactive scene and current live-host/navigation acceptance has not passed. Resolve normal hardware activation and verify the release register before treating this as a completed reviewer walkthrough. No credential reentry or data reset is requested.
 
 ## Native dashboard controls
 
