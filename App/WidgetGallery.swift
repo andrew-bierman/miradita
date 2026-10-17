@@ -178,7 +178,7 @@ struct WidgetCard: View {
                 Label(shortIssueText(issue), systemImage: "exclamationmark.triangle.fill")
                     .font(visualDensity.captionFont).foregroundStyle(.orange).lineLimit(1)
             } else if snapshot.failedResponse != nil || snapshot.isStale(at: now) {
-                Label(snapshot.sampledAt == nil ? "No sample" : "Last known sample", systemImage: "clock")
+                Label(snapshot.sampledAt == nil ? "Time unavailable" : "Last known sample", systemImage: "clock")
                     .font(visualDensity.captionFont).foregroundStyle(.orange).lineLimit(1)
             } else if showsConfigurationNotice && configurationNotice != nil {
                 Label("Configuration notice", systemImage: "info.circle").font(visualDensity.captionFont).lineLimit(1)
@@ -289,7 +289,7 @@ struct WidgetCard: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if snapshot.failedResponse == nil && snapshot.config.family != .unsupported && snapshot.isStale(at: now) { Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : String(localized: "Stale sample", locale: locale)).font(.caption).foregroundStyle(.orange) }
+            if snapshot.failedResponse == nil && snapshot.config.family != .unsupported && snapshot.isStale(at: now) { Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "Sample time unavailable", locale: locale) : String(localized: "Stale sample", locale: locale)).font(.caption).foregroundStyle(.orange) }
             switch snapshot.value {
             case .statistics(let statistics):
                 ForEach(Array(statistics.prefix(summaryLimit))) { stat in
@@ -399,7 +399,7 @@ private struct WidgetDetail: View {
                 detailRow {
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : snapshot.isStale(at: presentationDate ?? context.date) ? String(localized: "Stale sample", locale: locale) : String(localized: "Current sample", locale: locale))
+                            Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "Sample time unavailable", locale: locale) : snapshot.isStale(at: presentationDate ?? context.date) ? String(localized: "Stale sample", locale: locale) : String(localized: "Current sample", locale: locale))
                             if let date = snapshot.sampledAt {
                                 Text("Sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))")
                             }
