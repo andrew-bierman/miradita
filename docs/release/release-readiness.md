@@ -61,6 +61,8 @@ Static image review does not prove animation, spoken VoiceOver, all-day operatio
 Coverage figures must retain their exact production target, denominator, revision and interval; no universal coverage claim is made.
 At `b73e023`, DashboardCore covered 5,918/6,139 lines (96.4001%) and 3,514/3,888 regions (90.3807%); MetricFormatting covered 43/44 lines (97.7273%) and 22/23 regions (95.6522%). These package figures exclude SwiftUI App views. The compiler reports a zero branch denominator, so no branch percentage is claimed. The three package skips are the unsigned Security round trip and opt-in live Homepage/external Kitchen Sink checks.
 
+The 83.910s entry and 109.628s full traversal used earlier clean-test source variants. The exported `CleanReleaseDemoUITests.swift` retains the reviewed column-first driver and removes diagnostic-only code; acceptance of that final file relies on [source-equivalence review](https://github.com/andrew-bierman/miradita/issues/10#issuecomment-6235155385), with no later exact-file native rerun.
+
 The unsigned archive executable SHA256 is `21ddd585942f2b62a76a412b677aeb044a388d192226a24fb5f24770234fcd0c`. It identifies this packaging artifact; it does not identify the separately installed physical test binary. Legacy product/scheme names remain implementation identifiers, and production bundle compatibility is unresolved.
 
 ## Engineering and release gates
