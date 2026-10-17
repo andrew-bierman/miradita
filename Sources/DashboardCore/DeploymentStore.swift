@@ -20,7 +20,7 @@ import Observation
             if let data = defaults.data(forKey: Self.storageKey), let saved = try? DeploymentConfiguration.decode(data) {
                 configuration = saved
             } else {
-                error = String(localized: "The saved sources could not be read. Their original data is still on this device. Open Configure sources to import a supported configuration or explicitly remove it.")
+                error = String(localized: "The saved sources could not be read. Their original data is still on this device. Open Settings → Homepage sources → Advanced: source JSON to import a supported configuration or explicitly remove it.")
             }
         }
         #if DEBUG

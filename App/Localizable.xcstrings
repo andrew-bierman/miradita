@@ -1068,13 +1068,13 @@
         }
       }
     },
-    "Could not import the configured board. Open Configure dashboard to retry.": {
+    "Could not import the configured board. Open Settings \u2192 Import & configuration to retry.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not import the configured board. Open Configure dashboard to retry."
+            "value": "Could not import the configured board. Open Settings \u2192 Import & configuration to retry."
           }
         }
       }
@@ -1393,14 +1393,14 @@
         }
       }
     },
-    "Detailed sections are hidden. Choose visible metrics in Configure dashboard.": {
+    "Detailed sections are hidden. Choose visible metrics in Settings \u2192 Visible computer metrics.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detailed sections are hidden. Choose visible metrics in Configure dashboard."
+            "value": "Detailed sections are hidden. Choose visible metrics in Settings \u2192 Visible computer metrics."
           }
         }
       }
@@ -3698,6 +3698,30 @@
         }
       }
     },
+    "The saved dashboard could not be read. Its original data is still on this device. Open Settings \u2192 Import & configuration to review supported recovery options.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved dashboard could not be read. Its original data is still on this device. Open Settings \u2192 Import & configuration to review supported recovery options."
+          }
+        }
+      }
+    },
+    "The saved sources could not be read. Their original data is still on this device. Open Settings \u2192 Homepage sources \u2192 Advanced: source JSON to import a supported configuration or explicitly remove it.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved sources could not be read. Their original data is still on this device. Open Settings \u2192 Homepage sources \u2192 Advanced: source JSON to import a supported configuration or explicitly remove it."
+          }
+        }
+      }
+    },
     "The selected source will be used when this layout is saved. Your labels and presentation remain.": {
       "extractionState": "manual",
       "localizations": {
@@ -3742,12 +3766,12 @@
         }
       }
     },
-    "This Homepage requires credentials. Open Settings \u2192 Sources \u2192 Source credentials, assign this board endpoint, and retry.": {
+    "This Homepage requires credentials. Open Settings \u2192 Homepage sources \u2192 Source credentials, assign this board endpoint, and retry.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Homepage requires credentials. Open Settings \u2192 Sources \u2192 Source credentials, assign this board endpoint, and retry."
+            "value": "This Homepage requires credentials. Open Settings \u2192 Homepage sources \u2192 Source credentials, assign this board endpoint, and retry."
           }
         }
       }

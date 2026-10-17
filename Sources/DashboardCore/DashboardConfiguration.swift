@@ -223,7 +223,7 @@ public enum ConfigurationError: LocalizedError {
             if let data = defaults.data(forKey: Self.storageKey), let saved = try? DashboardConfiguration.decode(data) {
                 configuration = saved
             } else {
-                error = String(localized: "The saved dashboard could not be read. Its original data is still on this device. Open Configure dashboard to import a supported layout or explicitly reset it.")
+                error = String(localized: "The saved dashboard could not be read. Its original data is still on this device. Open Settings → Import & configuration to review supported recovery options.")
             }
         }
         if defaults.object(forKey: Self.collectionStorageKey) != nil {

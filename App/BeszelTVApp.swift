@@ -228,7 +228,7 @@ struct DashboardView: View {
                 do {
                     let board = try await sourceConnections.client.fetchConfiguredBoard(deployment: deployment.configuration)
                     if let data = try? board.encoded() { configuration.apply(data) }
-                } catch { previewError = String(localized: "Could not import the configured board. Open Configure dashboard to retry.", locale: locale) }
+                } catch { previewError = String(localized: "Could not import the configured board. Open Settings → Import & configuration to retry.", locale: locale) }
             }
             #endif
         }

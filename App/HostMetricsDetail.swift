@@ -57,7 +57,7 @@ struct HostMetricsDetail: View {
                     Text("Detailed sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))").font(.caption).foregroundStyle(.secondary)
                 } else { Text("Detailed sample time unavailable").foregroundStyle(.secondary) }
                 history
-                if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Configure dashboard.").foregroundStyle(.secondary) }
+                if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.").foregroundStyle(.secondary) }
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 14) {
                         Text(section.localizedTitle(locale: locale)).font(.title2.bold()).accessibilityAddTraits(.isHeader)

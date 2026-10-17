@@ -203,7 +203,7 @@ final class SourceAuthorizationUITests: XCTestCase {
         try SessionPersistenceUITests.openSettings(app)
         try SessionPersistenceUITests.select(app.buttons["settings-advanced"])
         try SessionPersistenceUITests.select(app.buttons["configuration-homepage"])
-        try require(app.staticTexts["This Homepage requires credentials. Open Settings → Sources → Source credentials, assign this board endpoint, and retry."].waitForExistence(timeout: 15), app: app)
+        try require(app.staticTexts["This Homepage requires credentials. Open Settings → Homepage sources → Source credentials, assign this board endpoint, and retry."].waitForExistence(timeout: 15), app: app)
         capture(app, "00-anonymous-credential-guidance")
         relaunch(app)
         try await openConnections(app)

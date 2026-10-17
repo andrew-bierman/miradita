@@ -212,7 +212,7 @@ struct ConfigurationView: View {
             } catch is CancellationError { }
             catch let error as BoardImportPreviewError { homepageError = error.localizedDescription }
             catch let error as SourceAuthorizationError { homepageError = error.localizedDescription }
-            catch DashboardError.authentication { homepageError = String(localized: "This Homepage requires credentials. Open Settings → Sources → Source credentials, assign this board endpoint, and retry.", locale: locale) }
+            catch DashboardError.authentication { homepageError = String(localized: "This Homepage requires credentials. Open Settings → Homepage sources → Source credentials, assign this board endpoint, and retry.", locale: locale) }
             catch { homepageError = String(localized: "Could not read Homepage. Check the board endpoint and this device’s network access in Configure sources, then try again. Your current board is unchanged.", locale: locale) }
         }
     }
