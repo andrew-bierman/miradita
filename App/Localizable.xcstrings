@@ -445,6 +445,16 @@
         }
       }
     },
+    "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources."
+          }
+        }
+      }
+    },
     "Beszel credentials and its session are not saved between app launches. Disconnect clears the Beszel session and restores computer demo data. It does not stop Homepage requests. To remove Homepage sources, use Configure dashboard and Reset.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",

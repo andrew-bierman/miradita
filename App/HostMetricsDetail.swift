@@ -74,7 +74,7 @@ struct HostMetricsDetail: View {
                     .accessibilityIdentifier("metric-section-\(section.rawValue)")
                 }
             }.padding(pagePadding)
-        }.navigationTitle("Detailed metrics")
+        }.editorTitle(String(localized: "Detailed metrics", locale: locale))
         #if os(tvOS)
         .sheet(isPresented: $showMetricSelection) { metricSelection }
         #endif

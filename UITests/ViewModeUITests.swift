@@ -60,6 +60,22 @@ final class ViewModeUITests: XCTestCase {
         try select(demo)
         let demoScreen = app.descendants(matching: .any).matching(identifier: "healthy-demo-screen").firstMatch
         XCTAssertTrue(demoScreen.waitForExistence(timeout: 5))
+        let server = app.buttons["widget-demo-server"]
+        try select(server)
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
+        let metrics = app.buttons["detailed-metrics"]
+        try select(metrics)
+        XCTAssertTrue(app.staticTexts["DEMO DETAILS • Sample data"].waitForExistence(timeout: 5))
+        for section in ["cpu", "memory", "system"] {
+            let target = app.descendants(matching: .any).matching(identifier: "metric-section-" + section).firstMatch
+            for _ in 0..<24 where !target.hasFocus { XCUIRemote.shared.press(.down) }
+            XCTAssertTrue(target.hasFocus, "Remote must reach the scrolled \(section) section")
+            capture(app, "Synthetic host metrics with focused \(section)")
+        }
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(metrics.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(server.wait(for: \.hasFocus, toEqual: true, timeout: 5))
         let back = app.buttons["healthy-demo-back"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         XCTAssertEqual(back.label, "Back to Settings", "The label names the destination actually revealed")
@@ -71,6 +87,13 @@ final class ViewModeUITests: XCTestCase {
         let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.isFocused(demo) }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
         capture(app, "Synthetic demo returned to Settings")
+        try select(app.buttons["settings-about"])
+        let sourceRemovalHelp = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@",
+            "To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")).firstMatch
+        XCTAssertTrue(sourceRemovalHelp.waitForExistence(timeout: 5))
+        capture(app, "Synthetic privacy with current source settings path")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
         try select(app.buttons["settings-close"])
         XCTAssertTrue(app.buttons["dashboard-edit-done"].waitForExistence(timeout: 5))
         try select(app.buttons["dashboard-edit-done"])

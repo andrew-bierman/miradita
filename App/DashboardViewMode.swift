@@ -89,8 +89,9 @@ private struct NativeDashboardMode: ViewModifier {
                             .accessibilityIdentifier("dashboard-arrange-open")
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Settings", systemImage: "gearshape", action: openSettings)
-                            .labelStyle(.iconOnly)
+                        Button(action: openSettings) {
+                            Image(systemName: "gearshape")
+                        }
                             .accessibilityLabel("Settings")
                             .accessibilityIdentifier("dashboard-settings-open")
                     }
