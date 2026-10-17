@@ -41,7 +41,6 @@ def missing_fragments(root):
 
 
 def composed_svg(master, composition, size, groups=None):
-    """Select existing artwork, keeping definitions and fragment dependencies intact."""
     original = ET.parse(master).getroot()
     width, height = size
     selected = GROUPS if groups is None else groups
@@ -109,7 +108,6 @@ class ImageSpec:
 
 
 def catalog_plan(manifest):
-    """Map every generated relative path to its JSON contents or rendered image."""
     files = {}
 
     def contents(path, **fields):
@@ -181,7 +179,6 @@ def generate(manifest, output_root):
 
 
 def validate(manifest, output_root):
-    """Check dimensions, alpha expectations and the actual catalog references."""
     problems = []
     output_root = Path(output_root)
     for relative, specification in catalog_plan(manifest).items():
@@ -216,22 +213,22 @@ def validate(manifest, output_root):
 
 
 def check(manifest, output_root, scratch_root=SCRATCH):
-    """Render to ignored scratch; never write to the checked catalog tree."""
     scratch_root = Path(scratch_root)
     scratch_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='check-', dir=scratch_root) as temporary:
         generated = Path(temporary)
         generate(manifest, generated)
         differences = []
-        for relative in catalog_plan(manifest):
+        plan = catalog_plan(manifest)
+        for relative in plan:
             actual = Path(output_root) / relative
             if not actual.is_file():
                 differences.append(f'Missing: {relative}')
             elif actual.read_bytes() != (generated / relative).read_bytes():
                 differences.append(f'Changed: {relative}')
+        expected = {str(path) for path in plan}
         for catalog in manifest['catalogs']:
             if catalog.get('enabled', True):
-                expected = {str(path) for path in catalog_plan(manifest)}
                 for path in (Path(output_root) / catalog['path']).rglob('*'):
                     if path.is_file() and str(path.relative_to(output_root)) not in expected:
                         differences.append(f'Unexpected: {path.relative_to(output_root)}')
@@ -239,7 +236,6 @@ def check(manifest, output_root, scratch_root=SCRATCH):
 
 
 def contact_sheet(manifest, destination):
-    """Render a review sheet; masks illustrate system crops and are not catalog art."""
     previews = manifest['previews']
     tile_width, tile_height = 520, 370
     sheet = Image.new('RGB', (tile_width * 2, tile_height * ((len(previews) + 1) // 2)), '#e8e8ec')
@@ -251,15 +247,15 @@ def contact_sheet(manifest, destination):
         draw.text((x + 20, y + 14), preview['label'], font=font, fill='#241b26')
         composition = manifest['compositions'][preview['composition']]
         groups = preview.get('groups')
-        opaque = (groups is None or 'background' in groups) and composition['background'] == 'full-bleed'
-        image = render_image(composed_svg(master, composition, tuple(preview['size']), groups), opaque).convert('RGBA')
+        specification = ImageSpec(tuple(preview['size']), preview['composition'], groups)
+        opaque = specification.opaque(manifest)
+        image = render_image(composed_svg(master, composition, specification.size, groups), opaque).convert('RGBA')
         if preview.get('mask') == 'circle':
             mask = Image.new('L', image.size)
             ImageDraw.Draw(mask).ellipse((0, 0, image.width - 1, image.height - 1), fill=255)
             image.putalpha(mask)
         image.thumbnail((480, 300), Image.Resampling.LANCZOS)
         left, top = x + (tile_width - image.width) // 2, y + 48 + (300 - image.height) // 2
-        # A checkerboard makes the separation/transparent edges visible.
         for cy in range(top, top + image.height, 16):
             for cx in range(left, left + image.width, 16):
                 color = '#d3d3da' if ((cx - left) // 16 + (cy - top) // 16) % 2 else '#f6f6f8'
