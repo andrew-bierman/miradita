@@ -13,6 +13,17 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Verify reproducible brand assets
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3.14 -m venv .build/BrandingAssets/venv
+          .build/BrandingAssets/venv/bin/python -m pip install --cache-dir .build/BrandingAssets/pip-cache -r tools/requirements-branding.txt
+          .build/BrandingAssets/venv/bin/python -m unittest discover -s tools/tests -p test_brand_assets.py
+          .build/BrandingAssets/venv/bin/python tools/generate_brand_assets.py --check
       - name: Verify release toolchain
         run: |
           xcodebuild -version

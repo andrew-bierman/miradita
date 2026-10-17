@@ -14,13 +14,20 @@ visual review. Generation never rewrites the master.
 
 ## Environment
 
-Run from the repository root with Python 3.10 or newer. Keep the checkout and its
-`.build` directory on the external SSD on Andrew's Mac. Before creating the local
-environment, use the repository's existing storage check:
+Run from the repository root with Python 3.14. On Andrew's Mac, keep the checkout
+and its `.build` directory on the external SSD. Before creating the local
+environment, run this **Mac-specific storage preflight**; hosted runners do not
+use it:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0, "tools"); from storage_preflight import preflight; preflight([".build/BrandingAssets"])'
-python3 -m venv .build/BrandingAssets/venv
+PYTHONDONTWRITEBYTECODE=1 python3.14 -c 'import sys; sys.path.insert(0, "tools"); from storage_preflight import preflight; preflight([".build/BrandingAssets"])'
+```
+
+Create the project-local environment and install the pinned dependencies on
+either the local checkout or a hosted runner:
+
+```sh
+python3.14 -m venv .build/BrandingAssets/venv
 .build/BrandingAssets/venv/bin/python -m pip install --cache-dir .build/BrandingAssets/pip-cache -r tools/requirements-branding.txt
 ```
 
@@ -52,6 +59,10 @@ Check reports changed, missing and unexpected files with their relative paths.
 It also checks actual image dimensions, RGB/RGBA and opacity expectations, and
 catalog filename references. Generated PNGs and JSON contain no timestamps.
 
+The existing Native checks workflow uses `actions/setup-python@v7` with explicit
+Python 3.14, creates this same environment, runs the focused artwork tests and
+then checks all generated files. It does not regenerate or commit artwork.
+
 ## Composition and catalog choices
 
 - TV uses aligned bird, dashboard-panel and background layers. The existing
@@ -79,7 +90,40 @@ the olive wing remains visible. Layer selection also retains the body's path as
 an SVG definition when the breast clipping reference needs it; no extra bird is
 drawn on other layers.
 
+## Unsigned TV compile
+
+On the Mac with the checkout on the external SSD, select the intended Xcode
+toolchain, then run the repository's guarded build entrypoint:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3.14 tools/build.py --log .build/BrandingAssets/tvos-release-build.log -- \
+  xcodebuild -project Miradita.xcodeproj -scheme Miradita \
+  -configuration Release -sdk appletvsimulator \
+  -destination 'generic/platform=tvOS Simulator' \
+  -derivedDataPath .build/BrandingAssets/DerivedData \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+The wrapper checks storage before building and keeps its log, temporary files
+and derived data in the checkout. It refuses to overwrite a log; choose a fresh
+log filename when repeating the command. This compiles the TV app and its asset
+catalog without installing or signing it.
+
 ## Evidence boundary
+
+The generated catalog set contains 55 files, including 28 PNGs. The focused
+branding suite has eight tests; the existing storage suite has four. The mobile,
+Mac and watch catalogs passed their platform asset compiler checks without
+warnings. Vision artwork remains outside target membership because both the
+device and simulator asset compilers require a visionOS runtime missing from
+this Mac. It has not passed platform compilation.
+
+On 2026-10-17, the guarded unsigned TV Release build passed with the app icon and
+both Top Shelf resources selected in the compiled asset metadata. It emitted no
+asset diagnostics; the only warning skipped App Intents metadata extraction
+because the app has no AppIntents.framework dependency. XcodeBuildMCP's installed
+CLI offered an iOS simulator build route and no asset compiler route, so this
+bounded TV check used the guarded command above without changing MCP defaults.
 
 These commands verify artwork and catalogs. They do not establish physical Apple
 TV acceptance or qualify the companion apps for release. The integration review
