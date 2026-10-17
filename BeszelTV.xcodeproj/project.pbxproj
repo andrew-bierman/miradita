@@ -510,6 +510,7 @@
 		C150F800EDE80320BD129CA8 /* FlowStateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowStateUITests.swift; sourceTree = "<group>"; };
 		C2AF19A761C05139A710B79B /* SavedLayoutsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedLayoutsView.swift; sourceTree = "<group>"; };
 		CA25744087DC83F38B66BCBC /* CardFieldSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFieldSelection.swift; sourceTree = "<group>"; };
+		CA5F0A3F9DB87B1A1F056E3B /* MiraditaCloud.xctestplan */ = {isa = PBXFileReference; path = MiraditaCloud.xctestplan; sourceTree = "<group>"; };
 		CAD6A3A6C8223458F2F355B5 /* ObservedTimeSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservedTimeSeries.swift; sourceTree = "<group>"; };
 		CF55FB02800D93FFBA0E7916 /* HostMetricsDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMetricsDetail.swift; sourceTree = "<group>"; };
 		D48689E83FE0840C5CCBC716 /* BeszelTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BeszelTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -676,6 +677,7 @@
 				BE5CD0811924F0B6700652D0 /* DashboardUITests.swift */,
 				C150F800EDE80320BD129CA8 /* FlowStateUITests.swift */,
 				B6E9EC596CEC18EBB7866858 /* KitchenSinkUITests.swift */,
+				CA5F0A3F9DB87B1A1F056E3B /* MiraditaCloud.xctestplan */,
 				17F69DE449C73D37AB911929 /* SessionPersistenceUITests.swift */,
 				DE96C70EA6509EAAA72E6244 /* SourceAuthorizationUITests.swift */,
 				1D0D9ED779359124B26BFE40 /* SourceFieldsUITests.swift */,
@@ -1477,6 +1479,52 @@
 			};
 			name = Debug;
 		};
+		0C00DFF265B9A032EE5BFA4D /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BeszelMobile;
+			};
+			name = CloudRelease;
+		};
+		0F4F5B3F2E95408FC20D13D5 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = WatchApp/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = CloudRelease;
+		};
+		19413004244B40B4D6642D96 /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatchUITests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = BeszelWatch;
+			};
+			name = CloudDebug;
+		};
 		2BC8FADF94DBB29629D5C0EA /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1494,6 +1542,21 @@
 			};
 			name = Release;
 		};
+		33F80E56C6D6256E41EC8A06 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = VisionApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelVision;
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = CloudRelease;
+		};
 		3FE5488E8DE7110EAD344490 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1509,6 +1572,53 @@
 				TEST_TARGET_NAME = BeszelTV;
 			};
 			name = Release;
+		};
+		523D8004F2DBEE18EFFC36E7 /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "App/BeszelMobile-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = CloudDebug;
+		};
+		597122559F0C236FFFC82E0B /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = VisionApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelVision;
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = CloudDebug;
+		};
+		6188C6AD186BBACB9A336D5D /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BeszelMobile;
+			};
+			name = CloudDebug;
 		};
 		64C660A15C7A626F3D6EFD24 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1601,6 +1711,24 @@
 			};
 			name = Debug;
 		};
+		73D342FBD710F6AF546921E6 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatchUITests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = BeszelWatch;
+			};
+			name = CloudRelease;
+		};
 		8FDFAF18B818E838DA60BE35 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1635,6 +1763,119 @@
 				TEST_TARGET_NAME = BeszelMac;
 			};
 			name = Debug;
+		};
+		9A708C8D4A969AE3E1060C59 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = BeszelTV;
+			};
+			name = CloudRelease;
+		};
+		9BCFACE3A62B9E4D472E0C18 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_DISPLAY_NAME = Miradita;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelTV;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDK_STAT_CACHE_DIR = "$(PROJECT_DIR)/.build/SDKStatCaches";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				XROS_DEPLOYMENT_TARGET = 1.0;
+			};
+			name = CloudRelease;
+		};
+		A2201A3CA3652BD4E6AB7795 /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = WatchApp/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = CloudDebug;
+		};
+		A761B2C826B48643DC1C2CF2 /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMac;
+				CODE_SIGN_ENTITLEMENTS = App/BeszelMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = "App/BeszelMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;
+				SDKROOT = macosx;
+			};
+			name = CloudDebug;
 		};
 		AC7411DBBE5167CC1BF04EFA /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -1721,6 +1962,39 @@
 			};
 			name = Release;
 		};
+		BE1340E2AC103C6D611A32D9 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = BeszelMac;
+			};
+			name = CloudRelease;
+		};
+		BE1824EE628E368D6CEEDDA9 /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = BeszelTV;
+			};
+			name = CloudDebug;
+		};
 		BE345FFB24355C283991ACC8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1737,6 +2011,39 @@
 			};
 			name = Debug;
 		};
+		C1EA3A7C02897C690905AED3 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "App/BeszelMobile-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = CloudRelease;
+		};
+		CAC6D5DCB2003444FD903503 /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = BeszelMac;
+			};
+			name = CloudDebug;
+		};
 		CAF771A55CFD77FFA428E154 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1752,6 +2059,22 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		CFCA5BB1D2B4C146CBF7296D /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchTV;
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biermancollective.miradita.app;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = CloudDebug;
 		};
 		D3769EAA420879E193255ED1 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1830,6 +2153,22 @@
 			};
 			name = Release;
 		};
+		EC1CFD3B8670632AF1924A90 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMac;
+				CODE_SIGN_ENTITLEMENTS = App/BeszelMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = "App/BeszelMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;
+				SDKROOT = macosx;
+			};
+			name = CloudRelease;
+		};
 		F34B5949872E76550BBB79FD /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1877,12 +2216,106 @@
 			};
 			name = Release;
 		};
+		FF17E58894B4E5FAF2DCC1E0 /* CloudRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchTV;
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.biermancollective.miradita.app;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = CloudRelease;
+		};
+		FFC439D3351738EFFFAB571B /* CloudDebug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_DISPLAY_NAME = Miradita;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelTV;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDK_STAT_CACHE_DIR = "$(PROJECT_DIR)/.build/SDKStatCaches";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_MODULE_CACHE_PATH = "$(PROJECT_DIR)/.build/ModuleCache";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				XROS_DEPLOYMENT_TARGET = 1.0;
+			};
+			name = CloudDebug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
 		02DDC3FCAB7816D4836F1453 /* Build configuration list for PBXNativeTarget "BeszelMacUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				CAC6D5DCB2003444FD903503 /* CloudDebug */,
+				BE1340E2AC103C6D611A32D9 /* CloudRelease */,
 				9A3A0858EFF2E3333A34DB35 /* Debug */,
 				2BC8FADF94DBB29629D5C0EA /* Release */,
 			);
@@ -1892,6 +2325,8 @@
 		26ABA5696583DD131343FC2F /* Build configuration list for PBXNativeTarget "BeszelMac" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				A761B2C826B48643DC1C2CF2 /* CloudDebug */,
+				EC1CFD3B8670632AF1924A90 /* CloudRelease */,
 				E663E89EE51AB263D30D8F55 /* Debug */,
 				AC7411DBBE5167CC1BF04EFA /* Release */,
 			);
@@ -1901,6 +2336,8 @@
 		33685E2E6DA4B264E72E420C /* Build configuration list for PBXNativeTarget "BeszelMobileUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				6188C6AD186BBACB9A336D5D /* CloudDebug */,
+				0C00DFF265B9A032EE5BFA4D /* CloudRelease */,
 				BE345FFB24355C283991ACC8 /* Debug */,
 				FC184D0D4CEBABF3EEC9B245 /* Release */,
 			);
@@ -1910,6 +2347,8 @@
 		490EC7A9307A33C414556915 /* Build configuration list for PBXNativeTarget "BeszelMobile" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				523D8004F2DBEE18EFFC36E7 /* CloudDebug */,
+				C1EA3A7C02897C690905AED3 /* CloudRelease */,
 				CAF771A55CFD77FFA428E154 /* Debug */,
 				E9822D5E776A410CC16186FA /* Release */,
 			);
@@ -1919,6 +2358,8 @@
 		ACE7DE8E2DC184B47A6D6309 /* Build configuration list for PBXProject "BeszelTV" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				FFC439D3351738EFFFAB571B /* CloudDebug */,
+				9BCFACE3A62B9E4D472E0C18 /* CloudRelease */,
 				6A94177147CCD7FAF75A89F2 /* Debug */,
 				AD162EA180FDC00B493D4F23 /* Release */,
 			);
@@ -1928,6 +2369,8 @@
 		AF250E0C9075A9190E28974B /* Build configuration list for PBXNativeTarget "BeszelVision" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				597122559F0C236FFFC82E0B /* CloudDebug */,
+				33F80E56C6D6256E41EC8A06 /* CloudRelease */,
 				008611F6C56294538FB6FB72 /* Debug */,
 				F34B5949872E76550BBB79FD /* Release */,
 			);
@@ -1937,6 +2380,8 @@
 		B0EBE70B2C8A51A130BAED0B /* Build configuration list for PBXNativeTarget "BeszelWatchUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				19413004244B40B4D6642D96 /* CloudDebug */,
+				73D342FBD710F6AF546921E6 /* CloudRelease */,
 				D3769EAA420879E193255ED1 /* Debug */,
 				8FDFAF18B818E838DA60BE35 /* Release */,
 			);
@@ -1946,6 +2391,8 @@
 		B5810328F5C592C483E26896 /* Build configuration list for PBXNativeTarget "BeszelTV" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				CFCA5BB1D2B4C146CBF7296D /* CloudDebug */,
+				FF17E58894B4E5FAF2DCC1E0 /* CloudRelease */,
 				64C660A15C7A626F3D6EFD24 /* Debug */,
 				DE21FBF75C5C28D3821DF729 /* Release */,
 			);
@@ -1955,6 +2402,8 @@
 		DA02FD653579476789A932A7 /* Build configuration list for PBXNativeTarget "BeszelWatch" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				A2201A3CA3652BD4E6AB7795 /* CloudDebug */,
+				0F4F5B3F2E95408FC20D13D5 /* CloudRelease */,
 				084BCA23DA24717770BCF636 /* Debug */,
 				D94E69D113C19CC3CD6A4932 /* Release */,
 			);
@@ -1964,6 +2413,8 @@
 		E511D1D88FEAC10A533704A7 /* Build configuration list for PBXNativeTarget "BeszelTVUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				BE1824EE628E368D6CEEDDA9 /* CloudDebug */,
+				9A708C8D4A969AE3E1060C59 /* CloudRelease */,
 				F46BCEA374AE58EF59F08ADE /* Debug */,
 				3FE5488E8DE7110EAD344490 /* Release */,
 			);

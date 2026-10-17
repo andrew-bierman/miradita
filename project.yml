@@ -1,11 +1,17 @@
 name: BeszelTV
 options:
+  defaultConfig: Debug
   deploymentTarget:
     tvOS: '17.0'
     iOS: '17.0'
     macOS: '14.0'
     watchOS: '10.0'
     visionOS: '1.0'
+configs:
+  Debug: debug
+  Release: release
+  CloudDebug: debug
+  CloudRelease: release
 settings:
   base:
     APP_DISPLAY_NAME: Miradita
@@ -26,6 +32,11 @@ targets:
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: PerchTV
+      configs:
+        CloudDebug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
+        CloudRelease:
+          PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
     sources:
       - path: App
         excludes: ["*.plist", "*.entitlements"]
@@ -160,13 +171,32 @@ targets:
   BeszelTVUITests:
     type: bundle.ui-testing
     platform: tvOS
-    sources: [UITests]
+    sources:
+      - path: UITests
+        excludes: ["CleanReleaseDemoUITests.swift", "PhysicalReviewerDemoUITests.swift"]
     dependencies:
       - target: BeszelTV
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
+  MiraditaCloud:
+    build:
+      targets:
+        BeszelTV: all
+    run:
+      config: CloudDebug
+    test:
+      config: CloudDebug
+      testPlans:
+        - path: UITests/MiraditaCloud.xctestplan
+          defaultPlan: true
+    profile:
+      config: CloudRelease
+    analyze:
+      config: CloudDebug
+    archive:
+      config: CloudRelease
   BeszelTV:
     build:
       targets:
