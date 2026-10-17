@@ -1,11 +1,35 @@
 # Local setup
 
-Use macOS, Xcode with the tvOS SDK and Swift 6. Open `BeszelTV.xcodeproj`, choose the `BeszelTV` scheme and an installed Apple TV simulator. tvOS 17 is the package minimum; CI currently runs on macOS 15. Other Apple targets are experimental.
+Use macOS, Xcode with the tvOS SDK and Swift 6. The tvOS target remains tvOS 17 or later. Other Apple targets are experimental. The generated project is included; edit `project.yml` and regenerate with installed XcodeGen only when needed. Preserve neutral identifiers and omit personal teams/profiles.
 
-The repository includes the generated project. If changing target membership, install XcodeGen separately, edit `project.yml`, run `xcodegen generate`, and inspect the generated diff. Do not commit personal signing teams or provisioning profiles.
+## Connections
 
-For fixture-backed checks, follow [testing](testing.md); no server or account is required. A build alone does not establish a working connected dashboard. Use the app’s connection UI for an authorized self-hosted server, with its root origin (for example `https://monitoring.example.com`), account and password. This is illustrative, not a reachable review service. HTTP is supported for self-hosted setups but does not encrypt credentials or metrics in transit; use HTTPS where available. Never paste actual credentials into issues or commit them to a sample configuration.
+Open Edit, then Settings. Direct Beszel sign-in accepts an authorized server root such as `https://monitoring.example.com`, account and password. This example is not a reachable review service. Direct Beszel credentials/sessions are not implicitly reused for Homepage.
 
-Homepage is a separate source integration and must be checked separately from direct Beszel. Homarr currently has bounded offline import compatibility only. Review [architecture](architecture.md) before adding a provider.
+For Homepage, save the board endpoint and configured source definitions. Use Source credentials to add HTTP Basic or bearer credentials for an explicit origin and choose the board/proxy endpoints allowed to use them. Origin scope includes scheme, hostname and effective port. Redirects are not followed to move credentials to another endpoint. URLs contain addresses only; enter secrets in the credential editor. Remember uses this device's non-syncing Keychain; otherwise credentials remain session-only. Forget removes the app's credential locally and does not revoke server tokens. Secure-storage/cleanup failures remain visible.
 
-Keep personal configurations and sessions intact during development. Use a separate simulator or dedicated test profile for destructive/reset scenarios. Physical device signing and TestFlight require owner-controlled account access and explicit distribution authorization.
+HTTP is supported for self-hosted servers but exposes credentials and measurements in transit; use HTTPS where available. Source authorization is not OAuth/SSO/MFA, a device-code broker or a substitute for Homepage's own server-side Beszel credentials.
+
+Provider/source definitions outside the native board-endpoint, credential and field controls remain Advanced JSON. The card Source picker chooses compatible already-configured sources; it does not discover arbitrary integrations or create provider schemas.
+
+## Native customization and save boundaries
+
+In Edit choose Arrange, then select a card for Edit, Duplicate, Remove, Move, size/detail or existing chart controls. Add card uses compatible existing sources. Choose a destination section when the board has sections. A removed imported card is not permission to delete its source or discard retained inventory. Missing-source cards stay unavailable until explicit compatible rebinding; duplication must not invent working provenance.
+
+Grid options contains Dashboard title, Sections, Appearance, columns, text/spacing and paging. The dashboard title is separate from the saved-layout name. Section removal retains cards; populated sections require an explicit destination and final-section removal can ungroup cards.
+
+For statistics/list/health/gauge/time-series cards, Visible values and labels supports follow-all or custom selection, explicit order, label override and reset. Label-only edits in follow-all mode keep future values dynamic. Computer metric groups and host charts have their own controls. These controls do not edit provider-specific filters, gauge ranges or source-path definitions.
+
+Card/section/title/nested field forms update the parent layout draft. Their Update draft action does not persist the layout; parent Done saves and parent Cancel discards. Standalone Source & card fields saves only to its captured named layout, rejecting changed targets. Visible computer metrics is reachable directly from Settings and retains its clearly stated immediate-save behavior.
+
+Saved layouts supports separate device-local boards. Active selection stays local. iCloud sync is a future enhancement without an approved design; this build does not synchronize layouts or credentials.
+
+## Import review
+
+Preview before applying. Data only keeps native arrangement; available source grouping and reimport can use explicit source/native matches and preserve overrides. New/unmatched entries and ambiguous destinations need decisions. Removed customized cards stay visibly missing unless explicitly removed/rebound. Cancel and stale-target errors preserve saved state.
+
+Retained inventory is bounded separately from the active layout's 32 cards. This is not complete Homepage parity: deployed settings extraction, web columns/tabs/headers/refresh semantics and independent live Homepage-Beszel server integration remain open. Do not infer them from direct Beszel success or synthetic fixtures.
+
+## Testing without personal state
+
+Default package fixtures need no account. Use disposable simulator state and the [local Worker](../services/miradita-worker/README.md) for synthetic calls. Preserve personal configurations and sessions. Follow [testing](testing.md) and the local SSD preflight for build outputs/caches/logs/temp files. Final physical acceptance, reviewer access, signing and distribution remain separate gates.

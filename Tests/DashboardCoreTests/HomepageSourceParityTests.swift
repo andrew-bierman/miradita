@@ -46,4 +46,25 @@ final class HomepageSourceParityTests: XCTestCase {
         XCTAssertNotNil(failure.sourceDocument)
         XCTAssertNil(failure.sampledAt)
     }
+    func testFlatFieldsRejectPrecisionLossAndAmbiguousKeys() throws {
+        var source = OperationalSource.sampleStats
+        source.freshness = nil
+        source.fields = [.init(key: "pending", label: "Pending", kind: .count)]
+        for raw in [#"{"pending":9007199254740993}"#, #"{"pending":1,"pending":2}"#] {
+            let snapshot = OperationalSnapshots.decode(Data(raw.utf8), source: source, now: Date())
+            guard case .statistics(let values) = snapshot.value else { return XCTFail("Expected statistics") }
+            XCTAssertEqual(values.first?.value, .missing)
+            XCTAssertNotNil(snapshot.fieldNotices["pending"])
+            XCTAssertNotNil(snapshot.sourceDocument?.root)
+        }
+    }
+
+    func testAmbiguousFreshnessCannotAuthorizeMeasurements() {
+        var source = OperationalSource.sampleStats
+        source.freshness = .init()
+        let snapshot = OperationalSnapshots.decode(Data(#"{"state":"Fresh","state":"Credential required","age":"0s","pending":3}"#.utf8), source: source, now: Date())
+        XCTAssertEqual(snapshot.issue, .unavailable)
+        XCTAssertNil(snapshot.sampledAt)
+    }
+
 }

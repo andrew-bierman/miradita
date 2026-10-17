@@ -24,6 +24,8 @@ public struct HomepageBeszelBinding: Codable, Hashable, Sendable {
         parts.path = "/api/services/proxy"
         parts.queryItems = [.init(name: "group", value: homepage.group), .init(name: "service", value: homepage.service),
                             .init(name: "index", value: String(homepage.index)), .init(name: "endpoint", value: "systems")]
+        // Homepage's URLSearchParams parser uses form semantics: literal plus must be escaped.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = parts.url else { throw ConfigurationError.invalid }
         try DeploymentConfiguration.validateEndpoint(url, allowsHomepageSystems: true)
         return url
@@ -34,9 +36,12 @@ public struct HomepageBeszelBinding: Codable, Hashable, Sendable {
               source.presentation == .statistics, source.activity == nil, source.freshness == nil,
               Set(source.fields.map(\.key)) == Set(fields.map(\.key)),
               let homepage = source.homepage,
-              let parts = URLComponents(url: source.endpoint, resolvingAgainstBaseURL: false),
+              var parts = URLComponents(url: source.endpoint, resolvingAgainstBaseURL: false),
               parts.percentEncodedPath == "/api/services/proxy",
-              let query = parts.queryItems, query.count == 4,
+              parts.percentEncodedQuery != nil else { throw ConfigurationError.invalid }
+        // Decode only literal query '+' as space. %2B must remain a literal plus.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
+        guard let query = parts.queryItems, query.count == 4,
               Set(query.map(\.name)) == Set(["group", "service", "index", "endpoint"]),
               query.first(where: { $0.name == "group" })?.value == homepage.group,
               query.first(where: { $0.name == "service" })?.value == homepage.service,

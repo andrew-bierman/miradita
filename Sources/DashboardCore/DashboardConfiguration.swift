@@ -5,6 +5,17 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
     public enum Density: String, Codable, CaseIterable, Hashable, Sendable {
         case compact, standard, detailed
     }
+    /// Board typography and spacing, independent of each card's information detail.
+    public enum VisualDensity: String, Codable, CaseIterable, Hashable, Sendable {
+        case compact, standard, comfortable
+        public var title: String {
+            switch self {
+            case .compact: "Compact"
+            case .standard: "Default"
+            case .comfortable: "Comfortable"
+            }
+        }
+    }
     public struct Section: Codable, Equatable, Identifiable, Sendable {
         public var id: String
         public var title: String
@@ -29,6 +40,8 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         public var type: String
         public var title: String?
         public var binding: Binding
+        public var chart: HostChartSelection?
+        public var size: WidgetSize?
         public var compact: Bool?
         public var density: Density?
         /// Unknown requirements remain stored and resolve to an explanatory placeholder.
@@ -36,15 +49,17 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         public var notice: String?
         public var presentationDensity: Density { density ?? (compact == true ? .compact : .standard) }
         public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.id == rhs.id && lhs.type == rhs.type && lhs.title == rhs.title && lhs.binding == rhs.binding && lhs.presentationDensity == rhs.presentationDensity && lhs.capability == rhs.capability && lhs.notice == rhs.notice
+            lhs.size == rhs.size && lhs.chart == rhs.chart && lhs.id == rhs.id && lhs.type == rhs.type && lhs.title == rhs.title && lhs.binding == rhs.binding && lhs.presentationDensity == rhs.presentationDensity && lhs.capability == rhs.capability && lhs.notice == rhs.notice
         }
-        private enum CodingKeys: String, CodingKey { case id, type, title, binding, compact, density, capability, notice }
+        private enum CodingKeys: String, CodingKey { case id, type, title, binding, compact, density, capability, notice, chart, size }
         public func encode(to encoder: Encoder) throws {
             var values = encoder.container(keyedBy: CodingKeys.self)
             try values.encode(id, forKey: .id)
             try values.encode(type, forKey: .type)
             try values.encodeIfPresent(title, forKey: .title)
             try values.encode(binding, forKey: .binding)
+            try values.encodeIfPresent(chart, forKey: .chart)
+            try values.encodeIfPresent(size, forKey: .size)
             try values.encodeIfPresent(capability, forKey: .capability)
             try values.encodeIfPresent(notice, forKey: .notice)
             // Canonical saves migrate the legacy compact flag to typed density.
@@ -57,13 +72,21 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
                 return Statistic(id: key, label: binding.fieldLabels?[key] ?? statistic?.label ?? key, value: statistic?.value ?? .missing, unit: statistic?.unit ?? "")
             }
         }
-        public init(id: String, type: String, title: String? = nil, binding: Binding, compact: Bool? = nil, density: Density? = nil, capability: String? = nil, notice: String? = nil) {
-            self.id = id; self.type = type; self.title = title; self.binding = binding; self.compact = compact; self.density = density; self.capability = capability; self.notice = notice
+        public init(id: String, type: String, title: String? = nil, binding: Binding, compact: Bool? = nil, density: Density? = nil, capability: String? = nil, notice: String? = nil, chart: HostChartSelection? = nil, size: WidgetSize? = nil) {
+            self.id = id; self.type = type; self.title = title; self.binding = binding; self.compact = compact; self.density = density; self.capability = capability; self.notice = notice; self.chart = chart; self.size = size
         }
     }
     public var version: Int
     public var title: String
     public var columns: Int
+    public var visualDensity: VisualDensity?
+    /// Missing appearance preserves the system defaults of existing saved boards.
+    public var appearance: DashboardAppearance?
+    public var resolvedAppearance: DashboardAppearance { appearance ?? .standard }
+    /// Opt-in screen pages; legacy layouts retain their scrolling behavior.
+    public var screenPaging: Bool?
+    public var usesScreenPaging: Bool { screenPaging ?? false }
+    public var resolvedVisualDensity: VisualDensity { visualDensity ?? .standard }
     public var cards: [Card]
     public var sections: [Section]?
     public var importEvidence: BoardImportEvidence?
@@ -71,8 +94,22 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
     public var orderedSections: [Section] {
         sections ?? [.init(id: "dashboard", title: title, cardIDs: cards.map(\.id))]
     }
-    public init(version: Int = 1, title: String, columns: Int = 2, cards: [Card], sections: [Section]? = nil, importEvidence: BoardImportEvidence? = nil) {
-        self.version = version; self.title = title; self.columns = columns; self.cards = cards; self.sections = sections; self.importEvidence = importEvidence
+    /// A picker label only; saved names, section identities and ordering stay unchanged.
+    public func sectionChoiceLabel(_ section: Section, locale: Locale = .autoupdatingCurrent) -> String {
+        let peers = (sections ?? []).filter { $0.title == section.title }
+        guard peers.count > 1 else { return section.title }
+        func context(_ section: Section) -> String {
+            let titles = section.cardIDs.prefix(2).compactMap { id in
+                cards.first { $0.id == id }.map { $0.title ?? $0.id }
+            }
+            return titles.isEmpty ? String(localized: "Empty section", locale: locale) : titles.joined(separator: ", ")
+        }
+        let detail = context(section)
+        let indistinguishable = peers.filter { context($0) == detail }.count > 1
+        return "\(section.title) • \(detail)" + (indistinguishable ? " • \(section.id)" : "")
+    }
+    public init(version: Int = 1, title: String, columns: Int = 2, cards: [Card], sections: [Section]? = nil, importEvidence: BoardImportEvidence? = nil, visualDensity: VisualDensity? = nil, screenPaging: Bool? = nil, appearance: DashboardAppearance? = nil) {
+        self.version = version; self.title = title; self.columns = columns; self.cards = cards; self.sections = sections; self.importEvidence = importEvidence; self.visualDensity = visualDensity; self.screenPaging = screenPaging; self.appearance = appearance
     }
     /// Network/native-layout budget stays separate from the local evidence envelope.
     public static let maximumBytes = 262_144
@@ -100,6 +137,16 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
                   references.count == cards.count, Set(references) == Set(cards.map(\.id)) else { throw ConfigurationError.invalid }
         }
         for card in cards {
+            if let chart = card.chart {
+                guard !chart.seriesID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      chart.seriesID.count <= 512 else { throw ConfigurationError.invalid }
+            }
+            if card.type == "hostChart" {
+                guard card.chart != nil,
+                      let hostID = card.binding.hostId,
+                      !hostID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ConfigurationError.invalid }
+            }
+
             guard !card.id.isEmpty, card.id.count <= 80, !card.type.isEmpty, card.type.count <= 80,
                   (card.title?.count ?? 0) <= 120, (card.notice?.count ?? 0) <= 500,
                   card.capability.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 80 }) ?? true, !card.binding.source.isEmpty, card.binding.source.count <= 120,
@@ -152,13 +199,24 @@ public enum ConfigurationError: LocalizedError {
 }
 @MainActor @Observable public final class ConfigurationStore {
     public static let storageKey = "dashboard.configuration.v1"
+    public static let collectionStorageKey = "dashboard.layouts.v1"
+    public static let activeLayoutStorageKey = "dashboard.activeLayout.v1"
+    public static let legacyBackupStorageKey = "dashboard.configuration.original.v1"
+    public private(set) var layouts: [NamedDashboardLayout] = []
+    public private(set) var activeLayoutID = ""
+    private var collectionUnreadable = false
+    private var loadedCollectionData: Data?
+    private var loadedActiveLayoutID: String?
     public private(set) var configuration: DashboardConfiguration
     public private(set) var error: String?
     public private(set) var loading = false
     private let defaults: UserDefaults
+    private let storageBudgetBytes: Int?
     public let policy: CapabilityPolicy
-    public init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, policy: CapabilityPolicy = .current) {
+    public init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, policy: CapabilityPolicy = .current, storageBudgetBytes: Int? = UserDefaultsStorageBudget.platformMaximumBytes) {
+        self.storageBudgetBytes = storageBudgetBytes
         self.defaults = defaults
+        loadedActiveLayoutID = defaults.string(forKey: Self.activeLayoutStorageKey)
         self.policy = policy
         configuration = .standard
         if defaults.object(forKey: Self.storageKey) != nil {
@@ -166,6 +224,51 @@ public enum ConfigurationError: LocalizedError {
                 configuration = saved
             } else {
                 error = String(localized: "The saved dashboard could not be read. Its original data is still on this device. Open Configure dashboard to import a supported layout or explicitly reset it.")
+            }
+        }
+        if defaults.object(forKey: Self.collectionStorageKey) != nil {
+            do {
+                guard let data = defaults.data(forKey: Self.collectionStorageKey) else { throw LayoutCollectionError.unreadable }
+                let collection = try DashboardLayoutCollection.decode(data)
+                layouts = collection.layouts
+                loadedCollectionData = data
+                let requested = defaults.string(forKey: Self.activeLayoutStorageKey)
+                let active = layouts.first { $0.id == requested } ?? layouts[0]
+                activeLayoutID = active.id
+                configuration = active.configuration
+                error = requested != nil && requested != active.id
+                    ? "The previously selected layout is unavailable. Showing the first saved layout; all layouts are preserved." : nil
+                if requested != active.id {
+                    do {
+                        try writeDefaults([Self.activeLayoutStorageKey: active.id])
+                        loadedActiveLayoutID = active.id
+                    } catch { self.error = error.localizedDescription }
+                }
+            } catch {
+                collectionUnreadable = true
+                self.error = LayoutCollectionError.unreadable.localizedDescription
+            }
+        } else if error == nil {
+            let initial = NamedDashboardLayout(name: "Everyday", configuration: configuration)
+            layouts = [initial]
+            activeLayoutID = initial.id
+            do {
+                let data = try DashboardLayoutCollection(layouts: layouts).encoded()
+                var changes: [String: Any] = [Self.collectionStorageKey: data, Self.activeLayoutStorageKey: activeLayoutID]
+                if defaults.object(forKey: Self.legacyBackupStorageKey) == nil,
+                   let original = defaults.data(forKey: Self.storageKey) {
+                    changes[Self.legacyBackupStorageKey] = original
+                }
+                try writeDefaults(changes)
+                loadedCollectionData = data
+                loadedActiveLayoutID = activeLayoutID
+            } catch {
+                if error is UserDefaultsStorageBudgetError {
+                    self.error = error.localizedDescription
+                } else {
+                    collectionUnreadable = true
+                    self.error = LayoutCollectionError.unreadable.localizedDescription
+                }
             }
         }
         #if DEBUG
@@ -180,11 +283,158 @@ public enum ConfigurationError: LocalizedError {
             let candidate = try Self.preview(data, policy: policy)
             let canonical = try candidate.encoded()
             let saved = try DashboardConfiguration.decode(canonical)
-            defaults.set(canonical, forKey: Self.storageKey)
-            configuration = saved; error = nil
+            var updated = layouts
+            if let index = updated.firstIndex(where: { $0.id == activeLayoutID }) {
+                if let ownership = updated[index].ownership {
+                    updated[index].ownership = try ownership.recordingNativeChanges(from: configuration, to: saved)
+                }
+                updated[index].configuration = saved
+            } else {
+                updated = [NamedDashboardLayout(name: "Everyday", configuration: saved)]
+            }
+            try persist(updated, activeID: updated.contains(where: { $0.id == activeLayoutID }) ? activeLayoutID : updated[0].id)
             return true
-        } catch { self.error = (error as? ConfigurationError ?? .invalid).localizedDescription; return false }
+        } catch {
+            self.error = (error as? UserDefaultsStorageBudgetError)?.localizedDescription
+                ?? (error as? LayoutCollectionError)?.localizedDescription
+                ?? (error as? DashboardOwnershipError)?.localizedDescription
+                ?? (error as? ConfigurationError ?? .invalid).localizedDescription
+            return false
+        }
     }
+
+    public var ownedLayout: DashboardOwnedLayout {
+        .init(configuration: configuration, ownership: layouts.first { $0.id == activeLayoutID }?.ownership ?? .init())
+    }
+
+    public func importConfirmation(sourceGeneration: UInt64, authorizationRevision: Int = 0) -> DashboardImportConfirmation {
+        .init(layoutID: activeLayoutID, original: ownedLayout, sourceGeneration: sourceGeneration, authorizationRevision: authorizationRevision)
+    }
+
+    @discardableResult public func applyImport(_ candidate: DashboardOwnedLayout, confirmation: DashboardImportConfirmation,
+                                               sourceGeneration: UInt64, authorizationRevision: Int = 0) -> Bool {
+        mutateLayouts {
+            let accepted = try confirmation.confirm(candidate: candidate, currentLayoutID: activeLayoutID, current: ownedLayout,
+                                                    sourceGeneration: sourceGeneration, authorizationRevision: authorizationRevision)
+            guard let index = layouts.firstIndex(where: { $0.id == activeLayoutID }) else { throw LayoutCollectionError.missing }
+            var updated = layouts
+            updated[index].configuration = try DashboardConfiguration.decode(accepted.configuration.encoded())
+            guard updated[index].configuration.importEvidence == accepted.configuration.importEvidence else { throw ConfigurationError.tooLarge }
+            updated[index].ownership = accepted.ownership
+            try persist(updated, activeID: activeLayoutID)
+        }
+    }
+
+    /// An editor must capture both board and layout identity: equal boards can belong to different layouts.
+    @discardableResult public func apply(_ data: Data, expectedLayoutID: String) -> Bool {
+        guard activeLayoutID == expectedLayoutID else { error = LayoutCollectionError.conflict.localizedDescription; return false }
+        return apply(data)
+    }
+
+    /// Patches one unchanged card in its captured layout, merging unrelated card edits.
+    @discardableResult public func applyCardFields(_ selection: CardFieldSelection, original: DashboardConfiguration.Card, expectedLayoutID: String) -> Bool {
+        guard activeLayoutID == expectedLayoutID,
+              let index = configuration.cards.firstIndex(where: { $0.id == original.id }),
+              configuration.cards[index] == original else {
+            error = LayoutCollectionError.conflict.localizedDescription
+            return false
+        }
+        do {
+            var candidate = configuration
+            candidate.cards[index] = try selection.applying(to: original)
+            return apply(try candidate.encoded(), expectedLayoutID: expectedLayoutID)
+        } catch {
+            self.error = (error as? ConfigurationError ?? .invalid).localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult public func createLayout(name: String, configuration: DashboardConfiguration = .standard) -> Bool {
+        mutateLayouts {
+            let layout = NamedDashboardLayout(name: name.trimmingCharacters(in: .whitespacesAndNewlines), configuration: configuration)
+            try persist(layouts + [layout], activeID: layout.id)
+        }
+    }
+
+    @discardableResult public func duplicateLayout(id: String, name: String) -> Bool {
+        guard let original = layouts.first(where: { $0.id == id }) else { error = LayoutCollectionError.missing.localizedDescription; return false }
+        return mutateLayouts {
+            let copy = NamedDashboardLayout(name: name.trimmingCharacters(in: .whitespacesAndNewlines), configuration: original.configuration, ownership: original.ownership)
+            try persist(layouts + [copy], activeID: copy.id)
+        }
+    }
+
+    @discardableResult public func renameLayout(id: String, name: String) -> Bool {
+        mutateLayouts {
+            guard let index = layouts.firstIndex(where: { $0.id == id }) else { throw LayoutCollectionError.missing }
+            var updated = layouts
+            updated[index].name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            try persist(updated, activeID: activeLayoutID)
+        }
+    }
+
+    @discardableResult public func deleteLayout(id: String) -> Bool {
+        mutateLayouts {
+            guard layouts.contains(where: { $0.id == id }) else { throw LayoutCollectionError.missing }
+            guard layouts.count > 1 else { throw LayoutCollectionError.lastLayout }
+            let updated = layouts.filter { $0.id != id }
+            try persist(updated, activeID: activeLayoutID == id ? updated[0].id : activeLayoutID)
+        }
+    }
+
+    @discardableResult public func selectLayout(id: String) -> Bool {
+        mutateLayouts { try persist(layouts, activeID: id) }
+    }
+
+    private func mutateLayouts(_ action: () throws -> Void) -> Bool {
+        do { try action(); return true }
+        catch { self.error = error.localizedDescription; return false }
+    }
+
+    private func persist(_ updated: [NamedDashboardLayout], activeID: String) throws {
+        guard !collectionUnreadable else { throw LayoutCollectionError.unreadable }
+        guard defaults.data(forKey: Self.collectionStorageKey) == loadedCollectionData else { throw LayoutCollectionError.conflict }
+        // Another window selecting a different layout must not redirect this editor's save.
+        guard defaults.string(forKey: Self.activeLayoutStorageKey) == loadedActiveLayoutID else { throw LayoutCollectionError.conflict }
+        guard let active = updated.first(where: { $0.id == activeID }) else { throw LayoutCollectionError.missing }
+        let data = try DashboardLayoutCollection(layouts: updated).encoded()
+        let canonical = try active.configuration.encoded()
+        var changes: [String: Any] = [Self.collectionStorageKey: data, Self.activeLayoutStorageKey: activeID, Self.storageKey: canonical]
+        if defaults.object(forKey: Self.legacyBackupStorageKey) == nil,
+           let original = defaults.data(forKey: Self.storageKey) {
+            changes[Self.legacyBackupStorageKey] = original
+        }
+        try writeDefaults(changes)
+        loadedCollectionData = data
+        loadedActiveLayoutID = activeID
+        layouts = updated
+        activeLayoutID = activeID
+        configuration = active.configuration
+        error = nil
+    }
+    private func writeDefaults(_ changes: [String: Any]) throws {
+        try UserDefaultsStorageBudget.validate(current: defaults.dictionaryRepresentation(), setting: changes, maximumBytes: storageBudgetBytes)
+        for (key, value) in changes { defaults.set(value, forKey: key) }
+    }
+
+    /// Discards stale in-memory state only. Stored boards are never rewritten by recovery.
+    @discardableResult public func reloadSavedLayouts() -> Bool {
+        do {
+            guard let data = defaults.data(forKey: Self.collectionStorageKey) else { throw LayoutCollectionError.unreadable }
+            let collection = try DashboardLayoutCollection.decode(data)
+            let requested = defaults.string(forKey: Self.activeLayoutStorageKey)
+            let active = collection.layouts.first { $0.id == requested } ?? collection.layouts[0]
+            layouts = collection.layouts
+            activeLayoutID = active.id
+            configuration = active.configuration
+            loadedCollectionData = data
+            loadedActiveLayoutID = requested
+            collectionUnreadable = false
+            error = nil
+            return true
+        } catch { self.error = LayoutCollectionError.unreadable.localizedDescription; return false }
+    }
+
     /// Validates an import for review without changing the saved dashboard.
     public static func preview(_ data: Data, policy: CapabilityPolicy = .current) throws -> DashboardConfiguration {
         do {

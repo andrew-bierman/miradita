@@ -52,7 +52,11 @@ final class SourceFieldsUITests: XCTestCase {
         try openFields(app)
         try select(app, "card-fields-open-field-card")
         try select(app, "card-fields-all")
-        try select(app, "available")
+        let availableRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "card-fields-value-", "available"))
+        let available = availableRows.firstMatch
+        XCTAssertTrue(available.waitForExistence(timeout: 5))
+        XCTAssertEqual(availableRows.count, 1, "The discovered field has one saved identity, independent of its display label")
+        try select(app, available.identifier)
         try select(app, "Remove from selection")
         try select(app, "card-fields-save")
         app.terminate(); app.launchArguments = baseArguments; app.launch()
@@ -134,9 +138,14 @@ final class SourceFieldsUITests: XCTestCase {
         try select(app, "configuration-homepage")
         XCTAssertTrue(candidate.waitForExistence(timeout: 15))
         try select(app, "configuration-use-preview")
+        // Explicitly rebind this native card; the source snapshot ID never replaces its native ID.
+        let choice = app.descendants(matching: .any).matching(identifier: "import-card-choice-field-lab").firstMatch
+        try SessionPersistenceUITests.select(choice)
+        try SessionPersistenceUITests.select(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Keep existing: field-card")).firstMatch)
+        try select(app, "import-ownership-apply")
         XCTAssertTrue(app.buttons["configuration-saved-import"].waitForExistence(timeout: 5))
         app.terminate(); app.launchArguments = baseArguments; app.launch()
-        XCTAssertTrue(app.buttons.matching(identifier: "widget-field-lab").firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-field-card").firstMatch.waitForExistence(timeout: 15))
         XCUIRemote.shared.press(.menu)
         try select(app, "dashboard-settings-open")
         try select(app, "settings-advanced")
@@ -157,7 +166,7 @@ final class SourceFieldsUITests: XCTestCase {
             throw XCTSkip("Requires the previously seeded disposable synthetic simulator")
         }
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = baseArguments; app.launch()
+        let app = XCUIApplication(); app.launchArguments = baseArguments + ["--screenshot-appearance", "dark"]; app.launch()
         XCUIRemote.shared.press(.menu)
         try select(app, "dashboard-settings-open")
         try select(app, "settings-advanced")
@@ -178,7 +187,7 @@ final class SourceFieldsUITests: XCTestCase {
         ["--release-capabilities", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
     @MainActor private func assertCard(_ app: XCUIApplication, containsAvailable: Bool) async throws {
-        let card = app.buttons["widget-field-card"]
+        let card = app.descendants(matching: .any).matching(identifier: "widget-field-card").firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15))
         let pending = NSPredicate(format: "label MATCHES %@", "(?s).*Pending[^0-9]*12[^0-9]*jobs.*")
         let loaded = await XCTWaiter.fulfillment(of: [XCTNSPredicateExpectation(predicate: pending, object: card)], timeout: 15)

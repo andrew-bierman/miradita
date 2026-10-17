@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(tvOS)
+import UIKit
+#endif
 
 /// Ephemeral interaction state: each launch starts in .view.
 enum DashboardViewMode: Equatable {
@@ -10,11 +13,11 @@ extension View {
     /// Apply to the dashboard root content inside its NavigationStack, never to
     /// the entire stack or to Settings/detail destinations.
     @ViewBuilder
-    func dashboardViewMode(_ mode: Binding<DashboardViewMode>, needsSetup: Bool,
+    func dashboardViewMode(_ mode: Binding<DashboardViewMode>, needsSetup: Bool, openLayout: @escaping () -> Void,
                            openSettings: @escaping () -> Void) -> some View {
         #if os(tvOS)
         modifier(NativeDashboardMode(mode: mode, needsSetup: needsSetup,
-                                     openSettings: openSettings))
+                                     openSettings: openSettings, openLayout: openLayout))
         #else
         modifier(StandardDashboardMode(mode: mode, openSettings: openSettings))
         #endif
@@ -22,10 +25,52 @@ extension View {
 }
 
 #if os(tvOS)
+/// Prevents system idle interruption only while the configured passive View is active.
+/// Restores the app's prior value; never changes Apple TV system preferences.
+struct DashboardIdlePolicy: ViewModifier {
+    let enabled: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lease = DashboardIdleTimerLease(
+        read: { UIApplication.shared.isIdleTimerDisabled },
+        write: { UIApplication.shared.isIdleTimerDisabled = $0 }
+    )
+
+    private var active: Bool { enabled && scenePhase == .active }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { lease.update(active: active) }
+            .onChange(of: active) { _, value in lease.update(active: value) }
+            .onDisappear { lease.update(active: false) }
+    }
+}
+
+/// Only the passive dashboard is a focus target. Returning unmodified content
+/// in Edit keeps native card links in the focus system.
+struct PassiveDashboardInteraction: ViewModifier {
+    let enabled: Bool
+    var move: ((MoveCommandDirection) -> Bool)? = nil
+    var pageStatus: String? = nil
+    let activate: () -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.focusable()
+                .accessibilityLabel("Dashboard")
+                .accessibilityValue(pageStatus ?? "")
+                .accessibilityIdentifier("dashboard-passive-surface")
+                .accessibilityHint("Press Menu to edit widgets and open Settings")
+                .onMoveCommand { direction in if move?(direction) != true { activate() } }
+                .onTapGesture(perform: activate)
+        } else {
+            content
+        }
+    }
+}
 private struct NativeDashboardMode: ViewModifier {
     @Binding var mode: DashboardViewMode
     let needsSetup: Bool
     let openSettings: () -> Void
+    let openLayout: () -> Void
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
 
     private var showsToolbar: Bool { mode == .edit || needsSetup || voiceOverEnabled }
@@ -36,11 +81,15 @@ private struct NativeDashboardMode: ViewModifier {
             .toolbar {
                 if mode == .edit {
                     ToolbarItem(placement: .principal) {
-                        Text("Edit mode").accessibilityAddTraits(.isHeader)
+                        Text("Edit mode").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("dashboard-edit-mode")
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button(action: openSettings) { Image(systemName: "gearshape") }
+                        Button("Arrange", action: openLayout)
+                            .accessibilityIdentifier("dashboard-arrange-open")
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Settings", systemImage: "gearshape", action: openSettings)
                             .accessibilityLabel("Settings")
                             .accessibilityIdentifier("dashboard-settings-open")
                     }

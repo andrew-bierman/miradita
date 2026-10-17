@@ -103,7 +103,7 @@ public enum WidgetValue: Sendable {
     }
 }
 public enum WidgetIssue: String, Sendable { case unavailable, authentication, unsupported }
-/// Latest domain failure is separate from the last successful measurement.
+/// Latest refresh failure is separate from the last successful measurement.
 public struct WidgetFailedResponse: Sendable {
     public let issue: WidgetIssue
     public let reason: String?
@@ -147,8 +147,12 @@ public struct WidgetSnapshot: Identifiable, Sendable {
         return age < -60 || age >= config.staleAfter
     }
     /// A failed refresh keeps last-known values and measurement time, scoped to this card.
-    public func failing(_ issue: WidgetIssue) -> WidgetSnapshot {
-        WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue, sourceIsStale: sourceIsStale, sourceDocument: sourceDocument, failedResponse: failedResponse, failureValuePolicy: failureValuePolicy, fieldNotices: fieldNotices)
+    public func failing(_ issue: WidgetIssue, receivedAt: Date = Date()) -> WidgetSnapshot {
+        WidgetSnapshot(config: config, value: value, sampledAt: sampledAt, issue: issue,
+            sourceIsStale: sourceIsStale, sourceDocument: sourceDocument,
+            failedResponse: sampledAt == nil ? failedResponse : .init(issue: issue, reason: nil,
+                document: nil, receivedAt: receivedAt, source: config.source),
+            failureValuePolicy: failureValuePolicy, fieldNotices: fieldNotices)
     }
     public func retainingSample(after response: WidgetSnapshot, receivedAt: Date) -> WidgetSnapshot {
         guard let issue = response.issue else { return response }

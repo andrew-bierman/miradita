@@ -49,6 +49,8 @@ final class ConfigurationTests: XCTestCase {
         XCTAssertNil(ConfigurationStore(defaults: defaults, arguments: []).error)
         for text in ["not JSON", #"{"version":2,"title":"Future board","columns":2,"cards":[]}"#] {
             let original = Data(text.utf8)
+            defaults.removeObject(forKey: ConfigurationStore.collectionStorageKey)
+            defaults.removeObject(forKey: ConfigurationStore.activeLayoutStorageKey)
             defaults.set(original, forKey: ConfigurationStore.storageKey)
             let store = ConfigurationStore(defaults: defaults, arguments: [])
             XCTAssertEqual(store.configuration, .standard)

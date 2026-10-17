@@ -5,6 +5,7 @@ struct ConfigurationView: View {
     @Environment(\.locale) private var locale
     let store: ConfigurationStore
     let deployment: DeploymentStore
+    let connections: SourceConnectionCoordinator
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var initializedDraft = false
@@ -18,10 +19,14 @@ struct ConfigurationView: View {
     @State private var importError: String?
     @State private var download: Task<Void, Never>?
     @State private var candidate: DashboardConfiguration?
-    @State private var boardPreview: BoardImportPreview?
+    @State private var inventory: HomepageLayoutInventory?
+    @State private var importTarget: DashboardImportConfirmation?
+    @State private var sourceBaseline: SourceLayoutBaseline?
+    @State private var showOwnershipReview = false
     @State private var showImportReport = false
     @State private var showSavedImport = false
     @State private var replacement: DashboardConfiguration?
+    @State private var replacementTarget: DashboardImportConfirmation?
     @State private var confirmReplacement = false
     private var busy: Bool { store.loading || homepageLoading }
 
@@ -32,7 +37,7 @@ struct ConfigurationView: View {
                 Text("Make this screen yours. Adjust the current layout, connect sources, or preview a dashboard before using it.").foregroundStyle(.secondary)
                 Text("Saved layout: \(store.configuration.title)").font(.headline)
                     .accessibilityIdentifier("configuration-saved-title")
-                Text("\(store.configuration.cards.count) cards • \(deployment.configuration.sources.count) configured sources")
+                Text("^[\(store.configuration.cards.count) card](inflect: true) • ^[\(deployment.configuration.sources.count) configured source](inflect: true)")
                     .foregroundStyle(.secondary)
                 if store.configuration.importEvidence != nil {
                     Button("Inspect saved import") { showSavedImport = true }
@@ -58,7 +63,8 @@ struct ConfigurationView: View {
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
                 Button("Preview configuration URL") {
-                    candidate = nil; boardPreview = nil; homepageError = nil; importError = nil
+                    candidate = nil; inventory = nil; homepageError = nil; importError = nil
+                    captureImportTarget()
                     download = Task {
                         let result = await store.load(from: url)
                         if !Task.isCancelled { candidate = result; importError = store.error }
@@ -72,27 +78,31 @@ struct ConfigurationView: View {
                 if deployment.configuration.boardURL == nil {
                     Text("To import Homepage, first add its board endpoint in Configure sources.").font(.caption).foregroundStyle(.secondary)
                 }
-                if let candidate {
+                if candidate != nil || inventory != nil {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Ready to use: \(candidate.title)").font(.title2.bold())
+                        Text(inventory == nil ? "Ready to use: \(candidate?.title ?? "Dashboard")" : "Homepage source inventory").font(.title2.bold())
                             .accessibilityIdentifier("configuration-preview-title")
-                        Text("\(candidate.cards.count) cards • \(candidate.columns) columns")
-                        ForEach(candidate.cards.filter { $0.notice != nil || policy.resolve(card: $0, source: deployment.configuration.source(id: $0.binding.source)) != nil }) { card in
+                        if let inventory { Text("Source cards: \(inventory.cards.count) • Select up to 32 • Layout settings unavailable") }
+                        else if let candidate { Text("\(candidate.cards.count) cards • \(candidate.columns) columns") }
+                        ForEach((inventory?.cards ?? candidate?.cards ?? []).filter { $0.notice != nil || policy.resolve(card: $0, source: deployment.configuration.source(id: $0.binding.source)) != nil }) { card in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(card.title ?? card.id).bold()
                                 if let notice = card.notice { Text(notice) }
                                 if let reason = policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) { Text(reason) }
                             }.font(.caption)
                         }
-                        if let boardPreview {
+                        if let inventory {
                             Button("Inspect import coverage") { showImportReport = true }
                                 .accessibilityIdentifier("configuration-import-coverage")
-                            Text(boardPreview.report.normalization).font(.caption)
+                            Text(inventory.report.normalization).font(.caption)
                         }
-                        Text("Using this dashboard replaces your saved layout. Your source connections stay unchanged.").foregroundStyle(.secondary)
-                        Button("Use dashboard") { apply(candidate); self.candidate = nil; boardPreview = nil }
+                        Text(sourceBaseline == nil ? "Using this dashboard replaces the captured saved layout. Source connections stay unchanged." : "Review source additions and identity before importing. Native edits and source connections are preserved by default.").foregroundStyle(.secondary)
+                        Button(sourceBaseline == nil ? "Use dashboard" : "Review import choices") {
+                            if sourceBaseline != nil { showOwnershipReview = true }
+                            else if let candidate, apply(candidate, confirmation: importTarget) { self.candidate = nil; inventory = nil }
+                        }
                             .accessibilityIdentifier("configuration-use-preview").disabled(busy)
-                        Button("Cancel preview") { self.candidate = nil; boardPreview = nil }
+                        Button("Cancel preview") { self.candidate = nil; inventory = nil; sourceBaseline = nil; importTarget = nil }
                             .accessibilityIdentifier("configuration-cancel-preview")
                     }.padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
@@ -115,13 +125,14 @@ struct ConfigurationView: View {
                             #endif
                         #endif
                         Button("Preview JSON") {
-                            candidate = nil; boardPreview = nil; homepageError = nil; importError = nil
+                            candidate = nil; inventory = nil; homepageError = nil; importError = nil
+                            captureImportTarget()
                             do { candidate = try ConfigurationStore.preview(Data(draft.utf8), policy: policy) }
                             catch { homepageError = (error as? ConfigurationError ?? .invalid).localizedDescription }
                         }.accessibilityIdentifier("configuration-apply")
-                        Button("Reset layout") { replacement = .standard; confirmReplacement = true }
+                        Button("Reset layout") { replacement = .standard; replacementTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision); confirmReplacement = true }
                             .accessibilityIdentifier("configuration-reset")
-                        Button("Example board") { replacement = .showcase; confirmReplacement = true }
+                        Button("Example board") { replacement = .showcase; replacementTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision); confirmReplacement = true }
                             .accessibilityIdentifier("configuration-example")
                         Text("The example board contains demo data. Reset and Example board replace only the saved layout after confirmation.").font(.caption).foregroundStyle(.secondary)
                     }.padding(.top)
@@ -137,12 +148,27 @@ struct ConfigurationView: View {
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 580)
         #endif
-        .editorPresentation(isPresented: $showSources) { NavigationStack { DeploymentView(store: deployment) } }
+        .editorPresentation(isPresented: $showSources) { NavigationStack { DeploymentView(store: deployment, connections: connections) } }
         .editorPresentation(isPresented: $showHostMetrics, onDismiss: {
             if refreshDraftAfterMetrics { updateDraft() }
         }) { HostMetricVisibilityView(store: store) }
         .editorPresentation(isPresented: $showImportReport) {
-            if let boardPreview { NavigationStack { BoardImportReportView(report: boardPreview.report, document: boardPreview.document, saved: false) } }
+            if let inventory { NavigationStack { BoardImportReportView(report: inventory.report, document: inventory.document, saved: false) } }
+        }
+        .editorPresentation(isPresented: $showOwnershipReview) {
+            if let sourceBaseline, let importTarget {
+                NavigationStack {
+                    DashboardImportChoicesView(baseline: sourceBaseline, original: importTarget.original, inventory: inventory, evidence: candidate?.importEvidence,
+                        sourceCardContext: Dictionary(uniqueKeysWithValues: deployment.configuration.sources.compactMap { source in
+                            source.homepage.map { (source.id, String(localized: "Widget \($0.index + 1)")) }
+                        })) { accepted in
+                        let saved = store.applyImport(accepted, confirmation: importTarget, sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision)
+                        if saved { updateDraft(); candidate = nil; inventory = nil; self.sourceBaseline = nil; self.importTarget = nil }
+                        importError = store.error
+                        return (saved: saved, error: store.error)
+                    }
+                }
+            }
         }
         .editorPresentation(isPresented: $showSavedImport) {
             if let evidence = store.configuration.importEvidence {
@@ -151,111 +177,77 @@ struct ConfigurationView: View {
         }
         .alert("Replace saved layout?", isPresented: $confirmReplacement) {
             Button("Replace layout", role: .destructive) {
-                if let replacement { apply(replacement); candidate = nil; boardPreview = nil }
-                replacement = nil
+                if let replacement { _ = apply(replacement, confirmation: replacementTarget); candidate = nil; inventory = nil; sourceBaseline = nil }
+                replacement = nil; replacementTarget = nil
             }
-            Button("Cancel", role: .cancel) { replacement = nil }
+            Button("Cancel", role: .cancel) { replacement = nil; replacementTarget = nil }
         } message: { Text("Your current card layout will be replaced. Source connections will stay unchanged.") }
         .onAppear {
             if !initializedDraft { updateDraft(); importError = store.error; initializedDraft = true }
         }
+        .onChange(of: connections.revision) { _, _ in
+            download?.cancel(); candidate = nil; inventory = nil; sourceBaseline = nil; importTarget = nil; showOwnershipReview = false; homepageError = nil; homepageLoading = false
+        }
+        .onChange(of: deployment.generation) { _, _ in
+            download?.cancel(); candidate = nil; inventory = nil; sourceBaseline = nil; importTarget = nil; showOwnershipReview = false; homepageError = nil; homepageLoading = false
+        }
         .onDisappear {
-            guard !showSources, !showHostMetrics, !showImportReport, !showSavedImport else { return }
-            download?.cancel(); draft = ""; url = ""; candidate = nil; boardPreview = nil
+            guard !showSources, !showHostMetrics, !showImportReport, !showSavedImport, !showOwnershipReview else { return }
+            download?.cancel(); draft = ""; url = ""; candidate = nil; inventory = nil
         }
     }
     private func previewHomepage() {
-        candidate = nil; boardPreview = nil; homepageLoading = true; homepageError = nil; importError = nil
+        candidate = nil; inventory = nil; homepageLoading = true; homepageError = nil; importError = nil
+        captureImportTarget()
         let generation = deployment.generation
+        let connectionRevision = connections.revision
         download = Task {
             defer { homepageLoading = false }
             do {
-                let board = try await OperationalClient().fetchConfiguredBoardPreview(deployment: deployment.configuration)
+                let inventory = try await connections.client.fetchConfiguredBoardInventory(deployment: deployment.configuration)
                 try Task.checkCancellation()
-                guard generation == deployment.generation else { return }
-                candidate = board.configuration
-                boardPreview = board
+                guard generation == deployment.generation, connectionRevision == connections.revision else { return }
+                sourceBaseline = try inventory.baseline(deployment: deployment.configuration)
+                self.inventory = inventory
             } catch is CancellationError { }
             catch let error as BoardImportPreviewError { homepageError = error.localizedDescription }
+            catch let error as SourceAuthorizationError { homepageError = error.localizedDescription }
+            catch DashboardError.authentication { homepageError = String(localized: "This Homepage requires credentials. Open Settings → Sources → Source credentials, assign this board endpoint, and retry.", locale: locale) }
             catch { homepageError = String(localized: "Could not read Homepage. Check the board endpoint and this device’s network access in Configure sources, then try again. Your current board is unchanged.", locale: locale) }
         }
     }
     private func updateDraft() { draft = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? "" }
-    private func apply(_ config: DashboardConfiguration) {
-        if let data = try? config.encoded(), store.apply(data) { updateDraft(); homepageError = nil }
-        importError = store.error
+    private func captureImportTarget() {
+        sourceBaseline = nil
+        importTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision)
     }
-}
-
-struct HostMetricVisibilityView: View {
-    @Environment(\.locale) private var locale
-    let store: ConfigurationStore
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Card layout & metrics").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text("Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.").foregroundStyle(.secondary)
-                ForEach(store.configuration.cards) { card in
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(card.title ?? (card.type == "hosts" ? (card.binding.hostId.map { String(localized: "Computer: \($0)", locale: locale) } ?? String(localized: "All computers", locale: locale)) : card.type))
-                            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        Picker("Card density", selection: Binding(
-                            get: { card.presentationDensity },
-                            set: { setDensity($0, cardID: card.id) }
-                        )) {
-                            Text("Compact").tag(DashboardConfiguration.Density.compact)
-                            Text("Standard").tag(DashboardConfiguration.Density.standard)
-                            Text("Detailed").tag(DashboardConfiguration.Density.detailed)
-                        }.accessibilityIdentifier("card-density-\(card.id)")
-                        if card.type == "hosts" && card.binding.source == "beszel" {
-                        ForEach(HostMetricSection.allCases) { section in
-                            Toggle(section.localizedTitle(locale: locale), isOn: Binding(
-                                get: { card.binding.fieldKeys?.contains(section.rawValue) ?? true },
-                                set: { set(section, visible: $0, cardID: card.id) }
-                            )).accessibilityIdentifier("metric-visibility-\(card.id)-\(section.rawValue)")
-                        }
-                        }
-                    }
-                }
-                if let error = store.error { Text(error).foregroundStyle(.orange) }
-                Button("Close") { dismiss() }.accessibilityIdentifier("metric-visibility-close")
-                    #if os(macOS)
-                    .keyboardShortcut(.cancelAction)
-                    #endif
-            }.padding(32)
+    @discardableResult private func apply(_ config: DashboardConfiguration, confirmation: DashboardImportConfirmation?) -> Bool {
+        guard let confirmation, let candidate = try? DashboardLayoutOwnership.migrateNative(config) else {
+            importError = DashboardOwnershipError.stalePreview.localizedDescription; return false
         }
-        .background(.background)
-        #if os(macOS)
-        .frame(minWidth: 560, minHeight: 520)
-        #endif
-    }
-    private func setDensity(_ density: DashboardConfiguration.Density, cardID: String) {
-        var config = store.configuration
-        guard let index = config.cards.firstIndex(where: { $0.id == cardID }) else { return }
-        config.cards[index].density = density
-        config.cards[index].compact = nil
-        if let data = try? config.encoded() { store.apply(data) }
-    }
-    private func set(_ section: HostMetricSection, visible: Bool, cardID: String) {
-        var config = store.configuration
-        guard let index = config.cards.firstIndex(where: { $0.id == cardID }) else { return }
-        var keys = config.cards[index].binding.fieldKeys ?? HostMetricSection.allCases.map(\.rawValue)
-        keys.removeAll { $0 == section.rawValue }
-        if visible { keys.append(section.rawValue) }
-        config.cards[index].binding.fieldKeys = keys
-        config.cards[index].binding.fieldLabels = config.cards[index].binding.fieldLabels?.filter { keys.contains($0.key) }
-        if let data = try? config.encoded() { store.apply(data) }
+        let saved = store.applyImport(candidate, confirmation: confirmation, sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision)
+        if saved { updateDraft(); homepageError = nil }
+        importError = store.error
+        return saved
     }
 }
 
 struct DeploymentView: View {
     let store: DeploymentStore
+    let connections: SourceConnectionCoordinator
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var boardURL = ""
+    @State private var initialized = false
+    @State private var savedJSON = ""
+    @State private var savedBoardText = ""
+    @State private var capturedBoardURL: URL?
+    @State private var expectedGeneration = 0
+    @State private var removalGeneration = 0
     @State private var confirmRemoval = false
+    @State private var confirmReload = false
     @State private var showAdvanced = false
+    private var staleJSON: Bool { initialized && draft != savedJSON && expectedGeneration != store.generation }
     private func sourceType(_ presentation: OperationalSource.Presentation) -> LocalizedStringKey {
         switch presentation {
         case .statistics: "Statistics"
@@ -278,6 +270,10 @@ struct DeploymentView: View {
                     }
                 }
             }
+            Section("Authentication") {
+                NavigationLink("Source credentials") { SourceConnectionSettingsView(deployment: store, connections: connections) }
+                    .accessibilityIdentifier("deployment-source-credentials")
+            }
             Section("Homepage board endpoint") {
                 Text("Enter the endpoint that returns your Homepage board. Saving keeps existing sources and field mappings. Leave it blank to remove only the board address.")
                 TextField("Board endpoint URL", text: $boardURL).autocorrectionDisabled()
@@ -285,9 +281,13 @@ struct DeploymentView: View {
                     #if !os(macOS)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
-                Text("HTTPS is supported. HTTP is limited to local or private networks. Never include passwords or tokens in the URL.").font(.caption).foregroundStyle(.secondary)
-                Button("Save board endpoint") { if store.saveBoardURL(boardURL) { dismiss() } }
+                Text("Use HTTP or HTTPS without embedded credentials. HTTP is unencrypted; enter credentials separately in Source credentials.").font(.caption).foregroundStyle(.secondary)
+                Button("Save board endpoint") {
+                    let text = boardURL, expectedBoard = capturedBoardURL
+                    Task { if await connections.saveBoardURL(text, expectedBoardURL: expectedBoard, deployment: store) { dismiss() } }
+                }
                     .accessibilityIdentifier("deployment-save-board-url")
+                    .disabled(!initialized)
                 if let error = store.error { Text(error).foregroundStyle(.orange) }
             }
             Section {
@@ -296,33 +296,68 @@ struct DeploymentView: View {
             }
             if showAdvanced {
                 Section("Advanced sources") {
-                    Text("Import sanitized endpoint and field mappings. Saved only on this device. Do not include credentials; authorization belongs at your adapter.")
+                    Text("Import endpoint and field mappings. Saved only on this device. Include credential references only; enter secrets in Source credentials.")
                     #if os(tvOS)
                     TextField("Source JSON", text: $draft).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("deployment-json")
                     #else
                     TextEditor(text: $draft).font(.system(.body, design: .monospaced)).frame(minHeight: 280).accessibilityIdentifier("deployment-json")
                     #endif
-                    Button("Save sources") { if store.apply(Data(draft.utf8)) { dismiss() } }.accessibilityIdentifier("deployment-apply")
-                    Button("Remove sources") { confirmRemoval = true }.accessibilityIdentifier("deployment-remove")
+                    Button("Save sources") {
+                        let data = Data(draft.utf8), generation = expectedGeneration
+                        Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { dismiss() } }
+                    }.accessibilityIdentifier("deployment-apply").disabled(!initialized || staleJSON)
+                    Button("Remove sources") { removalGeneration = expectedGeneration; confirmRemoval = true }
+                        .accessibilityIdentifier("deployment-remove").disabled(!initialized || staleJSON)
                 }
             }
+            if staleJSON {
+                Section("Source draft") {
+                    Text("Saved sources changed while this draft was open. Your JSON edits are still here. Reload the saved sources before replacing them.")
+                        .accessibilityIdentifier("deployment-stale-draft")
+                }
+            }
+            Section {
+                Button("Reload saved sources") { confirmReload = true }.accessibilityIdentifier("deployment-reload")
+            }
+            if let error = connections.error { Section("Source status") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("deployment-save-error") } }
             Section {
                 Button("Close") { dismiss() }.accessibilityIdentifier("deployment-close")
             }
         }
-        .navigationTitle("Source configuration")
+        .editorTitle(String(localized: "Source configuration"))
         .alert("Remove saved sources?", isPresented: $confirmRemoval) {
-            Button("Remove sources", role: .destructive) { store.reset(); dismiss() }
+            Button("Remove sources", role: .destructive) {
+                if let data = try? DeploymentConfiguration.empty.encoded() {
+                    let generation = removalGeneration
+                    Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { store.reset(); dismiss() } }
+                }
+            }
             Button("Cancel", role: .cancel) { }
         } message: { Text("This removes operational sources and the Homepage board endpoint from this device. Your dashboard layout and computer sign-in stay unchanged.") }
-        .onAppear {
-            draft = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? ""
-            boardURL = store.configuration.boardURL?.absoluteString ?? ""
-        }
+        .alert("Reload saved sources?", isPresented: $confirmReload) {
+            Button("Reload saved sources", role: .destructive) { refreshDrafts(discardEdits: true) }
+            Button("Cancel", role: .cancel) { }
+        } message: { Text("This replaces your unsaved source JSON and board endpoint entries with the saved values.") }
+        .onAppear { refreshDrafts() }
+        .onChange(of: store.generation) { _, _ in refreshDrafts() }
+        .disabled(connections.working)
         .background(.background)
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 540)
         #endif
+    }
+    private func refreshDrafts(discardEdits: Bool = false) {
+        if !initialized || discardEdits || draft == savedJSON {
+            draft = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? ""
+            savedJSON = draft
+            expectedGeneration = store.generation
+        }
+        if !initialized || discardEdits || boardURL == savedBoardText {
+            capturedBoardURL = store.configuration.boardURL
+            boardURL = capturedBoardURL?.absoluteString ?? ""
+            savedBoardText = boardURL
+        }
+        initialized = true
     }
 }
 
@@ -361,7 +396,7 @@ private struct BoardImportReportView: View {
                 }
             }
             Button("Done") { dismiss() }.accessibilityIdentifier("import-report-close")
-        }.navigationTitle("Import coverage")
+        }.foregroundStyle(.primary).editorTitle(String(localized: "Import coverage"))
     }
     private func outcomeTitle(_ outcome: BoardImportReport.Outcome) -> String {
         switch outcome {

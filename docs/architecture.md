@@ -1,21 +1,33 @@
 # Architecture and provider contract
 
-Miradita is a native SwiftUI/Swift Charts client. `Sources/DashboardCore` owns provider clients, typed configuration, persistence/session contracts, metrics and fixtures. `App` owns presentation. `Tests` validates model and client behavior; `UITests` exercises user flows. No web dashboard is embedded.
+`Sources/DashboardCore` owns typed provider/client, configuration, persistence, ownership and session contracts. `App` owns native SwiftUI/Swift Charts presentation. Package tests cover core/formatting contracts; native UI and physical acceptance are separate. No web dashboard is embedded.
 
-## Data before presentation
+## Data and provider limits
 
-Adapters fetch supported relevant data within explicit payload, pagination and history bounds. Shared contracts preserve known semantic types, units and availability; unknown safe fields need forward-compatible inspection. Null, unavailable, unsupported and zero are different states. Field selection must not trim the underlying available response merely because a compact card shows a subset.
+Adapters preserve supported data within explicit payload, pagination, inspection and history bounds. Selection controls presentation, not permission to silently discard retained fields. Typed values distinguish zero, null, unavailable, unsupported and stale/last-good state. Credential-like data is suppressed; arbitrary authenticated strings must not enter diagnostic exports.
 
-Persisted configuration should choose visible fields, charts, density and layout. The source inspector currently preserves access to nested response data and explains unavailable content; it is not a completed field-customization UI. Typed descriptors and dynamic selection remain active work in [#4](https://github.com/andrew-bierman/miradita/issues/4) and [#12](https://github.com/andrew-bierman/miradita/issues/12).
+Direct Beszel sessions and Homepage requests are separate clients/acceptance paths. Loaded Beszel one-minute history is bounded; arbitrary historical ranges and unimplemented provider surfaces are not implied by chart choices. Homepage customapi/typed Beszel projections require matching configured bindings. Live Homepage settings extraction and full deployed layout/provider fidelity remain open. Native group/service order is not a claim that Homepage web columns, tabs, headers, links or refresh rules have been imported. Live Homarr remains disabled.
 
-Last-good measurements and failed responses are separately represented. Credential-like fields are suppressed; this is not permission to render arbitrary authenticated responses or expose secrets in diagnostics. Provider data remains subject to explicit security review.
+## Source authorization
 
-## Provider boundaries
+Explicit references bind Basic or bearer credentials to an origin and selected board/proxy endpoints. Config contains references, not passwords/tokens. Session-only credentials stay in memory; Remember uses a non-syncing device Keychain. Transport rejects redirects and does not borrow direct Beszel authentication. HTTP is supported with plaintext transport implications; HTTPS is preferred.
 
-Direct Beszel authentication/host/history paths and Homepage-proxied widgets are independent contracts. One passing path does not prove the other. Homepage is the first dashboard integration targeted for source-to-UI parity; source inventory, grouping/order, widget bindings and missing fields require explicit acceptance. Homarr is import-only/experimental, not a second completed live backend.
+The coordinator handles Remember/Forget, assignment, credential correction, stale-generation rejection and visible cleanup failures. Forget is local deletion, not server revocation. This is not OAuth/SSO/MFA or a browser/session-transfer mechanism. The local Worker is an authenticated synthetic fixture, not an upstream proxy, real deployment compatibility proof or publicly available reviewer service.
 
-Renderer fixtures demonstrate statistics, lists, health, gauges and time series. They are synthetic renderer coverage, not evidence of live integration support. Feature availability, source health/authentication and user presentation preferences must remain distinct.
+## Ownership and native transactions
 
-## UI and persistence direction
+Source baselines, identity mappings and native overrides are distinct. Unique available identities can match; ordinals or repeated titles must not invent identity. New/unselected inventory is retained within explicit bounds, separately from the active layout's 32-card display limit. Available source grouping, data-only import and reimport retain native choices with explicit conflict/reset/adoption decisions.
 
-Idle View should contain calm content; Edit owns layout controls; Settings owns connections, manual refresh, imports and noncritical options. The new navigation is under acceptance. Named layouts and optional iCloud configuration sync are planned, with device-specific active selection and no implicit credential sync. Do not infer these features ship from this architecture description.
+Native-only cards survive source updates. Customized removed cards remain visibly unavailable until explicitly removed or rebound. Duplicating a missing-source card retains its unavailable disposition under a new native identity rather than borrowing a source or claiming provenance. Card removal keeps source definitions/credentials/import inventory.
+
+The native layout draft owns move/drop/resize, compatible card add/edit/duplicate/rebind/removal, section membership/order, dashboard title, field selection/labels, appearance and paging. Nested forms return values to that draft; parent Done commits and parent Cancel discards. Confirmed populated-section removal retains cards in an explicit destination; removing the final section can ungroup without deletion. Dashboard title and saved-layout name are separate.
+
+A shared per-card selection model supports statistics, lists, health, gauges and time series. Nil selection follows available source values; explicit empty selection displays no rows. Label-only edits preserve inherited mode. Custom ordering/removal requires explicit custom selection. Unknown/saved-unavailable identities remain represented. Provider-definition changes such as filters, gauge ranges and source paths remain Advanced-only where not expressed by existing typed controls.
+
+Standalone field save captures the target layout/card/source and rejects stale target changes while permitting unrelated card edits to merge. Visible computer metrics is a normal Settings route and preserves existing immediate saves; it is not part of an unrelated open layout draft.
+
+## Persistence and release boundaries
+
+Named layouts and active selection remain device-local. Collection limits remain 16 layouts and an 8 MiB model envelope; tvOS additionally preflights the aggregate preferences domain against a conservative 480 KiB budget before mutation, including mirrors/backups/other settings. Oversized mutations fail visibly and preserve prior bytes rather than dropping evidence. Existing usable layouts remain readable after rejected migration/recovery.
+
+Miradita is the selected product name. Legacy technical asset/project names do not require a product rename. Compiled icon/Top Shelf/parallax acceptance remains pending. Other Apple-platform qualification, full live provider parity, enabled-accessibility/long-running physical checks and distribution remain separate work. Future iCloud synchronization has no approved design and is not a launch prerequisite in this scope. No sync entitlement or implicit credential synchronization is included.

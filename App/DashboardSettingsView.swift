@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DashboardSettingsRoute: String, Hashable {
-    case connection, layout, sources, fields, advanced, demo, about
+    case connection, layout, layouts, sources, fields, metrics, advanced, demo, about
     #if DEBUG
     case developer
     #endif
@@ -25,72 +25,99 @@ struct DashboardSettingsView<Destination: View>: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Dashboard") {
-                    Button("Refresh now", systemImage: "arrow.clockwise") {
-                        if !isRefreshing { refresh() }
-                    }
-                    .accessibilityValue(isRefreshing ? "Refreshing" : "Ready")
-                    .accessibilityIdentifier("settings-refresh")
-                    if let lastHostRefresh {
-                        Text("Computers last refreshed: \(lastHostRefresh.formatted(date: .omitted, time: .standard))")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .accessibilityValue(String(lastHostRefresh.timeIntervalSince1970))
-                            .accessibilityIdentifier("settings-host-refresh-completed")
-                    }
+            VStack(spacing: 0) {
+                #if os(tvOS)
+                HStack {
+                    Text("Settings").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("Done") { dismiss() }.accessibilityIdentifier("settings-close")
                 }
-                Section("Connections") {
-                    if policy.allows(.beszel) {
-                        entry("Beszel sign-in", detail: connectionSummary,
-                              icon: "desktopcomputer", route: .connection)
-                        if canForgetSession {
-                            Button("Disconnect and forget", role: .destructive) {
-                                if !connectionBusy { confirmDisconnect = true }
-                            }
-                            .accessibilityValue(connectionBusy ? "Working" : "Ready")
-                            .accessibilityIdentifier("settings-disconnect")
+                .padding(.horizontal, 80).padding(.vertical, 24)
+                .background(.background)
+                #endif
+                List {
+                    Section("Dashboard") {
+                        Button("Refresh now", systemImage: "arrow.clockwise") {
+                            if !isRefreshing { refresh() }
+                        }
+                        .accessibilityValue(isRefreshing ? "Refreshing" : "Ready")
+                        .accessibilityIdentifier("settings-refresh")
+                        if let lastHostRefresh {
+                            Text("Computers last refreshed: \(lastHostRefresh.formatted(date: .omitted, time: .standard))")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .accessibilityValue(String(lastHostRefresh.timeIntervalSince1970))
+                                .accessibilityIdentifier("settings-host-refresh-completed")
                         }
                     }
-                    if policy.allows(.homepage) {
-                        entry("Homepage sources", detail: "Endpoints and source connections",
-                              icon: "network", route: .sources)
-                        entry("Source & card fields", detail: "Inspect available values and choose card fields",
-                              icon: "list.bullet.rectangle", route: .fields)
+                    Section("Connections") {
+                        if policy.allows(.beszel) {
+                            entry("Beszel sign-in", detail: connectionSummary,
+                                  icon: "desktopcomputer", route: .connection)
+                            if canForgetSession {
+                                Button("Disconnect and forget", role: .destructive) {
+                                    if !connectionBusy { confirmDisconnect = true }
+                                }
+                                .accessibilityValue(connectionBusy ? "Working" : "Ready")
+                                .accessibilityIdentifier("settings-disconnect")
+                            }
+                        }
+                        if policy.allows(.homepage) {
+                            entry("Homepage sources", detail: "Endpoints and source connections",
+                                  icon: "network", route: .sources)
+                            entry("Source & card fields", detail: "Inspect available values and choose card fields",
+                                  icon: "list.bullet.rectangle", route: .fields)
+                        }
                     }
-                }
-                Section("Appearance & layout") {
-                    entry("Cards & metrics", detail: "Density and visible measurements",
-                          icon: "rectangle.grid.2x2", route: .layout)
-                }
-                if policy.allows(.healthyDemo) {
-                    Section("Explore") {
-                        entry("Try the demo", detail: "Synthetic data; your live dashboard stays saved",
-                              icon: "play.rectangle", route: .demo)
+                    Section("Appearance & layout") {
+                        if policy.allows(.beszel) {
+                            entry("Visible computer metrics", detail: "Choose computer detail groups and card density",
+                                  icon: "chart.bar", route: .metrics)
+                        }
+                        entry("Saved layouts", detail: "Switch, duplicate and manage dashboards",
+                              icon: "rectangle.stack", route: .layouts)
+                        entry("Edit current layout", detail: "Move, resize and customize widgets",
+                              icon: "rectangle.grid.2x2", route: .layout)
                     }
-                }
-                Section("Advanced") {
-                    entry("Import & configuration", detail: "Preview a board before replacing your layout",
-                          icon: "square.and.arrow.down", route: .advanced)
-                    entry("About & privacy", detail: "How your data and connections are handled",
-                          icon: "info.circle", route: .about)
-                }
-                #if DEBUG
-                if policy.allows(.scenarioGallery) {
-                    Section("Developer testing") {
-                        entry("Scenarios & widget patterns", detail: "Isolated synthetic states",
-                              icon: "hammer", route: .developer)
+                    if policy.allows(.healthyDemo) {
+                        Section("Explore") {
+                            entry("Try the demo", detail: "Synthetic data; your live dashboard stays saved",
+                                  icon: "play.rectangle", route: .demo)
+                        }
                     }
+                    Section("Advanced") {
+                        entry("Import & configuration", detail: "Preview a board before replacing your layout",
+                              icon: "square.and.arrow.down", route: .advanced)
+                        entry("About & privacy", detail: "How your data and connections are handled",
+                              icon: "info.circle", route: .about)
+                    }
+                    #if DEBUG
+                    if policy.allows(.scenarioGallery) {
+                        Section("Developer testing") {
+                            entry("Scenarios & widget patterns", detail: "Isolated synthetic states",
+                                  icon: "hammer", route: .developer)
+                        }
+                    }
+                    #endif
                 }
-                #endif
+                .accessibilityIdentifier("dashboard-settings")
             }
+            #if os(tvOS)
+            .frame(maxWidth: 1200)
+            .frame(maxWidth: .infinity)
+            #endif
+            .foregroundStyle(.primary)
+            #if os(tvOS)
             .navigationTitle("Settings")
+            .toolbar(.hidden, for: .navigationBar)
+            #else
+            .editorTitle(String(localized: "Settings"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }.accessibilityIdentifier("settings-close")
                 }
             }
+            #endif
             .navigationDestination(for: Route.self) { destination($0) }
-            .accessibilityIdentifier("dashboard-settings")
             .alert("Disconnect and forget Beszel?", isPresented: $confirmDisconnect) {
                 Button("Disconnect and forget", role: .destructive) {
                     if !connectionBusy { disconnect() }
@@ -120,6 +147,21 @@ struct DashboardSettingsView<Destination: View>: View {
 /// TV editors need a full screen for remote navigation. Touch/pointer platforms
 /// retain their native sheet adaptation; stores and navigation remain caller-owned.
 extension View {
+    /// Native TV navigation titles need an explicit semantic foreground over opaque editors.
+    @ViewBuilder func editorTitle(_ title: String) -> some View {
+        #if os(tvOS)
+        navigationTitle(title)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(title).font(.title2.weight(.semibold)).foregroundStyle(.primary)
+                    .lineLimit(1).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity).padding(.vertical, 24)
+                    .background(.background)
+            }
+        #else
+        navigationTitle(title)
+        #endif
+    }
     @ViewBuilder func editorPresentation<Editor: View>(isPresented: Binding<Bool>,
         onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Editor) -> some View {
         #if os(tvOS)
@@ -135,11 +177,13 @@ extension View {
 #if os(tvOS)
 /// tvOS List/navigation surfaces are transparent even in a full-screen cover.
 private struct TVEditorBackground: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
     func body(content: Content) -> some View {
-        content.background {
-            (colorScheme == .dark ? Color.black : Color.white).ignoresSafeArea()
-        }
+        content
+            .background { Rectangle().fill(.background).ignoresSafeArea() }
+            #if DEBUG
+            .preferredColorScheme(BeszelTVApp.screenshotAppearance)
+            #endif
+
     }
 }
 #endif

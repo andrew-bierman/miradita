@@ -121,14 +121,25 @@
         }
       }
     },
-    "%@ • %@": {
+    "%@ \u2022 %@": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ • %@"
+            "value": "%@ \u2022 %@"
+          }
+        }
+      }
+    },
+    "%lld additional endpoints": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld additional endpoints"
           }
         }
       }
@@ -169,6 +180,28 @@
         }
       }
     },
+    "A card supports at most 32 selected fields.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A card supports at most 32 selected fields."
+          }
+        }
+      }
+    },
+    "A secure record still needs removal. Keep this screen open until cleanup succeeds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A secure record still needs removal. Keep this screen open until cleanup succeeds."
+          }
+        }
+      }
+    },
     "About & privacy": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -177,6 +210,63 @@
           "stringUnit": {
             "state": "translated",
             "value": "About & privacy"
+          }
+        }
+      }
+    },
+    "Add available value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add available value"
+          }
+        }
+      }
+    },
+    "Add card": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add card"
+          }
+        }
+      }
+    },
+    "Add credentials": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add credentials"
+          }
+        }
+      }
+    },
+    "Add section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add section"
+          }
+        }
+      }
+    },
+    "Add to draft": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to draft"
           }
         }
       }
@@ -217,6 +307,28 @@
         }
       }
     },
+    "All values are retained in this draft. Choose 32 or fewer before saving by removing the values you do not want.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All values are retained in this draft. Choose 32 or fewer before saving by removing the values you do not want."
+          }
+        }
+      }
+    },
+    "An empty override follows the source label. Other cards keep their own labels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An empty override follows the source label. Other cards keep their own labels."
+          }
+        }
+      }
+    },
     "Apply JSON": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -225,6 +337,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apply JSON"
+          }
+        }
+      }
+    },
+    "Authentication": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication"
           }
         }
       }
@@ -241,14 +364,14 @@
         }
       }
     },
-    "BESZEL DETAILS • Live source": {
+    "BESZEL DETAILS \u2022 Live source": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "BESZEL DETAILS • Live source"
+            "value": "BESZEL DETAILS \u2022 Live source"
           }
         }
       }
@@ -272,6 +395,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back to dashboard"
+          }
+        }
+      }
+    },
+    "Bearer token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer token"
           }
         }
       }
@@ -323,14 +457,26 @@
         }
       }
     },
-    "COMPATIBILITY DEMO • Fixtures only": {
+    "Beszel server URL": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "COMPATIBILITY DEMO • Fixtures only"
+            "value": "Beszel server URL"
+          }
+        }
+      }
+    },
+    "COMPATIBILITY DEMO \u2022 Fixtures only": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "COMPATIBILITY DEMO \u2022 Fixtures only"
           }
         }
       }
@@ -359,31 +505,31 @@
         }
       }
     },
-    "CPU %@ • RAM %@": {
+    "CPU %@ \u2022 RAM %@": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CPU %@ • RAM %@"
+            "value": "CPU %@ \u2022 RAM %@"
           }
         }
       }
     },
-    "CPU %@ • RAM %@ • Disk %@": {
+    "CPU %@ \u2022 RAM %@ \u2022 Disk %@": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CPU %@ • RAM %@ • Disk %@"
+            "value": "CPU %@ \u2022 RAM %@ \u2022 Disk %@"
           }
         }
       }
     },
-    "CPU & memory • Latest %lld samples": {
+    "CPU & memory \u2022 Latest %lld samples": {
       "extractionState": "manual",
       "comment": "Count is loaded historical samples, not seconds.",
       "localizations": {
@@ -393,13 +539,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "CPU & memory • Latest %lld sample"
+                  "value": "CPU & memory \u2022 Latest %lld sample"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "CPU & memory • Latest %lld samples"
+                  "value": "CPU & memory \u2022 Latest %lld samples"
                 }
               }
             }
@@ -455,6 +601,18 @@
         }
       }
     },
+    "Card": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card"
+          }
+        }
+      }
+    },
     "Card density": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -467,6 +625,39 @@
         }
       }
     },
+    "Card fields": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card fields"
+          }
+        }
+      }
+    },
+    "Card label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card label"
+          }
+        }
+      }
+    },
+    "Card label override": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card label override"
+          }
+        }
+      }
+    },
     "Card layout & metrics": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
@@ -475,6 +666,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Card layout & metrics"
+          }
+        }
+      }
+    },
+    "Cards are ungrouped. The first section will contain the existing cards.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards are ungrouped. The first section will contain the existing cards."
           }
         }
       }
@@ -503,6 +705,17 @@
         }
       }
     },
+    "Changes stay in the layout draft until Done. Cancel discards them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes stay in the layout draft until Done. Cancel discards them."
+          }
+        }
+      }
+    },
     "Check that this Beszel account has access to your hosts.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -527,14 +740,59 @@
         }
       }
     },
-    "Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.": {
+    "Choose a configured source": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a configured source"
+          }
+        }
+      }
+    },
+    "Choose a destination": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a destination"
+          }
+        }
+      }
+    },
+    "Choose another section for these cards. Nothing was removed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another section for these cards. Nothing was removed."
+          }
+        }
+      }
+    },
+    "Choose computer detail groups and card density": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose computer detail groups and card density"
+          }
+        }
+      }
+    },
+    "Choose each card\u2019s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available."
+            "value": "Choose each card\u2019s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available."
           }
         }
       }
@@ -583,6 +841,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compact"
+          }
+        }
+      }
+    },
+    "Computer": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer"
           }
         }
       }
@@ -743,13 +1013,13 @@
         }
       }
     },
-    "Connecting • Waiting for Beszel metrics": {
+    "Connecting \u2022 Waiting for Beszel metrics": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connecting • Waiting for Beszel metrics"
+            "value": "Connecting \u2022 Waiting for Beszel metrics"
           }
         }
       }
@@ -761,6 +1031,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connection error"
+          }
+        }
+      }
+    },
+    "Connection status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection status"
           }
         }
       }
@@ -811,6 +1092,17 @@
         }
       }
     },
+    "Credential cleanup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credential cleanup"
+          }
+        }
+      }
+    },
     "Credentials and connections": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -831,6 +1123,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Credentials are kept only for this session. Sign in again after the app restarts."
+          }
+        }
+      }
+    },
+    "Credentials belong to a server connection. Choose which endpoints may use them; Beszel sign-in stays separate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials belong to a server connection. Choose which endpoints may use them; Beszel sign-in stays separate."
           }
         }
       }
@@ -882,36 +1185,36 @@
         }
       }
     },
-    "DEMO DATA • Fixtures only • %@": {
+    "DEMO DATA \u2022 Fixtures only \u2022 %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO DATA • Fixtures only • %@"
+            "value": "DEMO DATA \u2022 Fixtures only \u2022 %@"
           }
         }
       }
     },
-    "DEMO DATA • Synthetic examples only": {
+    "DEMO DATA \u2022 Synthetic examples only": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO DATA • Synthetic examples only"
+            "value": "DEMO DATA \u2022 Synthetic examples only"
           }
         }
       }
     },
-    "DEMO DETAILS • Sample data": {
+    "DEMO DETAILS \u2022 Sample data": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO DETAILS • Sample data"
+            "value": "DEMO DETAILS \u2022 Sample data"
           }
         }
       }
@@ -928,25 +1231,25 @@
         }
       }
     },
-    "DEMO • Fixtures only • %@": {
+    "DEMO \u2022 Fixtures only \u2022 %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO • Fixtures only • %@"
+            "value": "DEMO \u2022 Fixtures only \u2022 %@"
           }
         }
       }
     },
-    "DEMO • Sample data, not live metrics": {
+    "DEMO \u2022 Sample data, not live metrics": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO • Sample data, not live metrics"
+            "value": "DEMO \u2022 Sample data, not live metrics"
           }
         }
       }
@@ -986,25 +1289,36 @@
         }
       }
     },
-    "Demo computers • Homepage sources configured": {
+    "Dashboard title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dashboard title"
+          }
+        }
+      }
+    },
+    "Demo computers \u2022 Homepage sources configured": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo computers • Homepage sources configured"
+            "value": "Demo computers \u2022 Homepage sources configured"
           }
         }
       }
     },
-    "Demo computers • Other sources configured": {
+    "Demo computers \u2022 Other sources configured": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo computers • Other sources configured"
+            "value": "Demo computers \u2022 Other sources configured"
           }
         }
       }
@@ -1077,6 +1391,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detailed sections are hidden. Choose visible metrics in Configure dashboard."
+          }
+        }
+      }
+    },
+    "Details": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        }
+      }
+    },
+    "Direct Beszel computers": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct Beszel computers"
           }
         }
       }
@@ -1177,6 +1515,52 @@
         }
       }
     },
+    "Duplicate card": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate card"
+          }
+        }
+      }
+    },
+    "Edit card": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit card"
+          }
+        }
+      }
+    },
+    "Edit card label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit card label"
+          }
+        }
+      }
+    },
+    "Edit section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit section"
+          }
+        }
+      }
+    },
     "Email": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1197,6 +1581,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empty"
+          }
+        }
+      }
+    },
+    "Every card moves to the chosen section. No card or source is deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every card moves to the chosen section. No card or source is deleted."
           }
         }
       }
@@ -1260,6 +1655,29 @@
         }
       }
     },
+    "Follow all source values": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow all source values"
+          }
+        }
+      }
+    },
+    "Follow saved default": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow saved default"
+          }
+        }
+      }
+    },
     "Forget saved sign-in": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
@@ -1268,6 +1686,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forget saved sign-in"
+          }
+        }
+      }
+    },
+    "Forget source credentials": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget source credentials"
           }
         }
       }
@@ -1320,14 +1749,47 @@
         }
       }
     },
-    "Beszel server URL": {
+    "Group cards without changing their sources. Section changes stay in the layout draft until Done.": {
       "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beszel server URL"
+            "value": "Group cards without changing their sources. Section changes stay in the layout draft until Done."
+          }
+        }
+      }
+    },
+    "HTTP Basic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP Basic"
+          }
+        }
+      }
+    },
+    "HTTP connections are unencrypted. Use HTTPS when available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP connections are unencrypted. Use HTTPS when available."
+          }
+        }
+      }
+    },
+    "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.": {
+      "extractionState": "manual",
+      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended."
           }
         }
       }
@@ -1391,14 +1853,25 @@
         }
       }
     },
-    "Homepage sources configured • Status shown on each card": {
+    "Homepage board": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homepage board"
+          }
+        }
+      }
+    },
+    "Homepage sources configured \u2022 Status shown on each card": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Homepage sources configured • Status shown on each card"
+            "value": "Homepage sources configured \u2022 Status shown on each card"
           }
         }
       }
@@ -1462,37 +1935,93 @@
         }
       }
     },
-    "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs.": {
+    "Invalid configuration. Use version 1, 1\u20134 columns, and at most 32 cards with unique IDs.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs."
+            "value": "Invalid configuration. Use version 1, 1\u20134 columns, and at most 32 cards with unique IDs."
           }
         }
       }
     },
-    "LIVE SOURCE • %@": {
+    "Keep cards ungrouped": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LIVE SOURCE • %@"
+            "value": "Keep cards ungrouped"
           }
         }
       }
     },
-    "LIVE • Beszel": {
+    "Keep current unavailable binding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep current unavailable binding"
+          }
+        }
+      }
+    },
+    "Keep unique field identities, at most 32 fields and labels no longer than 120 characters. Your draft is preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep unique field identities, at most 32 fields and labels no longer than 120 characters. Your draft is preserved."
+          }
+        }
+      }
+    },
+    "LIVE SOURCE \u2022 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE SOURCE \u2022 %@"
+          }
+        }
+      }
+    },
+    "LIVE \u2022 Beszel": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LIVE • Beszel"
+            "value": "LIVE \u2022 Beszel"
+          }
+        }
+      }
+    },
+    "Labels can follow all source values. Switch to custom selection to reorder or remove values.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels can follow all source values. Switch to custom selection to reorder or remove values."
+          }
+        }
+      }
+    },
+    "Large": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
           }
         }
       }
@@ -1533,6 +2062,18 @@
         }
       }
     },
+    "Leave the title empty to follow its source. Changes stay in the layout draft until Done.": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave the title empty to follow its source. Changes stay in the layout draft until Done."
+          }
+        }
+      }
+    },
     "Load average": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1565,6 +2106,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Load configuration URL"
+          }
+        }
+      }
+    },
+    "Medium wide": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medium wide"
           }
         }
       }
@@ -1629,14 +2182,81 @@
         }
       }
     },
-    "Memory: %@ • Disk: %@": {
+    "Memory: %@ \u2022 Disk: %@": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Memory: %@ • Disk: %@"
+            "value": "Memory: %@ \u2022 Disk: %@"
+          }
+        }
+      }
+    },
+    "More details": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More details"
+          }
+        }
+      }
+    },
+    "Move cards to": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move cards to"
+          }
+        }
+      }
+    },
+    "Move earlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move earlier"
+          }
+        }
+      }
+    },
+    "Move later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move later"
+          }
+        }
+      }
+    },
+    "Move section earlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move section earlier"
+          }
+        }
+      }
+    },
+    "Move section later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move section later"
           }
         }
       }
@@ -1689,6 +2309,17 @@
         }
       }
     },
+    "New source values appear automatically. You can customize labels without changing that behavior.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New source values appear automatically. You can customize labels without changing that behavior."
+          }
+        }
+      }
+    },
     "No": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1697,6 +2328,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No"
+          }
+        }
+      }
+    },
+    "No compatible source is available. Configure a source in Settings, or keep this card's saved binding.": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No compatible source is available. Configure a source in Settings, or keep this card's saved binding."
           }
         }
       }
@@ -1782,6 +2425,17 @@
         }
       }
     },
+    "No values selected. This card displays no values until you add one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No values selected. This card displays no values until you add one."
+          }
+        }
+      }
+    },
     "Not reported": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1794,13 +2448,24 @@
         }
       }
     },
-    "Observed range: %@–%@ %@": {
+    "Not saved": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observed range: %@–%@ %@"
+            "value": "Not saved"
+          }
+        }
+      }
+    },
+    "Observed range: %@\u2013%@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observed range: %@\u2013%@ %@"
           }
         }
       }
@@ -1812,6 +2477,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Observed this session"
+          }
+        }
+      }
+    },
+    "Only the section is removed from the draft. Its cards remain. Done saves; Cancel discards.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the section is removed from the draft. Its cards remain. Done saves; Cancel discards."
+          }
+        }
+      }
+    },
+    "Only this card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this card"
+          }
+        }
+      }
+    },
+    "Only this card's values, order and labels change. Source fields and other cards are preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this card's values, order and labels change. Source fields and other cards are preserved."
           }
         }
       }
@@ -1852,6 +2550,29 @@
         }
       }
     },
+    "Order": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order"
+          }
+        }
+      }
+    },
+    "Original size": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original size"
+          }
+        }
+      }
+    },
     "Outage": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1888,14 +2609,14 @@
         }
       }
     },
-    "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.": {
+    "Presentation": {
       "extractionState": "manual",
-      "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended."
+            "value": "Presentation"
           }
         }
       }
@@ -1924,13 +2645,13 @@
         }
       }
     },
-    "Range: %@–%@ %@": {
+    "Range: %@\u2013%@ %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Range: %@–%@ %@"
+            "value": "Range: %@\u2013%@ %@"
           }
         }
       }
@@ -1959,6 +2680,28 @@
         }
       }
     },
+    "Reload saved sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload saved sources"
+          }
+        }
+      }
+    },
+    "Reload saved sources?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload saved sources?"
+          }
+        }
+      }
+    },
     "Remember on this device": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
@@ -1971,26 +2714,117 @@
         }
       }
     },
-    "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.": {
+    "Remember on this device saves only a server-scoped Beszel session token in this device\u2019s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources."
+            "value": "Remember on this device saves only a server-scoped Beszel session token in this device\u2019s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources."
           }
         }
       }
     },
-    "Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.": {
+    "Remember saves these source credentials in this device\u2019s non-syncing Keychain. Saved secrets are never shown here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember saves these source credentials in this device\u2019s non-syncing Keychain. Saved secrets are never shown here."
+          }
+        }
+      }
+    },
+    "Remember stores only a server-scoped session token in this device\u2019s Keychain. Your password is never saved. Turn this off to sign in for this app session only.": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only."
+            "value": "Remember stores only a server-scoped session token in this device\u2019s Keychain. Your password is never saved. Turn this off to sign in for this app session only."
+          }
+        }
+      }
+    },
+    "Remove card": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove card"
+          }
+        }
+      }
+    },
+    "Remove card?": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove card?"
+          }
+        }
+      }
+    },
+    "Remove from layout": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from layout"
+          }
+        }
+      }
+    },
+    "Remove from selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from selection"
+          }
+        }
+      }
+    },
+    "Remove section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove section"
+          }
+        }
+      }
+    },
+    "Remove section, keep cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove section, keep cards"
+          }
+        }
+      }
+    },
+    "Remove section?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove section?"
           }
         }
       }
@@ -2003,6 +2837,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove sources"
+          }
+        }
+      }
+    },
+    "Remove this card from the draft. Its source, credentials and import inventory stay saved. Done saves; Cancel discards.": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove this card from the draft. Its source, credentials and import inventory stay saved. Done saves; Cancel discards."
+          }
+        }
+      }
+    },
+    "Removing the final section keeps every card in its current order, without grouping.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing the final section keeps every card in its current order, without grouping."
           }
         }
       }
@@ -2043,14 +2900,47 @@
         }
       }
     },
-    "Restoring saved Beszel sign-in…": {
+    "Reset to source label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to source label"
+          }
+        }
+      }
+    },
+    "Resolve the dashboard configuration error before saving. Your draft and saved layout are preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolve the dashboard configuration error before saving. Your draft and saved layout are preserved."
+          }
+        }
+      }
+    },
+    "Restoring saved Beszel sign-in\u2026": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restoring saved Beszel sign-in…"
+            "value": "Restoring saved Beszel sign-in\u2026"
+          }
+        }
+      }
+    },
+    "Retry credential cleanup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry credential cleanup"
           }
         }
       }
@@ -2067,14 +2957,14 @@
         }
       }
     },
-    "STALE • Last known": {
+    "STALE \u2022 Last known": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "STALE • Last known"
+            "value": "STALE \u2022 Last known"
           }
         }
       }
@@ -2103,6 +2993,82 @@
         }
       }
     },
+    "Save Remember preference": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Remember preference"
+          }
+        }
+      }
+    },
+    "Save a board endpoint or source first, then add its credentials here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a board endpoint or source first, then add its credentials here."
+          }
+        }
+      }
+    },
+    "Save card fields": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save card fields"
+          }
+        }
+      }
+    },
+    "Save card fields applies only to the layout where this editor opened.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save card fields applies only to the layout where this editor opened."
+          }
+        }
+      }
+    },
+    "Save connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save connection"
+          }
+        }
+      }
+    },
+    "Save endpoint assignments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save endpoint assignments"
+          }
+        }
+      }
+    },
+    "Save replacement credentials": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save replacement credentials"
+          }
+        }
+      }
+    },
     "Save sources": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
@@ -2111,6 +3077,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save sources"
+          }
+        }
+      }
+    },
+    "Saved computer unavailable": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved computer unavailable"
+          }
+        }
+      }
+    },
+    "Saved connections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved connections"
           }
         }
       }
@@ -2139,6 +3128,29 @@
         }
       }
     },
+    "Saved source unavailable": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved source unavailable"
+          }
+        }
+      }
+    },
+    "Saved sources changed while this draft was open. Your JSON edits are still here. Reload the saved sources before replacing them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved sources changed while this draft was open. Your JSON edits are still here. Reload the saved sources before replacing them."
+          }
+        }
+      }
+    },
     "Saves a layout with example data cards": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2163,14 +3175,103 @@
         }
       }
     },
-    "Select a computer for history • Refreshes every 30 seconds": {
+    "Section": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section"
+          }
+        }
+      }
+    },
+    "Section name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section name"
+          }
+        }
+      }
+    },
+    "Section names are independent of source groups. Cards keep their sources and identities.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section names are independent of source groups. Cards keep their sources and identities."
+          }
+        }
+      }
+    },
+    "Section title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section title"
+          }
+        }
+      }
+    },
+    "Sections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sections"
+          }
+        }
+      }
+    },
+    "Select a computer for history \u2022 Refreshes every 30 seconds": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select a computer for history • Refreshes every 30 seconds"
+            "value": "Select a computer for history \u2022 Refreshes every 30 seconds"
+          }
+        }
+      }
+    },
+    "Selected source will be used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected source will be used"
+          }
+        }
+      }
+    },
+    "Selected values in display order": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected values in display order"
+          }
+        }
+      }
+    },
+    "Selection mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selection mode"
           }
         }
       }
@@ -2183,6 +3284,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Series"
+          }
+        }
+      }
+    },
+    "Server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
           }
         }
       }
@@ -2211,14 +3323,14 @@
         }
       }
     },
-    "Showing last known values — connection interrupted": {
+    "Showing last known values \u2014 connection interrupted": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Showing last known values — connection interrupted"
+            "value": "Showing last known values \u2014 connection interrupted"
           }
         }
       }
@@ -2255,6 +3367,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign-in required or expired. Connect again with your existing Beszel account."
+          }
+        }
+      }
+    },
+    "Size": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        }
+      }
+    },
+    "Small": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small"
+          }
+        }
+      }
+    },
+    "Source": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source"
           }
         }
       }
@@ -2307,25 +3455,69 @@
         }
       }
     },
-    "Source unavailable — use Refresh to retry": {
+    "Source draft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source draft"
+          }
+        }
+      }
+    },
+    "Source status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source status"
+          }
+        }
+      }
+    },
+    "Source unavailable \u2014 use Refresh to retry": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source unavailable — use Refresh to retry"
+            "value": "Source unavailable \u2014 use Refresh to retry"
           }
         }
       }
     },
-    "Sources configured • Status shown on each card": {
+    "Source values and labels": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sources configured • Status shown on each card"
+            "value": "Source values and labels"
+          }
+        }
+      }
+    },
+    "Sources configured \u2022 Status shown on each card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources configured \u2022 Status shown on each card"
+          }
+        }
+      }
+    },
+    "Sources currently use anonymous access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources currently use anonymous access."
           }
         }
       }
@@ -2425,6 +3617,17 @@
         }
       }
     },
+    "Synthetic example source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthetic example source"
+          }
+        }
+      }
+    },
     "System": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2485,6 +3688,39 @@
         }
       }
     },
+    "The selected source will be used when this layout is saved. Your labels and presentation remain.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected source will be used when this layout is saved. Your labels and presentation remain."
+          }
+        }
+      }
+    },
+    "The source fields changed. Cancel and reopen this draft to use the current source. Nothing was saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source fields changed. Cancel and reopen this draft to use the current source. Nothing was saved."
+          }
+        }
+      }
+    },
+    "These fields could not be saved. Your draft and saved layout are preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These fields could not be saved. Your draft and saved layout are preserved."
+          }
+        }
+      }
+    },
     "These invented values demonstrate the widgets. No live services, saved configuration, or credentials are changed.": {
       "extractionState": "manual",
       "localizations": {
@@ -2492,6 +3728,84 @@
           "stringUnit": {
             "state": "translated",
             "value": "These invented values demonstrate the widgets. No live services, saved configuration, or credentials are changed."
+          }
+        }
+      }
+    },
+    "This Homepage requires credentials. Open Settings \u2192 Sources \u2192 Source credentials, assign this board endpoint, and retry.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Homepage requires credentials. Open Settings \u2192 Sources \u2192 Source credentials, assign this board endpoint, and retry."
+          }
+        }
+      }
+    },
+    "This card could not be changed. Check the title, source and destination. Your saved layout is unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card could not be changed. Check the title, source and destination. Your saved layout is unchanged."
+          }
+        }
+      }
+    },
+    "This card could not be duplicated. The draft is unchanged.": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card could not be duplicated. The draft is unchanged."
+          }
+        }
+      }
+    },
+    "This card could not be removed. The draft is unchanged.": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card could not be removed. The draft is unchanged."
+          }
+        }
+      }
+    },
+    "This card has no usable native value identities. Its saved fields are preserved. Computer metric groups and host charts have separate controls.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card has no usable native value identities. Its saved fields are preserved. Computer metric groups and host charts have separate controls."
+          }
+        }
+      }
+    },
+    "This card uses a fixed synthetic example. Its values, labels and presentation are editable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card uses a fixed synthetic example. Its values, labels and presentation are editable."
+          }
+        }
+      }
+    },
+    "This connection sends credentials over unencrypted HTTP.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This connection sends credentials over unencrypted HTTP."
           }
         }
       }
@@ -2504,6 +3818,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "This demo scene contains no computers. Choose Healthy to restore sample metrics."
+          }
+        }
+      }
+    },
+    "This imported card is unavailable. Renaming keeps that state; explicitly use a compatible source to reconnect it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This imported card is unavailable. Renaming keeps that state; explicitly use a compatible source to reconnect it."
+          }
+        }
+      }
+    },
+    "This is the dashboard's displayed title. Rename the saved layout separately in Settings \u2192 Saved layouts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the dashboard's displayed title. Rename the saved layout separately in Settings \u2192 Saved layouts."
+          }
+        }
+      }
+    },
+    "This replaces your unsaved source JSON and board endpoint entries with the saved values.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This replaces your unsaved source JSON and board endpoint entries with the saved values."
           }
         }
       }
@@ -2528,6 +3875,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time"
+          }
+        }
+      }
+    },
+    "Title override": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title override"
           }
         }
       }
@@ -2579,6 +3938,28 @@
         }
       }
     },
+    "Unavailable binding retained": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable binding retained"
+          }
+        }
+      }
+    },
+    "Unavailable \u2014 your saved identity and label are retained.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable \u2014 your saved identity and label are retained."
+          }
+        }
+      }
+    },
     "Understand your data": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2611,6 +3992,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unsupported widget"
+          }
+        }
+      }
+    },
+    "Update draft": {
+      "extractionState": "manual",
+      "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update draft"
           }
         }
       }
@@ -2663,6 +4056,39 @@
         }
       }
     },
+    "Use a dashboard title from 1 to 120 characters. Your draft is preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a dashboard title from 1 to 120 characters. Your draft is preserved."
+          }
+        }
+      }
+    },
+    "Use a label no longer than 120 characters. Your draft is preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a label no longer than 120 characters. Your draft is preserved."
+          }
+        }
+      }
+    },
+    "Use a section name from 1 to 120 characters. Your draft is preserved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a section name from 1 to 120 characters. Your draft is preserved."
+          }
+        }
+      }
+    },
     "Use an HTTP or HTTPS server root without credentials, paths, queries or fragments.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
@@ -2671,6 +4097,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use an HTTP or HTTPS server root without credentials, paths, queries or fragments."
+          }
+        }
+      }
+    },
+    "Use for these endpoints": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use for these endpoints"
+          }
+        }
+      }
+    },
+    "Use label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use label"
+          }
+        }
+      }
+    },
+    "Use selected source for this card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use selected source for this card"
+          }
+        }
+      }
+    },
+    "Use the explicit order below. Newly available values are not added automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the explicit order below. Newly available values are not added automatically."
+          }
+        }
+      }
+    },
+    "Use without authentication": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use without authentication"
           }
         }
       }
@@ -2747,36 +4228,58 @@
         }
       }
     },
-    "Version 1 • Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card.": {
+    "Version 1 \u2022 Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version 1 • Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card."
+            "value": "Version 1 \u2022 Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card."
           }
         }
       }
     },
-    "Waiting for Beszel metrics • Homepage sources configured": {
+    "Visible computer metrics": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Beszel metrics • Homepage sources configured"
+            "value": "Visible computer metrics"
           }
         }
       }
     },
-    "Waiting for Beszel metrics • Other sources configured": {
+    "Visible values and labels": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Beszel metrics • Other sources configured"
+            "value": "Visible values and labels"
+          }
+        }
+      }
+    },
+    "Waiting for Beszel metrics \u2022 Homepage sources configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Beszel metrics \u2022 Homepage sources configured"
+          }
+        }
+      }
+    },
+    "Waiting for Beszel metrics \u2022 Other sources configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Beszel metrics \u2022 Other sources configured"
           }
         }
       }
@@ -2811,6 +4314,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "When a source is unavailable"
+          }
+        }
+      }
+    },
+    "Widget %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget %lld"
           }
         }
       }
@@ -2871,6 +4385,27 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your last valid dashboard configuration is saved locally. Reset replaces it with the default computer layout. The app does not save the configuration download URL. Do not paste passwords or tokens into configuration JSON."
+          }
+        }
+      }
+    },
+    "^[%lld card](inflect: true)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "^[%lld card](inflect: true)"
+          }
+        }
+      }
+    },
+    "^[%lld card](inflect: true) \u2022 ^[%lld configured source](inflect: true)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "^[%lld card](inflect: true) \u2022 ^[%lld configured source](inflect: true)"
           }
         }
       }

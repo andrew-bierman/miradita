@@ -64,16 +64,46 @@ final class WidgetContractTests: XCTestCase {
             XCTAssertFalse(snapshot.isStale(at: now))
         }
     }
+    func testTransportFailureDoesNotReuseAnEarlierFailureResponse() {
+        let original = WidgetFixtures.healthySamples(now: now)[0]
+        let oldDocument = SourceDocument(data: Data(#"{"error":"old domain failure"}"#.utf8))
+        let previous = WidgetSnapshot(config: original.config, value: original.value,
+            sampledAt: original.sampledAt, sourceDocument: original.sourceDocument,
+            failedResponse: .init(issue: .authentication, reason: "Old domain failure", document: oldDocument,
+                receivedAt: now, source: original.config.source))
+        let attemptedAt = now.addingTimeInterval(30)
+        let failed = previous.failing(.unavailable, receivedAt: attemptedAt)
+        XCTAssertEqual(failed.sampledAt, original.sampledAt)
+        XCTAssertEqual(failed.sourceDocument, original.sourceDocument)
+        XCTAssertEqual(failed.failedResponse?.issue, .unavailable)
+        XCTAssertEqual(failed.failedResponse?.receivedAt, attemptedAt)
+        XCTAssertNil(failed.failedResponse?.reason)
+        XCTAssertNil(failed.failedResponse?.document)
+    }
+
+    func testInitialFailureDoesNotInventARetainedSample() {
+        let config = WidgetFixtures.healthySamples(now: now)[0].config
+        let initial = WidgetSnapshot(config: config, value: .statistics([]), sampledAt: nil)
+        let failed = initial.failing(.unavailable, receivedAt: now)
+        XCTAssertEqual(failed.issue, .unavailable)
+        XCTAssertNil(failed.sampledAt)
+        XCTAssertNil(failed.failedResponse)
+    }
+
     func testFailureIsLocalAndRecoveryReplacesTimestampAndClearsIssue() {
         let samples = WidgetFixtures.samples(now: now)
         let original = samples.first { $0.id == "homarr:books" }!
-        let failed = original.failing(.authentication)
+        let failed = original.failing(.authentication, receivedAt: now)
         XCTAssertEqual(failed.issue, .authentication)
+        XCTAssertEqual(failed.failedResponse?.issue, .authentication)
+        XCTAssertEqual(failed.failedResponse?.receivedAt, now)
+        XCTAssertNil(failed.failedResponse?.document)
         XCTAssertEqual(failed.sampledAt, original.sampledAt)
         XCTAssertTrue(failed.isStale(at: now.addingTimeInterval(3601)))
         XCTAssertNil(samples.first { $0.id == "homarr:media" }!.issue)
         let recovered = failed.refreshed(value: .statistics([.init(id: "books", label: "Books", value: .number(129), unit: "count")]), sampledAt: now.addingTimeInterval(3601))
         XCTAssertNil(recovered.issue)
+        XCTAssertNil(recovered.failedResponse)
         XCTAssertFalse(recovered.isStale(at: now.addingTimeInterval(3601)))
         XCTAssertEqual(recovered.config.id, original.config.id)
         guard case .statistics(let values) = recovered.value else { return XCTFail("Missing recovered values") }

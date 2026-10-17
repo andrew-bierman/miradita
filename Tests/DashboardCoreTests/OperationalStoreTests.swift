@@ -27,7 +27,29 @@ private actor SuspendedSummaryProvider: OperationalProviding {
         continuation = nil
     }
 }
+private actor EmptyRefreshProvider: OperationalProviding {
+    private var raw = #"{"pending":3}"#
+    func setResponse(_ value: String) { raw = value }
+    func fetch(source: OperationalSource, now: Date) async throws -> WidgetSnapshot {
+        OperationalSnapshots.decode(Data(raw.utf8), source: source, now: now)
+    }
+}
 final class OperationalStoreTests: XCTestCase {
+    @MainActor func testEmptyFlatResponseRetainsLastGoodValues() async {
+        let provider = EmptyRefreshProvider()
+        let store = OperationalStore(provider: provider)
+        var source = OperationalSource.sampleStats
+        source.freshness = nil
+        source.fields = [.init(key: "pending", label: "Pending", kind: .count)]
+        await store.refresh(sources: [source])
+        for raw in ["{}", #"{"extension":{"nested":2}}"#] {
+            await provider.setResponse(raw)
+            await store.refresh(sources: [source])
+            XCTAssertEqual(store.snapshots[source.id]?.issue, .unavailable)
+            guard case .statistics(let values) = store.snapshots[source.id]?.value else { return XCTFail("Expected retained values") }
+            XCTAssertEqual(values.first?.value, .number(3))
+        }
+    }
     @MainActor func testInitialFixtureFailureRetainsDeclaredProvenance() async {
         let provider = SummaryProvider()
         await provider.fail(true)
@@ -46,10 +68,12 @@ final class OperationalStoreTests: XCTestCase {
         await provider.fail(true)
         await store.refresh(sources: [.sampleList])
         XCTAssertEqual(store.snapshots[OperationalSource.sampleList.rawValue]?.issue, .unavailable)
+        XCTAssertEqual(store.snapshots[OperationalSource.sampleList.rawValue]?.failedResponse?.issue, .unavailable)
         XCTAssertEqual(store.snapshots[OperationalSource.sampleList.rawValue]?.sampledAt, Date(timeIntervalSince1970: 100))
         await provider.fail(false)
         await store.refresh(sources: [.sampleList])
         XCTAssertNil(store.snapshots[OperationalSource.sampleList.rawValue]?.issue)
+        XCTAssertNil(store.snapshots[OperationalSource.sampleList.rawValue]?.failedResponse)
         XCTAssertFalse(store.loading)
     }
     @MainActor func testCanceledRefreshAllowsRecoveryAndOverlappingFetchIsSuppressed() async {

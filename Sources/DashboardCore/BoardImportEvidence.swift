@@ -44,12 +44,25 @@ public struct BoardImportEvidence: Codable, Equatable, Sendable {
     public let unavailableReason: String?
     public let originalCardIDs: [String]
     public let originalReportEntryCount: Int
+    /// A historical import selection, separate from projection outcomes and later native edits.
+    public private(set) var selectedSourceCardIDs: [String]?
+    public private(set) var selectedNativeCardIDs: [String]?
 
     public var report: BoardImportReport {
         BoardImportReport(entries: entries.compactMap { entry in
             guard let outcome = BoardImportReport.Outcome(rawValue: entry.outcome) else { return nil }
             return .init(path: entry.path, outcome: outcome, reason: entry.reason)
-        }, normalization: normalization, unavailableReason: unavailableReason)
+        }, normalization: selectionSummary.map { $0 + " " + normalization } ?? normalization, unavailableReason: unavailableReason)
+    }
+
+    public var selectionSummary: String? {
+        selectedSourceCardIDs.map { "Selected \($0.count) of \(originalCardIDs.count) source cards. The following projection outcomes describe the source translation, not which items were saved; native card IDs and later edits are independent." }
+    }
+    public func selecting(sourceCardIDs: [String], nativeCardIDs: [String]) throws -> Self {
+        var result = self
+        result.selectedSourceCardIDs = sourceCardIDs; result.selectedNativeCardIDs = nativeCardIDs
+        try result.validated()
+        return result
     }
 
     public var sourceDocument: SourceDocument {
@@ -81,7 +94,12 @@ public struct BoardImportEvidence: Codable, Equatable, Sendable {
               originalReportEntryCount: originalReportEntryCount)
     }
     func validated() throws {
-        guard version == 1, originalCardIDs.count <= 32, Set(originalCardIDs).count == originalCardIDs.count,
+        if let source = selectedSourceCardIDs, let native = selectedNativeCardIDs {
+            guard source.count <= 32, source.count == native.count,
+                  Set(source).count == source.count, Set(source).isSubset(of: Set(originalCardIDs)),
+                  Set(native).count == native.count, native.allSatisfy({ !$0.isEmpty && $0.count <= 80 }) else { throw ConfigurationError.invalid }
+        } else if selectedSourceCardIDs != nil || selectedNativeCardIDs != nil { throw ConfigurationError.invalid }
+        guard version == 1, Set(originalCardIDs).count == originalCardIDs.count,
               originalCardIDs.allSatisfy({ !$0.isEmpty && $0.count <= 80 }),
               normalization.count <= 1_000, (unavailableReason?.count ?? 0) <= 1_000,
               (0...20_000).contains(originalReportEntryCount), entries.count <= originalReportEntryCount,

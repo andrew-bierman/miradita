@@ -3,11 +3,32 @@ import XCTest
 /// Run on a disposable simulator. This suite imports only synthetic board data,
 /// never enters credentials and never operates on a physical Apple TV.
 final class ViewModeUITests: XCTestCase {
+    @MainActor func testDraftPreviewCancelPreservesSavedBoard() throws {
+        let app = try launchFixture()
+        XCUIRemote.shared.press(.menu)
+        try select(app.buttons["dashboard-arrange-open"])
+        try select(app.buttons["layout-size-view-library"])
+        try select(app.buttons["Small square"])
+        XCTAssertTrue(app.buttons["layout-preview"].waitForExistence(timeout: 5))
+        try select(app.buttons["layout-preview"])
+        XCTAssertTrue(app.buttons["layout-preview-close"].waitForExistence(timeout: 5))
+        capture(app, "Synthetic unsaved layout preview")
+        try select(app.buttons["layout-preview-close"])
+        try select(app.buttons["layout-cancel"])
+        app.terminate()
+        app.launchArguments = ["--release-capabilities"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["layout-preview-close"].exists)
+        let library = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch
+        XCTAssertTrue(library.label.contains("Audiobooks"), "Cancel must restore original unsized card with all statistics")
+        assertCleanView(app)
+    }
+
     @MainActor func testContentOnlyViewSettingsAndDone() throws {
         let app = try launchFixture()
         assertCleanView(app)
-        let card = app.buttons["widget-view-library"]
-        try focus(card)
+        let card = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch
         let originalFrame = card.frame
 
         try openSettings(app)
@@ -15,19 +36,20 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-connection"].exists)
         XCTAssertFalse(app.buttons["settings-developer"].exists,
                        "The release capability preset must not expose developer tools")
+        XCTAssertLessThan(app.buttons["settings-close"].frame.width, app.frame.width / 2,
+                          "Done must remain a scoped header control")
+        capture(app, "Synthetic scoped Settings header")
         try select(app.buttons["settings-close"])
         XCTAssertTrue(app.buttons["dashboard-edit-done"].waitForExistence(timeout: 5))
         try select(app.buttons["dashboard-edit-done"])
         XCTAssertTrue(app.buttons["dashboard-edit-done"].wait(for: \.exists, toEqual: false, timeout: 5))
         assertCleanView(app)
-        try focus(card)
         assertSameFrame(card.frame, originalFrame)
     }
 
     @MainActor func testNativeEditPersistsUntilExplicitExit() async throws {
         let app = try launchFixture()
-        let card = app.buttons["widget-view-library"]
-        try focus(card)
+        let card = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch
         let initialFrame = card.frame
         XCUIRemote.shared.press(.menu)
         let settings = app.buttons["dashboard-settings-open"]
@@ -40,7 +62,6 @@ final class ViewModeUITests: XCTestCase {
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(settings.wait(for: \.exists, toEqual: false, timeout: 5))
         assertCleanView(app)
-        try focus(card)
         assertSameFrame(card.frame, initialFrame)
     }
 
@@ -78,8 +99,8 @@ final class ViewModeUITests: XCTestCase {
         // saved board survived; Edit mode must not survive process relaunch.
         app.launchArguments = ["--release-capabilities", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.buttons["widget-view-library"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["widget-view-media"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-view-media").firstMatch.exists)
         assertCleanView(app)
     }
 
@@ -97,6 +118,121 @@ final class ViewModeUITests: XCTestCase {
                       "Empty setup must reach Settings with a real remote Select")
     }
 
+    @MainActor func testSizedWidgetsNeutralViewArrangeAndRelaunch() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let board = #"{"version":1,"title":"Synthetic widget sizes","columns":4,"cards":[{"id":"small-library","type":"statistics","title":"Library","density":"compact","size":"small","binding":{"source":"demo:audiobookshelf"}},{"id":"small-media","type":"statistics","title":"Media","density":"compact","size":"small","binding":{"source":"demo:jellyfin"}},{"id":"wide-host","type":"hosts","density":"compact","size":"medium","binding":{"source":"beszel","hostId":"fixture-0"}},{"id":"large-history","type":"hostChart","density":"compact","size":"large","binding":{"source":"beszel","hostId":"fixture-0"},"chart":{"seriesID":"cpu","style":"line"}},{"id":"wide-history","type":"hostChart","density":"compact","size":"medium","binding":{"source":"beszel","hostId":"fixture-1"},"chart":{"seriesID":"memory","style":"area"}}]}"#
+        let base = ["--release-capabilities", "--screenshot-appearance", "dark", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = base + ["--dashboard-json", board, "--deployment-json", #"{"version":1,"sources":[]}"#]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-small-library").firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chart-large-history").firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts["session-error"].exists, "Fresh signed simulator must have no restoration error")
+        XCTAssertFalse(app.buttons["widget-small-library"].exists, "Idle cards must not remain focusable links")
+        capture(app, "Synthetic widget sizes neutral View")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["dashboard-arrange-open"].waitForExistence(timeout: 5), "Menu must re-enter native interaction without a hidden focus target")
+        for copy in ["Full source in details", "All metrics in details", "gaps remain visible"] {
+            XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", copy)).firstMatch.exists)
+        }
+        capture(app, "Synthetic widget sizes Edit")
+        try select(app.buttons["dashboard-arrange-open"])
+        try select(app.buttons["layout-move-small-library"])
+        try select(app.buttons["layout-move-later"])
+        try select(app.buttons["layout-cancel-move"])
+        try select(app.buttons["layout-size-small-library"])
+        try select(app.buttons["Medium wide"])
+        try select(app.buttons["layout-move-small-library"])
+        try select(app.buttons["layout-move-later"])
+        try select(app.buttons["layout-drop"])
+        capture(app, "Synthetic remote widget editor")
+        try select(app.buttons["layout-chart-wide-history"])
+        XCTAssertTrue(app.buttons["chart-metric"].waitForExistence(timeout: 5))
+        try select(app.buttons["chart-metric"])
+        let cpuChoice = app.buttons["CPU (%)"]
+        XCTAssertTrue(cpuChoice.waitForExistence(timeout: 5))
+        try focus(cpuChoice)
+        capture(app, "Synthetic chart metric choices settled with focused option")
+        XCUIRemote.shared.press(.select)
+        try select(app.buttons["chart-save"])
+        try select(app.buttons["layout-save"])
+        try select(app.buttons["dashboard-edit-done"])
+        XCTAssertFalse(app.buttons["widget-small-library"].exists)
+        app.terminate(); app.launchArguments = base; app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chart-large-history").firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["dashboard-settings-open"].exists)
+        capture(app, "Synthetic widget sizes after relaunch")
+        let library = app.descendants(matching: .any).matching(identifier: "widget-small-library").firstMatch
+        let media = app.descendants(matching: .any).matching(identifier: "widget-small-media").firstMatch
+        XCTAssertGreaterThan(library.frame.width, media.frame.width * 1.8, "Saved medium size must survive relaunch")
+        XCTAssertGreaterThan(library.frame.minX, media.frame.minX, "Dropped card order must survive relaunch")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chart-wide-history").firstMatch.label.contains("CPU"), "Changed chart metric must survive relaunch")
+        capture(app, "Synthetic widget sizes after relaunch")
+        #else
+        throw XCTSkip("Disposable simulator only")
+        #endif
+    }
+    @MainActor func testLegacyHostRemoteDetailFromNeutralView() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--release-capabilities", "--dashboard-json", #"{"version":1,"title":"Synthetic legacy hosts","columns":2,"cards":[{"id":"hosts","type":"hosts","density":"detailed","binding":{"source":"beszel"}},{"id":"library","type":"statistics","binding":{"source":"demo:audiobookshelf"}}]}"#, "--deployment-json", #"{"version":1,"sources":[]}"#]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 15))
+        for entry in [XCUIRemote.Button.menu, .down, .select] {
+            XCUIRemote.shared.press(entry)
+            let host = app.buttons["host-fixture-0"]
+            XCTAssertTrue(host.waitForExistence(timeout: 5))
+            try select(host)
+            XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
+            if entry == .menu { capture(app, "Synthetic native host History") }
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(host.wait(for: \.hasFocus, toEqual: true, timeout: 5))
+            XCUIRemote.shared.press(.menu)
+            XCTAssertFalse(app.buttons["host-fixture-0"].exists)
+        }
+        #else
+        throw XCTSkip("Disposable simulator only")
+        #endif
+    }
+
+    @MainActor func testCandidateLightDarkAccessibilityAndSettings() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        continueAfterFailure = false
+        let board = #"{"version":1,"title":"Synthetic visual acceptance","columns":4,"cards":[{"id":"library","type":"statistics","title":"Library","density":"compact","size":"small","binding":{"source":"demo:audiobookshelf"}},{"id":"host","type":"hosts","density":"compact","size":"medium","binding":{"source":"beszel","hostId":"fixture-0"}},{"id":"history","type":"hostChart","density":"compact","size":"small","binding":{"source":"beszel","hostId":"fixture-1"},"chart":{"seriesID":"cpu","style":"line"}}]}"#
+        for appearance in ProcessInfo.processInfo.environment["BESZELTV_ACCEPTANCE_APPEARANCE"].map({ [$0] }) ?? ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--release-capabilities", "--screenshot-appearance", appearance,
+                "--dashboard-json", board, "--deployment-json", #"{"version":1,"sources":[]}"#,
+                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launch()
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chart-history").firstMatch.waitForExistence(timeout: 15))
+            for instruction in ["open details", "Full source in details", "All metrics in details", "gaps remain visible"] {
+                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", instruction)).firstMatch.exists)
+            }
+            capture(app, "Synthetic candidate \(appearance) neutral View")
+            try app.performAccessibilityAudit(for: [.contrast, .textClipped, .sufficientElementDescription])
+            try openSettings(app)
+            try app.performAccessibilityAudit(for: [.contrast, .textClipped, .sufficientElementDescription])
+            capture(app, "Synthetic candidate \(appearance) Settings")
+            try select(app.buttons["settings-close"])
+            try select(app.buttons["dashboard-edit-done"])
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 5))
+            try select(app.buttons["dashboard-edit-done"])
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("Disposable simulator only")
+        #endif
+    }
+
+    @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+
     @MainActor private func launchFixture(empty: Bool = false) throws -> XCUIApplication {
         #if !targetEnvironment(simulator) || !DEBUG
         throw XCTSkip("Requires a disposable DEBUG simulator; never imports configuration on hardware")
@@ -110,7 +246,7 @@ final class ViewModeUITests: XCTestCase {
                                "--deployment-json", #"{"version":1,"sources":[]}"#,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        if !empty { XCTAssertTrue(app.buttons["widget-view-library"].waitForExistence(timeout: 10)) }
+        if !empty { XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch.waitForExistence(timeout: 10)) }
         return app
         #endif
     }
@@ -146,7 +282,8 @@ final class ViewModeUITests: XCTestCase {
     @MainActor private func isFocused(_ target: XCUIElement) -> Bool {
         guard target.exists else { return false }
         if target.hasFocus { return true }
-        let rows = XCUIApplication().cells.containing(.button, identifier: target.identifier)
+        let identity = target.identifier.isEmpty ? target.label : target.identifier
+        let rows = XCUIApplication().cells.containing(.button, identifier: identity)
         return rows.count == 1 && rows.firstMatch.hasFocus
     }
 

@@ -5,8 +5,11 @@ import SwiftUI
 import Charts
 
 @main struct BeszelTVApp: App {
+    @State private var sourceConnections = SourceConnectionCoordinator()
+    @State private var deployment = DeploymentStore()
+    @State private var configuration = ConfigurationStore()
     #if DEBUG
-    private var screenshotAppearance: ColorScheme? {
+    static var screenshotAppearance: ColorScheme? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let flag = arguments.firstIndex(of: "--screenshot-appearance"),
               arguments.indices.contains(flag + 1) else { return nil }
@@ -19,9 +22,9 @@ import Charts
     #endif
     var body: some Scene {
         WindowGroup {
-            DashboardView()
+            DashboardView(sourceConnections: sourceConnections, deployment: deployment, configuration: configuration)
                 #if DEBUG
-                .preferredColorScheme(screenshotAppearance)
+                .preferredColorScheme(Self.screenshotAppearance)
                 .transformEnvironment(\.layoutDirection) { direction in
                     if ProcessInfo.processInfo.arguments.contains("--preview-rtl") { direction = .rightToLeft }
                 }
@@ -40,15 +43,19 @@ struct DashboardView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @State private var store = DashboardStore()
-    @State private var configuration: ConfigurationStore
-    @State private var operational = OperationalStore()
-    @State private var deployment = DeploymentStore()
+    let configuration: ConfigurationStore
+    @State private var operational: OperationalStore
+    let sourceConnections: SourceConnectionCoordinator
+    let deployment: DeploymentStore
     @State private var activeSourceIdentity = ""
     @State private var previewError: String?
     @State private var viewMode: DashboardViewMode = .view
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @State private var showLayout = false
     @State private var showSettings = false
     @State private var dashboardVisible = true
     @State private var contentWidth: CGFloat = 800
+    @State private var contentHeight: CGFloat = 900
     @State private var fixtureTime = Date()
     @State private var showConnection = false
     @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore())
@@ -64,10 +71,14 @@ struct DashboardView: View {
     @State private var scenario = DemoScenario.healthy
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    init(policy: CapabilityPolicy = .current) {
+    init(policy: CapabilityPolicy = .current, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore) {
         self.policy = policy
-        _configuration = State(initialValue: ConfigurationStore(policy: policy))
+        self.sourceConnections = sourceConnections
+        self.deployment = deployment
+        self.configuration = configuration
+        _operational = State(initialValue: OperationalStore(provider: OperationalClient(authorization: sourceConnections.authorization)))
     }
+    @State private var screenPage = 0
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -97,6 +108,10 @@ struct DashboardView: View {
                         ContentUnavailableView("No hosts visible", systemImage: "desktopcomputer", description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale)))
                     }
                     TimelineView(.periodic(from: .now, by: 10)) { context in
+                        #if os(tvOS)
+                        if configuration.configuration.usesScreenPaging && !dynamicTypeSize.isAccessibilitySize {
+                            televisionPages(now: context.date)
+                        } else {
                         ForEach(configuration.configuration.orderedSections) { section in
                             VStack(alignment: .leading, spacing: 20) {
                                 if configuration.configuration.sections != nil { Text(section.title).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
@@ -110,10 +125,32 @@ struct DashboardView: View {
                                 #endif
                             }
                         }
+                        }
+                        #else
+                        ForEach(configuration.configuration.orderedSections) { section in
+                            VStack(alignment: .leading, spacing: 20) {
+                                if configuration.configuration.sections != nil { Text(section.title).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
+                                let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
+                                #if os(tvOS)
+                                televisionGrid(cards: cards, now: context.date)
+                                #else
+                                LazyVGrid(columns: runtimeColumns, spacing: DashboardStyle.spacing) {
+                                    ForEach(cards) { card in configuredCard(card, now: context.date) }
+                                }
+                                #endif
+                            }
+                        }
+                        #endif
                     }
+                    .tint(configuration.configuration.resolvedAppearance.accentColor)
+                    .environment(\.dashboardCardsInteractive, dashboardCardsInteractive)
+                    .environment(\.dashboardVisualDensity, configuration.configuration.resolvedVisualDensity)
                 }.padding(DashboardStyle.pagePadding)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #if os(tvOS)
+            .modifier(PassiveDashboardInteraction(enabled: viewMode == .view && !voiceOverEnabled, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
+            #endif
             .overlay(alignment: .bottomTrailing) {
                 if restoringSession || (store.hosts.isEmpty && store.loading) {
                     ProgressView(restoringSession ? "Restoring saved sign-in…" : "Refreshing…")
@@ -123,12 +160,16 @@ struct DashboardView: View {
                 }
             }
             .background(GeometryReader { geometry in
-                Color.clear.onAppear { contentWidth = geometry.size.width }
+                Color.clear.onAppear { contentWidth = geometry.size.width; contentHeight = geometry.size.height }
                     .onChange(of: geometry.size.width) { _, width in contentWidth = width }
+                    .onChange(of: geometry.size.height) { _, height in contentHeight = height }
             })
+            .background(configuration.configuration.resolvedAppearance.backgroundColor.ignoresSafeArea())
+            .preferredColorScheme(configuration.configuration.resolvedAppearance.background == .system ? nil : .dark)
             .onAppear { dashboardVisible = true }
             .onDisappear { dashboardVisible = false }
-            .dashboardViewMode($viewMode, needsSetup: needsSetup) { showSettings = true }
+            .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }) { showSettings = true }
+            .editorPresentation(isPresented: $showLayout) { NavigationStack { DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace) } }
             .editorPresentation(isPresented: $showSettings) {
                 DashboardSettingsView(policy: policy,
                     connectionSummary: session.client == nil ? "Not connected" : "Connected",
@@ -149,7 +190,8 @@ struct DashboardView: View {
             }
         }
         #if os(tvOS)
-        .onExitCommand(perform: dashboardVisible && !showSettings && !showConnection ? {
+        .modifier(DashboardIdlePolicy(enabled: dashboardVisible && viewMode == .view && !voiceOverEnabled && !needsSetup && !restoringSession && !showSettings && !showConnection && !showLayout))
+        .onExitCommand(perform: dashboardVisible && !showSettings && !showConnection && !showLayout ? {
             viewMode = viewMode == .view ? .edit : .view
         } : nil)
         #endif
@@ -184,14 +226,14 @@ struct DashboardView: View {
             #if DEBUG
             if policy.allows(.homepage), ProcessInfo.processInfo.arguments.contains("--import-homepage"), deployment.configuration.boardURL != nil {
                 do {
-                    let board = try await OperationalClient().fetchConfiguredBoard(deployment: deployment.configuration)
+                    let board = try await sourceConnections.client.fetchConfiguredBoard(deployment: deployment.configuration)
                     if let data = try? board.encoded() { configuration.apply(data) }
                 } catch { previewError = String(localized: "Could not import the configured board. Open Configure dashboard to retry.", locale: locale) }
             }
             #endif
         }
-        .task(id: "\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))-\(scenePhase == .active)") {
-            let identity = "\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))"
+        .task(id: "\(sourceConnections.revision)-\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))-\(scenePhase == .active)") {
+            let identity = "\(sourceConnections.revision)-\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))"
             if activeSourceIdentity != identity {
                 operational.reset()
                 activeSourceIdentity = identity
@@ -204,6 +246,13 @@ struct DashboardView: View {
             guard policy.allows(.beszel) else { return }
             await store.poll()
         }
+    }
+    private var dashboardCardsInteractive: Bool {
+        #if os(tvOS)
+        viewMode == .edit || voiceOverEnabled
+        #else
+        true
+        #endif
     }
     private var needsSetup: Bool {
         configuration.configuration.cards.isEmpty ||
@@ -233,16 +282,51 @@ struct DashboardView: View {
                     synchronizeSession()
                 }
             }
-        case .layout: HostMetricVisibilityView(store: configuration)
-        case .sources: DeploymentView(store: deployment)
+        case .layout: DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace)
+        case .layouts: SavedLayoutsView(store: configuration)
+        case .metrics: HostMetricVisibilityView(store: configuration)
+        case .sources: DeploymentView(store: deployment, connections: sourceConnections)
         case .fields: SourceFieldSettingsView(deployment: deployment, configuration: configuration, snapshots: operational.snapshots)
-        case .advanced: ConfigurationView(store: configuration, deployment: deployment)
+        case .advanced: ConfigurationView(store: configuration, deployment: deployment, connections: sourceConnections)
         case .about: AboutPrivacyView()
         case .demo: HealthyDemoView()
         #if DEBUG
         case .developer: WidgetGallery()
         #endif
         }
+    }
+    private var layoutSnapshots: [String: WidgetSnapshot] {
+        var available = operational.snapshots
+        if policy.allows(.healthyDemo) {
+            for snapshot in DemoShowcase.sections(now: fixtureTime).flatMap(\.cards) {
+                available["demo:showcase:" + snapshot.id] = snapshot
+            }
+            let statistics = HomarrStatisticsExamples.samples(now: fixtureTime)
+            available["demo:audiobookshelf"] = statistics.first
+            available["demo:jellyfin"] = statistics.last
+            available["demo:services"] = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" }
+        }
+        return available
+    }
+    @ViewBuilder private func editingFace(_ card: DashboardConfiguration.Card, configuration: DashboardConfiguration) -> some View {
+        TimelineView(.periodic(from: .now, by: 10)) { context in
+            if isMissingSource(card.id) {
+                ImportedLayoutPresentation(card: card)
+            } else if card.type == "hosts", card.binding.source == "beszel", card.binding.hostId == nil, store.hosts.count > 1 {
+                DashboardHostGroupSummary(card: card, hosts: store.hosts, isDemo: store.isDemo)
+            } else {
+                configuredCard(editorPresentationCard(card), now: context.date)
+            }
+        }.tint(configuration.resolvedAppearance.accentColor)
+            .environment(\.dashboardCardsInteractive, false)
+            .environment(\.dashboardVisualDensity, configuration.resolvedVisualDensity)
+    }
+    private func editorPresentationCard(_ card: DashboardConfiguration.Card) -> DashboardConfiguration.Card {
+        var presentation = card
+        // Legacy cards have intrinsic height in View; the editor's default cell
+        // is medium, so use the matching bounded face without changing the draft.
+        presentation.size = card.size ?? .medium
+        return presentation
     }
     private func refreshHosts() async {
         if policy.allows(.beszel) { await store.refresh() }
@@ -259,18 +343,25 @@ struct DashboardView: View {
         if let client = session.client { store.use(client, demo: false) }
         else { useDemo() }
     }
+    private func isMissingSource(_ cardID: String) -> Bool { configuration.ownedLayout.ownership.missingSourceCards[cardID] != nil }
     private var hasHostCards: Bool {
-        configuration.configuration.cards.contains { $0.type == "hosts" && $0.binding.source == "beszel" && policy.resolve(card: $0, source: nil) == nil }
+        configuration.configuration.cards.contains { !isMissingSource($0.id) && ["hosts", "hostChart"].contains($0.type) && $0.binding.source == "beszel" && policy.resolve(card: $0, source: nil) == nil }
     }
     private var liveSources: [OperationalSource] {
         configuration.configuration.cards.compactMap { card in
+            guard !isMissingSource(card.id) else { return nil }
             let source = deployment.configuration.source(id: card.binding.source)
             return policy.resolve(card: card, source: source) == nil ? source : nil
         }
     }
+    private var runtimeRules: DashboardPresentationRules {
+        let compactGrid = configuration.configuration.cards.allSatisfy { $0.presentationDensity == .compact }
+        return .init(density: compactGrid ? .compact : .standard, visualDensity: configuration.configuration.resolvedVisualDensity)
+    }
+    private var runtimeSpacing: CGFloat { runtimeRules.gridSpacing }
     private var runtimeColumns: [GridItem] {
-        let count = dynamicTypeSize.isAccessibilitySize ? 1 : min(configuration.configuration.columns, max(1, Int((contentWidth - DashboardStyle.pagePadding * 2) / DashboardStyle.minimumCardWidth)))
-        return Array(repeating: GridItem(.flexible(), spacing: DashboardStyle.spacing), count: count)
+        let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+        return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing), count: count)
     }
     #if os(tvOS)
     private struct TelevisionCell: Identifiable {
@@ -283,7 +374,7 @@ struct DashboardView: View {
     }
     private func televisionCells(for cards: [DashboardConfiguration.Card]) -> [TelevisionCell] {
         cards.flatMap { card -> [TelevisionCell] in
-            guard policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) == nil, card.type == "hosts", card.binding.source == "beszel" else {
+            guard !isMissingSource(card.id), policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) == nil, card.type == "hosts", card.binding.source == "beszel" else {
                 return [TelevisionCell(id: .init(cardID: card.id, hostID: nil), card: card)]
             }
             let hosts = store.hosts.filter { card.binding.hostId == nil || card.binding.hostId == $0.id }
@@ -302,40 +393,158 @@ struct DashboardView: View {
             }
         }
     }
-    private func televisionGrid(cards: [DashboardConfiguration.Card], now: Date) -> some View {
+    private struct ScreenPage {
+        let title: String?
+        let cells: [TelevisionCell]
+    }
+    private var pageColumns: Int {
+        DashboardPresentationRules(density: .compact, visualDensity: configuration.configuration.resolvedVisualDensity)
+            .columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2,
+                         requestedColumns: configuration.configuration.columns)
+    }
+    private var screenPages: [ScreenPage] {
+        var result: [ScreenPage] = []
+        for section in configuration.configuration.orderedSections {
+            let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
+            var current: [TelevisionCell] = []
+            let title = configuration.configuration.sections == nil ? nil : section.title
+            for cell in televisionCells(for: cards) {
+                let candidate = current + [cell]
+                let placements = WidgetGridPlacement.place(sizes: candidate.map { $0.card.size ?? .small }, columns: pageColumns)
+                if !current.isEmpty && placements.contains(where: { $0.row + $0.span.rows > 2 }) {
+                    result.append(ScreenPage(title: title, cells: current)); current = []
+                }
+                current.append(cell)
+            }
+            if !current.isEmpty { result.append(ScreenPage(title: title, cells: current)) }
+        }
+        return result
+    }
+    private func moveScreenPage(_ direction: MoveCommandDirection) -> Bool {
+        guard configuration.configuration.usesScreenPaging, !dynamicTypeSize.isAccessibilitySize,
+              screenPages.count > 1, direction == .left || direction == .right else { return false }
+        let step = direction == .right ? 1 : -1
+        screenPage = (min(screenPage, screenPages.count - 1) + step + screenPages.count) % screenPages.count
+        return true
+    }
+    @ViewBuilder private func televisionPages(now: Date) -> some View {
+        let pages = screenPages
+        if !pages.isEmpty {
+            let index = min(screenPage, pages.count - 1)
+            let page = pages[index]
+            let spacing = CGFloat(DashboardPresentationRules(density: .compact, visualDensity: configuration.configuration.resolvedVisualDensity).gridSpacing)
+            VStack(alignment: .leading, spacing: 16) {
+                if let title = page.title { Text(title).font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+                GeometryReader { available in
+                let unit = max(1, (available.size.width - CGFloat(pageColumns - 1) * spacing) / CGFloat(pageColumns))
+                let rowHeight = max(1, (available.size.height - spacing) / 2)
+                DashboardSizedGrid(columns: pageColumns, unit: unit, spacing: spacing,
+                                   sizes: page.cells.map { $0.card.size ?? .small }, direction: layoutDirection, rowUnit: rowHeight) {
+                    ForEach(page.cells) { cell in
+                        let span = (cell.card.size ?? WidgetSize.small).span(inColumns: pageColumns)
+                        var card: DashboardConfiguration.Card { var c = cell.card; c.size = c.size ?? .small; return c }
+                        configuredCard(card, now: now)
+                            .frame(width: CGFloat(span.columns) * (unit + spacing) - spacing,
+                                   height: CGFloat(span.rows) * (rowHeight + spacing) - spacing)
+                    }
+                }
+                }
+                if pages.count > 1 {
+                    HStack {
+                        Button("Previous page", systemImage: "chevron.left") { screenPage = (index + pages.count - 1) % pages.count }
+                        Text("\(index + 1) / \(pages.count)").monospacedDigit().accessibilityIdentifier("dashboard-page-indicator")
+                        Button("Next page", systemImage: "chevron.right") { screenPage = (index + 1) % pages.count }
+                    }.font(.caption).buttonStyle(.borderless)
+                }
+            }
+            .frame(height: max(400, contentHeight - DashboardStyle.pagePadding * 2), alignment: .topLeading)
+            .accessibilityIdentifier("dashboard-screen-page")
+        }
+    }
+    @ViewBuilder private func televisionGrid(cards: [DashboardConfiguration.Card], now: Date, requestedColumns: Int? = nil) -> some View {
         let cells = televisionCells(for: cards)
-        let columns = runtimeColumns.count
-        let width = max(1, (contentWidth - DashboardStyle.pagePadding * 2 - DashboardStyle.spacing * CGFloat(columns - 1)) / CGFloat(columns))
         // Eager cells retain offscreen focus candidates. A flat identity scope
         // also preserves a card's navigation state when it moves between rows.
-        return TelevisionCardLayout(columns: columns, cellWidth: width, spacing: DashboardStyle.spacing, direction: layoutDirection) {
-            ForEach(cells) { cell in
-                configuredCard(cell.card, now: now).frame(width: width, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: DashboardStyle.spacing) {
+            ForEach(televisionRuns(cells)) { run in
+                let density: DashboardConfiguration.Density = run.sized || run.cells.allSatisfy { $0.card.presentationDensity == .compact } ? .compact : run.cells.allSatisfy { $0.card.presentationDensity == .detailed } ? .detailed : .standard
+                let rules = DashboardPresentationRules(density: density, visualDensity: configuration.configuration.resolvedVisualDensity)
+                let columns = rules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: requestedColumns ?? configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+                let spacing = CGFloat(rules.gridSpacing)
+                let availableUnit = max(1, (contentWidth - DashboardStyle.pagePadding * 2 - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+                let width = run.sized ? min(availableUnit, max(160, (contentHeight - DashboardStyle.pagePadding * 2 - 100 - spacing) / 2)) : availableUnit
+                if run.sized && !dynamicTypeSize.isAccessibilitySize {
+                    DashboardSizedGrid(columns: columns, unit: width, spacing: spacing,
+                                       sizes: run.cells.map { $0.card.size ?? .small }, direction: layoutDirection) {
+                        ForEach(run.cells) { cell in
+                            let span = (cell.card.size ?? WidgetSize.small).span(inColumns: columns)
+                            configuredCard(cell.card, now: now)
+                                .frame(width: CGFloat(span.columns) * (width + spacing) - spacing,
+                                       height: CGFloat(span.rows) * (width + spacing) - spacing)
+                        }
+                    }
+                } else {
+                    TelevisionCardLayout(columns: columns, cellWidth: width, spacing: spacing, direction: layoutDirection) {
+                        ForEach(run.cells) { cell in
+                            configuredCard(cell.card, now: now).frame(width: width, alignment: .topLeading)
+                        }
+                    }
+                }
             }
         }
     }
+    private struct TelevisionRun: Identifiable {
+        var cells: [TelevisionCell]
+        var sized: Bool
+        var id: TelevisionCell.ID { cells[0].id }
+    }
+    private func televisionRuns(_ cells: [TelevisionCell]) -> [TelevisionRun] {
+        var runs: [TelevisionRun] = []
+        for cell in cells {
+            let sized = cell.card.size != nil
+            if runs.last?.sized == sized { runs[runs.count - 1].cells.append(cell) }
+            else { runs.append(.init(cells: [cell], sized: sized)) }
+        }
+        return runs
+    }
     #endif
     @ViewBuilder private func configuredCard(_ card: DashboardConfiguration.Card, now: Date) -> some View {
-        if let reason = policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) {
+        if isMissingSource(card.id) {
+            ImportedLayoutPresentation(card: card)
+        } else if let reason = policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) {
             WidgetCard(snapshot: .init(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: "Feature availability"), value: .unsupported(reason), sampledAt: nil), now: now)
+        } else if card.type == "hostChart" {
+            if card.binding.source == "beszel", let host = store.hosts.first(where: { $0.id == card.binding.hostId }), let selection = card.chart {
+                DashboardCardLink {
+                    HostDetailView(store: store, hostID: host.id, visibleMetricIDs: nil, configurationNotice: card.notice)
+                } label: {
+                    DashboardHostChart(title: card.title ?? HostHistoryChartCatalog.series(history: host.history, locale: locale).first(where: { $0.id == selection.seriesID })?.title ?? selection.seriesID, hostName: host.name,
+                        resolution: HostHistoryChartProjection.resolve(selection: selection, history: host.history, locale: locale),
+                        style: selection.style, size: card.size, density: card.presentationDensity,
+                        isDemo: store.isDemo, stale: host.isStale(at: now) || store.error != nil, now: now)
+                }.dashboardCardStyle().accessibilityIdentifier("chart-\(card.id)")
+            } else {
+                Text("Selected chart source or host is unavailable. Your saved selection is unchanged.")
+                    .padding().accessibilityIdentifier("chart-unavailable-\(card.id)")
+            }
         } else if card.type == "hosts", card.binding.source == "beszel" {
             let hosts = store.hosts.filter { card.binding.hostId == nil || $0.id == card.binding.hostId }
             ForEach(hosts) { host in
-                NavigationLink { HostDetailView(store: store, hostID: host.id, visibleMetricIDs: card.binding.fieldKeys, configurationNotice: card.notice) } label: {
+                DashboardCardLink { HostDetailView(store: store, hostID: host.id, visibleMetricIDs: card.binding.fieldKeys, configurationNotice: card.notice) } label: {
                     VStack(alignment: .leading) {
+                        if let size = card.size, !dynamicTypeSize.isAccessibilitySize {
+                            DashboardHostSummary(host: host, size: size, density: card.presentationDensity, stale: host.isStale(at: now) || store.error != nil, isDemo: store.isDemo, title: card.title, notice: viewMode == .edit ? card.notice : nil)
+                        } else {
                         if store.isDemo { Text("DEMO DATA • Sample metrics").font(.caption).foregroundStyle(.secondary) }
                         if let title = card.title { Text(title).font(.headline) }
-                        if let notice = card.notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
+                        if viewMode == .edit, let notice = card.notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
                         if card.presentationDensity == .compact {
                             Text(host.name).font(.headline)
                             Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale))")
                             Text("\(localizedHostStatus(host.status, locale: locale)) • \(host.isStale(at: now) || store.error != nil ? String(localized: "Stale", locale: locale) : host.status == "up" ? String(localized: "Current", locale: locale) : String(localized: "Last known sample", locale: locale))").font(.caption)
                         } else {
-                            HostCard(host: host, now: now, interrupted: store.error != nil)
-                            if card.presentationDensity == .detailed {
-                                Text("Memory: \(MetricFormatting.value(host.metrics?.memoryUsedBytes, unit: .gibibytes, locale: locale)) • Disk: \(MetricFormatting.value(host.metrics?.diskUsedBytes, unit: .gibibytes, locale: locale))").font(.caption)
-                                Text("Uptime: \(MetricFormatting.uptime(host.uptimeSeconds, locale: locale))").font(.caption)
-                            }
+                            HostCard(host: host, now: now, interrupted: store.error != nil, detailed: card.presentationDensity == .detailed)
+                        }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.dashboardCardStyle().accessibilityIdentifier("host-\(host.id)")
@@ -343,20 +552,26 @@ struct DashboardView: View {
             }
             if hosts.isEmpty {
                 if store.loading || restoringSession {
-                    LoadingDashboardCard(title: "Loading computer", compact: card.presentationDensity == .compact)
+                    LoadingDashboardCard(title: "Loading computer", compact: card.presentationDensity == .compact,
+                        fillsSizedCell: card.size != nil && !dynamicTypeSize.isAccessibilitySize)
                 } else if card.binding.hostId != nil { Text("Configured host is not visible").foregroundStyle(.orange) }
             }
         } else {
             if deployment.configuration.source(id: card.binding.source) != nil && operational.snapshots[card.binding.source] == nil {
-                LoadingDashboardCard(title: card.title ?? "Loading source", compact: card.presentationDensity == .compact)
+                LoadingDashboardCard(title: card.title ?? "Loading source", compact: card.presentationDensity == .compact,
+                        fillsSizedCell: card.size != nil && !dynamicTypeSize.isAccessibilitySize)
+                    .accessibilityIdentifier("widget-\(card.id)")
             } else {
-                WidgetCard(snapshot: configuredSnapshot(card), now: now, compact: card.presentationDensity == .compact, configurationNotice: card.notice)
+                WidgetCard(snapshot: configuredSnapshot(card), now: now, compact: card.presentationDensity == .compact, configurationNotice: card.notice, showsConfigurationNotice: viewMode == .edit, widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
             }
         }
     }
     private func configuredSnapshot(_ card: DashboardConfiguration.Card) -> WidgetSnapshot {
         let example: WidgetSnapshot?
-        if deployment.configuration.source(id: card.binding.source) != nil {
+        if card.binding.source.hasPrefix("demo:showcase:"), policy.allows(.healthyDemo) {
+            let sampleID = String(card.binding.source.dropFirst("demo:showcase:".count))
+            example = DemoShowcase.sections(now: fixtureTime).flatMap(\.cards).first { $0.id == sampleID }
+        } else if deployment.configuration.source(id: card.binding.source) != nil {
             example = operational.snapshots[card.binding.source]
         } else if card.type == "statistics" {
             let examples = HomarrStatisticsExamples.samples(now: fixtureTime)
@@ -371,42 +586,9 @@ struct DashboardView: View {
                 sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
         }
         guard let example, example.config.family.rawValue == card.type else {
-            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? (["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported, sourceDocument: example?.sourceDocument, failedResponse: example?.failedResponse, fieldNotices: example?.fieldNotices ?? [:])
+            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? ((card.binding.source.hasPrefix("demo:showcase:") || ["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source)) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported, sourceDocument: example?.sourceDocument, failedResponse: example?.failedResponse, fieldNotices: example?.fieldNotices ?? [:])
         }
-        let value: WidgetValue
-        if case .statistics(let statistics) = example.value {
-            value = .statistics(card.selectStatistics(statistics))
-        } else if case .list(let items) = example.value {
-            let keys = card.binding.fieldKeys ?? items.map(\.id)
-            value = .list(keys.map { key in
-                let item = items.first { $0.id == key }
-                return StatusItem(id: key, title: card.binding.fieldLabels?[key] ?? item?.title ?? key,
-                                  detail: item?.detail ?? String(localized: "Field unavailable", locale: locale), state: item?.state ?? String(localized: "Unknown", locale: locale))
-            })
-        } else if case .timeSeries(let items) = example.value {
-            let keys = card.binding.fieldKeys ?? items.map(\.id)
-            value = .timeSeries(keys.map { key in
-                let item = items.first { $0.id == key }
-                return TimeSeriesItem(id: key, title: card.binding.fieldLabels?[key] ?? item?.title ?? key,
-                                      unit: item?.unit ?? "", points: item?.points ?? [])
-            })
-        } else if case .health(let items) = example.value {
-            let keys = card.binding.fieldKeys ?? items.map(\.id)
-            value = .health(keys.map { key in
-                let item = items.first { $0.id == key }
-                return HealthItem(id: key, title: card.binding.fieldLabels?[key] ?? item?.title ?? key,
-                                  detail: item?.detail ?? String(localized: "Field unavailable", locale: locale),
-                                  state: item?.state ?? .unknown)
-            })
-        } else if case .gauges(let items) = example.value {
-            let keys = card.binding.fieldKeys ?? items.map(\.id)
-            value = .gauges(keys.map { key in
-                let item = items.first { $0.id == key }
-                return GaugeItem(id: key, title: card.binding.fieldLabels?[key] ?? item?.title ?? key,
-                                 value: item?.value, unit: item?.unit ?? "",
-                                 minimum: item?.minimum ?? 0, maximum: item?.maximum ?? 1)
-            })
-        } else { value = example.value }
+        let value = CardFieldSelection(binding: card.binding).project(example.value, locale: locale)
         return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
     }
     private func useDemo() { store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true) }
@@ -414,6 +596,7 @@ struct DashboardView: View {
 private struct LoadingDashboardCard: View {
     let title: String
     let compact: Bool
+    var fillsSizedCell = false
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Text(title).font(.title2.bold())
@@ -423,32 +606,33 @@ private struct LoadingDashboardCard: View {
             Text("Waiting for first sample").font(.caption).foregroundStyle(.secondary)
         }
         .padding(DashboardStyle.cardPadding)
-        .frame(maxWidth: .infinity, minHeight: compact ? 180 : 320, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: fillsSizedCell ? nil : (compact ? 180 : 320),
+               maxHeight: fillsSizedCell ? .infinity : nil, alignment: .topLeading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
 }
 
 struct HostCard: View {
+    @Environment(\.dashboardVisualDensity) private var visualDensity
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let host: HostSnapshot
     let now: Date
     let interrupted: Bool
+    var detailed = false
     var stale: Bool { interrupted || host.isStale(at: now) }
     var body: some View {
         VStack(alignment: .leading, spacing: DashboardStyle.spacing) {
-            adaptiveLayout {
-                Image(systemName: host.name.contains("Mini") ? "macmini" : "desktopcomputer").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(host.name).font(.title2).bold().fixedSize(horizontal: false, vertical: true)
-                Spacer()
+            VStack(alignment: .leading, spacing: 12) {
+                Label(host.name, systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer")
+                    .font(visualDensity.titleFont.bold()).fixedSize(horizontal: false, vertical: true)
                 Label(localizedHostStatus(host.status, locale: locale), systemImage: host.status == "up" ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                     .font(.caption).foregroundStyle(host.status == "up" && !stale ? .green : .orange)
             }
-            adaptiveLayout {
-                metric("CPU", value: MetricFormatting.percent(host.cpu, locale: locale))
-                metric("RAM", value: MetricFormatting.percent(host.memory, locale: locale))
-                metric("DISK", value: MetricFormatting.percent(host.disk, locale: locale))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) { metrics }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 16) { metrics }
             }
             Divider()
             adaptiveLayout {
@@ -460,18 +644,34 @@ struct HostCard: View {
             if let date = host.sampledAt {
                 Text("Sample: \(MetricFormatting.timestamp(date, locale: locale))").font(.caption2).foregroundStyle(.secondary)
             } else { Text("Sample time unavailable").font(.caption2).foregroundStyle(.orange) }
+            if detailed {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Memory: \(MetricFormatting.value(host.metrics?.memoryUsedBytes, unit: .gibibytes, locale: locale)) • Disk: \(MetricFormatting.value(host.metrics?.diskUsedBytes, unit: .gibibytes, locale: locale))")
+                    Text("Uptime: \(MetricFormatting.uptime(host.uptimeSeconds, locale: locale))")
+                }.font(.caption).foregroundStyle(.secondary)
+            }
         }
-        .padding(DashboardStyle.cardPadding).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(DashboardPresentationRules(density: .standard, visualDensity: visualDensity).cardPadding).frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
     private var adaptiveLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
     }
+    @ViewBuilder private var metrics: some View {
+        metric("CPU", value: MetricFormatting.percent(host.cpu, locale: locale))
+        metric("RAM", value: MetricFormatting.percent(host.memory, locale: locale))
+        metric("DISK", value: MetricFormatting.percent(host.disk, locale: locale))
+    }
     private func metric(_ label: LocalizedStringKey, value: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(DashboardStyle.metric).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            Text(MetricFormatting.percent(100, locale: locale))
+                .font(visualDensity.valueFont).monospacedDigit().fixedSize(horizontal: true, vertical: true)
+                .hidden().accessibilityHidden(true)
+                .overlay(alignment: .leading) {
+                    Text(value).font(visualDensity.valueFont).monospacedDigit().fixedSize(horizontal: true, vertical: true)
+                }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -530,6 +730,13 @@ struct HostHistoryView: View {
                     }
                 }.padding(DashboardStyle.pagePadding)
         }.navigationTitle("History")
+        #if os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("History").font(.title2.weight(.semibold)).foregroundStyle(.primary)
+            }
+        }
+        #endif
     }
 }
 struct ConnectionView: View {
@@ -632,7 +839,7 @@ struct AboutPrivacyView: View {
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
                     .font(.caption).foregroundStyle(.secondary)
                 section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
-                section("Credentials and connections", "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.")
+                section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.")
                 section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
                 section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
                 Button("Close") { dismiss() }.accessibilityIdentifier("about-close")
@@ -658,9 +865,15 @@ struct AboutPrivacyView: View {
 
 func percent(_ value: Double?) -> String { MetricFormatting.percent(value) }
 func network(_ value: Double?) -> String { MetricFormatting.network(value) }
-#Preview("Dashboard · Light") { DashboardView().preferredColorScheme(.light) }
-#Preview("Dashboard · Dark") { DashboardView().preferredColorScheme(.dark) }
-#Preview("Dashboard · Accessible text") { DashboardView().environment(\.dynamicTypeSize, .accessibility3) }
+@MainActor private func dashboardPreview() -> DashboardView {
+    let defaults = UserDefaults(suiteName: "local.miradita.isolated-preview")!
+    return DashboardView(sourceConnections: SourceConnectionCoordinator(store: MemorySourceCredentialStore()),
+                         deployment: DeploymentStore(defaults: defaults, arguments: []),
+                         configuration: ConfigurationStore(defaults: defaults, arguments: []))
+}
+#Preview("Dashboard · Light") { dashboardPreview().preferredColorScheme(.light) }
+#Preview("Dashboard · Dark") { dashboardPreview().preferredColorScheme(.dark) }
+#Preview("Dashboard · Accessible text") { dashboardPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #Preview("Stale card") {
     HostCard(host: HostSnapshot(id: "preview", name: "Mac Mini", status: "up", sampledAt: .distantPast, cpu: 23, memory: 45, disk: 62, bytesPerSecond: nil, history: []), now: .now, interrupted: false).padding(60)
 }

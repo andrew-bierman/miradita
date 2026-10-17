@@ -11,7 +11,57 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Package contracts
-        run: swift test --scratch-path .build/package-tests --cache-path .build/package-cache
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: services/miradita-worker/package-lock.json
+      - name: Install locked Worker dependencies
+        working-directory: services/miradita-worker
+        run: npm ci
+      - name: Worker handler contracts
+        working-directory: services/miradita-worker
+        run: npm test
+      - name: Bundle Worker without publishing
+        working-directory: services/miradita-worker
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run check
+      - name: Actual local workerd smoke
+        working-directory: services/miradita-worker
+        run: node test/runtime-smoke.mjs
+      - name: Package coverage and synthetic Swift HTTP integration
+        env:
+          MIRADITA_LOCAL_WORKER_TEST: '1'
+        run: |
+          set -o pipefail
+          mkdir -p .build
+          swift test --enable-code-coverage --scratch-path .build/package-tests --cache-path .build/package-cache 2>&1 | tee .build/package-tests.log
+      - name: Require named Swift HTTP test to pass
+        run: |
+          python3 - <<'PYGATE'
+          from pathlib import Path
+          lines = Path('.build/package-tests.log').read_text().splitlines()
+          outcomes = [line for line in lines if line.startswith('Test Case ') and 'OperationalSourceAuthorizationIntegrationTests' in line and 'testRealWorkerProtectedImportRecoveryAndIndependentDirectBeszel' in line]
+          passed = [line for line in outcomes if "' passed (" in line]
+          rejected = [line for line in outcomes if "' skipped" in line or "' failed" in line]
+          if len(passed) != 1 or rejected:
+              raise SystemExit('Required synthetic Swift HTTP test must execute and pass exactly once; missing, skipped or failed is not acceptance.')
+          print('Required synthetic Swift HTTP test: PASS')
+          PYGATE
+      - name: Collect package coverage report
+        run: |
+          coverage_report_path="$(swift test --show-codecov-path --scratch-path .build/package-tests --cache-path .build/package-cache)"
+          cp "$coverage_report_path" .build/package-codecov.json
       - name: Unsigned tvOS Release build
         run: xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Preserve synthetic package evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-coverage-and-http-test
+          path: |
+            .build/package-tests.log
+            .build/package-codecov.json
+          include-hidden-files: true
+          if-no-files-found: warn

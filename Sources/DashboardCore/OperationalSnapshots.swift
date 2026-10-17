@@ -2,41 +2,37 @@ import Foundation
 
 /// Projects configured scalar fields, using explicit typed paths when selected. Domain semantics stay in the server adapter.
 public enum OperationalSnapshots {
-    /// Decode each top-level value independently: an unrelated nested value must not
-    /// discard valid scalars. Requested objects/arrays retain the existing missing value.
-    private struct Scalars: Decodable {
-        struct Key: CodingKey {
-            let stringValue: String
-            var intValue: Int? { nil }
-            init?(stringValue: String) { self.stringValue = stringValue }
-            init?(intValue: Int) { return nil }
-        }
-        let values: [String: StatisticValue]
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: Key.self)
-            values = Dictionary(uniqueKeysWithValues: container.allKeys.compactMap { key in
-                (try? container.decode(StatisticValue.self, forKey: key)).map { (key.stringValue, $0) }
-            })
-        }
-    }
-
     public static func decode(_ data: Data, source: OperationalSource, now: Date) -> WidgetSnapshot {
         if source.homepageBeszel != nil { return HomepageBeszelAdapter.decode(data, source: source, now: now) }
         let document = SourceDocument(data: data)
-        let values = data.count <= 262_144 ? ((try? JSONDecoder().decode(Scalars.self, from: data).values) ?? [:]) : [:]
+        func metadata(_ key: String) -> String? {
+            guard let path = try? SourceFieldPath(components: [.key(key)]),
+                  case .value(.string(let text)) = path.resolve(in: document) else { return nil }
+            return text
+        }
         let hasPaths = source.fields.contains { $0.path != nil }
-        var issue: WidgetIssue? = values.isEmpty && !(hasPaths && document.root != nil) ? .unavailable : nil
+        let hasFlatScalar: Bool
+        if case .object(let fields) = document.root {
+            hasFlatScalar = fields.contains { field in
+                switch field.value {
+                case .string, .boolean, .null: return true
+                case .number(let token): return Double(token)?.isFinite == true
+                case .object, .array, .redacted: return false
+                }
+            }
+        } else { hasFlatScalar = false }
+        var issue: WidgetIssue? = document.root != nil && (hasFlatScalar || hasPaths) ? nil : .unavailable
         var fieldNotices: [String: String] = [:]
         var sampledAt: Date?
         var stale = false
         if let freshness = source.freshness {
-            let state = values[freshness.stateKey]
-            let usable = state == .text(freshness.freshValue) || state == .text(freshness.staleValue)
-            issue = usable ? nil : state == .text(freshness.authenticationValue) ? .authentication : .unavailable
-            stale = state == .text(freshness.staleValue)
+            let state = metadata(freshness.stateKey)
+            let usable = state == freshness.freshValue || state == freshness.staleValue
+            issue = usable ? nil : state == freshness.authenticationValue ? .authentication : .unavailable
+            stale = state == freshness.staleValue
             if usable, let timestampKey = freshness.timestampKey {
-                if case .text(let timestamp) = values[timestampKey] { sampledAt = PBDate.parse(timestamp) }
-            } else if usable, case .text(let age) = values[freshness.ageKey], age.last == "s" {
+                if let timestamp = metadata(timestampKey) { sampledAt = PBDate.parse(timestamp) }
+            } else if usable, let age = metadata(freshness.ageKey), age.last == "s" {
                 let digits = age.dropLast()
                 if !digits.isEmpty, digits.utf8.allSatisfy({ (48...57).contains($0) }), let seconds = UInt64(digits) {
                     sampledAt = now.addingTimeInterval(-Double(seconds))
@@ -45,43 +41,41 @@ public enum OperationalSnapshots {
         }
         func projected(_ field: OperationalField) -> StatisticValue {
             func missing(_ reason: String) -> StatisticValue {
-                if field.path != nil { fieldNotices[field.key] = reason }
+                fieldNotices[field.key] = reason
                 return .missing
             }
             guard !SourceDocument.isCredentialKey(field.key) else { return missing("Credential-named fields cannot be displayed.") }
             guard issue == nil else { return missing("The source has not supplied an authorized, usable response.") }
             let value: StatisticValue
-            if let path = field.path {
-                switch path.resolve(in: document) {
-                case .unavailable(let reason):
-                    switch reason {
-                    case .documentUnavailable: return missing("The source document is unavailable for field selection.")
-                    case .missing: return missing("The selected path is absent from this response.")
-                    case .typeMismatch: return missing("A container on the selected path changed type.")
-                    case .ambiguous: return missing("Duplicate object keys make the selected path ambiguous.")
-                    case .redacted: return missing("Credential-named fields cannot be displayed.")
-                    }
-                case .value(let raw):
-                    switch raw {
-                    case .string(let text): value = .text(text)
-                    case .boolean(let flag): value = .boolean(flag)
-                    case .number(let token):
-                        guard let number = Double(token), number.isFinite else {
-                            return missing("The source number is outside the native numeric range; inspect source data for its exact value.")
-                        }
-                        guard let original = canonicalNumber(token),
-                              let rendered = canonicalNumber(String(number)), original == rendered else {
-                            return missing("The source number cannot be represented without precision loss; inspect source data for its exact value.")
-                        }
-                        value = .number(number)
-                    case .null: return missing("The source explicitly reported null for this field.")
-                    case .redacted: return missing("Credential-named fields cannot be displayed.")
-                    case .object, .array: return missing("The selected value is a container; choose a scalar field inside it.")
-                    }
+            guard let path = field.path ?? (try? SourceFieldPath(components: [.key(field.key)])) else {
+                return missing("The configured field key is outside source path limits.")
+            }
+            switch path.resolve(in: document) {
+            case .unavailable(let reason):
+                switch reason {
+                case .documentUnavailable: return missing("The source document is unavailable for field selection.")
+                case .missing: return missing("The selected path is absent from this response.")
+                case .typeMismatch: return missing("A container on the selected path changed type.")
+                case .ambiguous: return missing("Duplicate object keys make the selected path ambiguous.")
+                case .redacted: return missing("Credential-named fields cannot be displayed.")
                 }
-            } else {
-                guard let flat = values[field.key] else { return .missing }
-                value = flat
+            case .value(let raw):
+                switch raw {
+                case .string(let text): value = .text(text)
+                case .boolean(let flag): value = .boolean(flag)
+                case .number(let token):
+                    guard let number = Double(token), number.isFinite else {
+                        return missing("The source number is outside the native numeric range; inspect source data for its exact value.")
+                    }
+                    guard let original = canonicalNumber(token),
+                          let rendered = canonicalNumber(String(number)), original == rendered else {
+                        return missing("The source number cannot be represented without precision loss; inspect source data for its exact value.")
+                    }
+                    value = .number(number)
+                case .null: return missing("The source explicitly reported null for this field.")
+                case .redacted: return missing("Credential-named fields cannot be displayed.")
+                case .object, .array: return missing("The selected value is a container; choose a scalar field inside it.")
+                }
             }
             switch (field.kind, value) {
             case (.count, .number(let number)) where number.isFinite && number >= 0 && number.rounded(.down) == number: return value

@@ -41,17 +41,15 @@ final class BoardImportReportTests: XCTestCase {
         XCTAssertEqual(mappings.map(\.outcome), Array(repeating: .unsupported, count: 4))
         XCTAssertEqual(preview.configuration.cards.last?.type, "unsupported")
     }
-    func testInspectionBoundsAreExplainedWithoutChangingCandidate() throws {
+    func testInspectionBoundsRejectImportWithExplicitReason() throws {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(board.utf8)) as? [[String: Any]])
         object[0]["extra"] = Array(repeating: 0, count: 10_001)
         let data = try JSONSerialization.data(withJSONObject: object)
-        let preview = try OperationalClient.decodeConfiguredBoardPreview(data, deployment: deployment)
-        XCTAssertNil(preview.document.root)
-        XCTAssertNotNil(preview.document.unavailableReason)
-        XCTAssertNotNil(preview.report.unavailableReason)
-        var layoutOnly = preview.configuration
-        layoutOnly.importEvidence = nil
-        XCTAssertEqual(layoutOnly, try OperationalClient.decodeConfiguredBoard(data, deployment: deployment))
+        XCTAssertThrowsError(try OperationalClient.decodeConfiguredBoardPreview(data, deployment: deployment)) { error in
+            guard case BoardImportPreviewError.inspectionUnavailable = error else {
+                return XCTFail("Expected explicit inspection-limit failure")
+            }
+        }
     }
     func testURLValuesAreHiddenUnderUnknownKeysAndArrays() throws {
         let raw = #"{"siteMonitor":"private-host","unknown":"https://user:pass@example.test/path?token=secret","items":["prefix https://example.test/?key=secret",{"other":"//user:pass@example.test/path"}],"safe":"Queue ready"}"#
@@ -81,6 +79,12 @@ final class BoardImportReportTests: XCTestCase {
         XCTAssertEqual(preview.configuration.cards.last?.binding.fieldKeys, ["pending"])
         let mappings = preview.report.entries.filter { $0.path.components.count == 7 }
         XCTAssertEqual(mappings.first?.outcome, .applied)
+    }
+
+    func testUninspectableExtensionCannotBypassDuplicateKeyGuard() throws {
+        let extensionValue = String(repeating: "[", count: 40) + "0" + String(repeating: "]", count: 40)
+        let raw = "[{\"name\":\"First\",\"name\":\"Second\",\"services\":[],\"extra\":" + extensionValue + "}]"
+        XCTAssertThrowsError(try OperationalClient.decodeConfiguredBoardPreview(Data(raw.utf8), deployment: deployment))
     }
 
 }

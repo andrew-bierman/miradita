@@ -2,8 +2,14 @@ import Foundation
 
 public enum BoardImportPreviewError: LocalizedError {
     case ambiguousObjectKeys
+    case inspectionUnavailable
     public var errorDescription: String? {
-        "The board contains duplicate object keys. Its import outcomes are ambiguous; correct the source configuration before previewing."
+        switch self {
+        case .ambiguousObjectKeys:
+            "The board contains duplicate object keys. Its import outcomes are ambiguous; correct the source configuration before previewing."
+        case .inspectionUnavailable:
+            "The board cannot be fully inspected within the source-data limits. Import was stopped because field identity and ambiguity cannot be verified. Your saved layout is unchanged."
+        }
     }
 }
 
