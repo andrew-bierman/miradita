@@ -43,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         global ownership_generation
-        valid = self.path in ("/summary", "/board", "/ownership/board", "/__fixture__/ownership/one", "/__fixture__/ownership/two")
+        valid = self.path in ("/summary", "/board", "/ownership/board", "/__fixture__/ownership/one", "/__fixture__/ownership/two", "/source-identity", "/source-identity/unauthorized")
         if self.path.startswith("/__fixture__/ownership/") and valid:
             with ownership_lock:
                 ownership_generation = self.path.rsplit("/", 1)[1]
@@ -51,10 +51,14 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/ownership/board":
             with ownership_lock:
                 payload = OWNERSHIP_BOARDS[ownership_generation]
+        elif self.path == "/source-identity":
+            payload = {"observed": 731, "transport_marker": "configured-source-http"}
+        elif self.path == "/source-identity/unauthorized":
+            payload = {"error": "Synthetic authorization failure"}
         else:
             payload = BOARD if self.path == "/board" else PAYLOAD
         body = json.dumps(payload if valid else {"error": "Unknown fixture route"}).encode()
-        self.send_response(200 if valid else 404)
+        self.send_response(401 if self.path == "/source-identity/unauthorized" else 200 if valid else 404)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))

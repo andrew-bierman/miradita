@@ -1,43 +1,37 @@
 import XCTest
 
 final class DashboardUITests: XCTestCase {
-    @MainActor func testRemoteNavigationAndDemoStates() {
+    @MainActor func testRemoteNavigationAndDemoStates() throws {
+        try requireDisposableDriverSimulator()
         continueAfterFailure = false
         let app = XCUIApplication()
         ScreenshotLaunchConfiguration.apply(to: app)
         app.launch()
-        resetBoardIfNeeded(app)
-        XCTAssertTrue(app.staticTexts["At a glance"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["host-fixture-0"].exists)
-        capture("dashboard")
-        // Native tvOS focus initially lands on the Healthy scene.
-        XCUIRemote.shared.press(.down)
+        try resetBoardIfNeeded(app)
+        try focusDriverSettingsRoute("demo", in: app)
+        XCUIRemote.shared.press(.select)
+        let host = app.buttons["widget-demo-server"]
+        XCTAssertTrue(host.waitForExistence(timeout: 10))
+        focusSheetControl(host, in: app)
+        XCTAssertTrue(host.hasFocus)
+        capture("dashboard-healthy-demo")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["CPU & memory • Latest 30 samples"].exists)
-        capture("host-detail")
         let detail = app.buttons["detailed-metrics"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !detail.hasFocus { XCUIRemote.shared.press(.down) }
+        focusSheetControl(detail, in: app)
         XCTAssertTrue(detail.hasFocus)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["DEMO DETAILS • Sample data"].waitForExistence(timeout: 5))
-        capture("tv-detailed-metrics")
         let metricPicker = app.buttons["detail-metric-picker"]
-        XCTAssertTrue(metricPicker.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !metricPicker.hasFocus { XCUIRemote.shared.press(.up) }
+        focusSheetControl(metricPicker, in: app)
         XCTAssertTrue(metricPicker.hasFocus)
         XCUIRemote.shared.press(.select)
         let memory = app.buttons["metric-option-memory"]
         XCTAssertTrue(app.buttons["metric-selection-close"].waitForExistence(timeout: 5))
-        // Lazy rows enter the accessibility tree as remote navigation reveals them.
-        for _ in 0..<32 {
-            if memory.exists && memory.hasFocus { break }
-            XCUIRemote.shared.press(.down)
-        }
-        XCTAssertTrue(memory.exists)
+        focusSheetControl(memory, in: app)
         XCTAssertTrue(memory.hasFocus)
-        XCTAssertTrue(memory.label.contains("Memory utilization"), "Metric choices must expose their full names")
+        XCTAssertTrue(memory.label.contains("Memory utilization"))
         capture("tv-metric-selection")
         XCUIRemote.shared.press(.select)
         let selected = app.staticTexts["detail-selected-metric"]
@@ -48,52 +42,35 @@ final class DashboardUITests: XCTestCase {
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.staticTexts["At a glance"].waitForExistence(timeout: 5))
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(app.buttons["Healthy"].waitForExistence(timeout: 5))
-        XCUIRemote.shared.press(.right)
-        XCTAssertTrue(app.buttons["Host down"].hasFocus)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["DOWN"].waitForExistence(timeout: 5))
-        capture("host-down")
+        XCTAssertTrue(host.wait(for: \.hasFocus, toEqual: true, timeout: 5))
         backgroundAndActivate(app)
-        XCTAssertTrue(app.staticTexts["DOWN"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Host down"].hasFocus, "Remote focus should remain usable after returning")
-        capture("tv-foreground-return")
-        XCUIRemote.shared.press(.right)
+        XCTAssertTrue(host.waitForExistence(timeout: 5))
+        XCTAssertTrue(host.hasFocus, "Demo remote focus remains usable after returning")
+        focusSheetControl(app.buttons["healthy-demo-back"], in: app)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["STALE • Last known"].firstMatch.waitForExistence(timeout: 5))
-        capture("stale")
-        XCUIRemote.shared.press(.right)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Server unreachable. Check your connection; retrying automatically."].waitForExistence(timeout: 5))
-        capture("error")
-        XCUIRemote.shared.press(.right)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 5))
-        capture("empty")
-        XCUIRemote.shared.press(.up)
-        // From the rightmost scene, focus goes to Connect or Refresh.
-        if !app.buttons["connection"].hasFocus { XCUIRemote.shared.press(.left) }
-        XCTAssertTrue(app.buttons["connection"].hasFocus)
+        XCTAssertTrue(app.buttons["settings-demo"].wait(for: \.hasFocus, toEqual: true, timeout: 5))
+        try focusDriverSettingsRoute("connection", in: app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["Connect to Beszel"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Password"].exists)
         capture("sign-in")
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.staticTexts["At a glance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings-connection"].waitForExistence(timeout: 5))
+        // Removed scenario controls have no current UI route. Their state semantics
+        // are exercised by ConformanceTests and the separate FlowStateUITests journey.
     }
     @MainActor func testReleaseCapabilitiesPreserveUnavailableCards() throws {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false
         let app = XCUIApplication()
+        try requireDisposableDriverSimulator()
         let configuration = #"{"version":1,"title":"Availability examples","columns":2,"cards":[{"id":"offline-library","type":"statistics","title":"Offline library import","binding":{"source":"homarr:example"}},{"id":"future-card","type":"future","title":"Future card","binding":{"source":"unconfigured"},"capability":"futureCapability"}]}"#
         app.launchArguments = ["--release-capabilities", "--dashboard-json", configuration]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Availability examples"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-offline-library").firstMatch.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
         XCTAssertFalse(app.buttons["Healthy"].exists)
-        XCTAssertFalse(app.buttons["widget-patterns"].exists)
+        XCTAssertFalse(app.buttons["settings-developer"].exists)
         let card = app.buttons["widget-offline-library"]
         focusSheetControl(card, in: app)
         XCTAssertTrue(card.label.contains("Unavailable in this build"))
@@ -107,27 +84,34 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(unknown.label.contains("Unknown capability"))
         capture("release-unknown-card")
         app.terminate(); app.launchArguments = ["--release-capabilities"]; app.launch()
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-offline-library").firstMatch.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(unknown.exists)
-        XCTAssertTrue(app.buttons["healthy-demo"].exists)
+        try focusDriverSettingsRoute("demo", in: app)
+        XCTAssertTrue(app.buttons["settings-demo"].exists)
         #else
         throw XCTSkip("Policy fixture import uses an isolated DEBUG simulator; Release defaults have a separate test.")
         #endif
     }
     @MainActor func testCleanReleaseDefaults() throws {
         #if !DEBUG
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else { throw XCTSkip("Disposable simulator only") }
+        #else
+        throw XCTSkip("Release defaults are checked only on a disposable simulator")
+        #endif
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--dashboard-json", "invalid", "--import-homepage"]
         app.launch()
-        XCTAssertTrue(app.buttons["healthy-demo"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Healthy"].exists)
-        XCTAssertFalse(app.buttons["widget-patterns"].exists)
+        XCTAssertFalse(app.buttons["settings-developer"].exists)
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "dashboard-configuration-error").firstMatch.exists)
         capture("release-default-dashboard")
-        focusConfigurationButton(app)
-        let demo = app.buttons["healthy-demo"]
-        for _ in 0..<4 where !demo.hasFocus { XCUIRemote.shared.press(.down) }
+        try focusDriverSettingsRoute("demo", in: app)
+        let demo = app.buttons["settings-demo"]
         XCTAssertTrue(demo.hasFocus)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["DEMO DATA • Synthetic examples only"].waitForExistence(timeout: 5))
@@ -141,12 +125,13 @@ final class DashboardUITests: XCTestCase {
         #if targetEnvironment(simulator)
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch(); resetBoardIfNeeded(app)
-        XCTAssertTrue(app.buttons["healthy-demo"].waitForExistence(timeout: 10))
+        app.launch(); try resetBoardIfNeeded(app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 10))
         try app.performAccessibilityAudit(for: .all)
-        focusConfigurationButton(app)
-        let demo = app.buttons["healthy-demo"]
-        for _ in 0..<5 where !demo.hasFocus { XCUIRemote.shared.press(.down) }
+        try focusDriverSettingsRoute("demo", in: app)
+        XCTAssertTrue(app.buttons["settings-demo"].waitForExistence(timeout: 10))
+        try focusDriverSettingsRoute("demo", in: app)
+        let demo = app.buttons["settings-demo"]
         XCTAssertTrue(demo.hasFocus)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["DEMO DATA • Synthetic examples only"].waitForExistence(timeout: 5))
@@ -166,29 +151,14 @@ final class DashboardUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 15))
-        let connection = app.buttons["connection"]
-        let refresh = app.buttons["Refresh"]
-        for _ in 0..<24 {
-            if connection.hasFocus || (refresh.exists && refresh.hasFocus) { break }
-            XCUIRemote.shared.press(.up)
-        }
-        for _ in 0..<8 where !connection.hasFocus { XCUIRemote.shared.press(.left) }
-        XCTAssertTrue(connection.hasFocus, "The installed board's connection control must be reachable with the remote")
+        try focusDriverSettingsRoute("connection", in: app)
         capture("installed-board-overview")
-        // The same control disconnects an authenticated session. Never activate it in that state.
-        guard connection.label == "Connect" else {
-            XCTAssertEqual(connection.label, "Disconnect and forget")
-            capture("installed-beszel-connection-state")
-            return
-        }
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["Connect to Beszel"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Password"].exists)
         capture("installed-beszel-connection-state")
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 5))
-        XCTAssertTrue(connection.wait(for: \.hasFocus, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["settings-connection"].wait(for: \.hasFocus, toEqual: true, timeout: 5))
     }
 
     @MainActor func testUnreadableSavedConfigurationRemainsVisibleAfterRelaunch() throws {
@@ -221,11 +191,12 @@ final class DashboardUITests: XCTestCase {
     }
 
     @MainActor func testHealthyDemoPreservesDashboard() throws {
+        try requireDisposableDriverSimulator()
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         func configurationSnapshot() throws -> (Data, Data, String) {
-            focusConfigurationButton(app)
+            try focusDriverSettingsRoute("advanced", in: app)
             XCUIRemote.shared.press(.select)
             openAdvancedConfiguration(app)
             let editor = app.textFields["Configuration or Homarr board JSON"]
@@ -244,13 +215,20 @@ final class DashboardUITests: XCTestCase {
             XCUIRemote.shared.press(.menu)
             XCTAssertTrue(sources.waitForExistence(timeout: 5))
             XCUIRemote.shared.press(.menu)
-            XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["settings-advanced"].waitForExistence(timeout: 5))
             return (try JSONSerialization.data(withJSONObject: layout, options: [.sortedKeys]),
                     try JSONSerialization.data(withJSONObject: deployment, options: [.sortedKeys]), title)
         }
         let before = try configurationSnapshot()
-        let entry = app.buttons["healthy-demo"]
-        for _ in 0..<5 where !entry.hasFocus { XCUIRemote.shared.press(.down) }
+        // Inspect sign-in without submitting or changing any saved session.
+        try focusDriverSettingsRoute("connection", in: app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.secureTextFields["Password"].waitForExistence(timeout: 5))
+        focusSheetControl(app.buttons["sign-in-cancel"], in: app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["settings-connection"].waitForExistence(timeout: 5))
+        try focusDriverSettingsRoute("demo", in: app)
+        let entry = app.buttons["settings-demo"]
         XCTAssertTrue(entry.hasFocus)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "healthy-demo-screen").firstMatch.waitForExistence(timeout: 5))
@@ -319,56 +297,58 @@ final class DashboardUITests: XCTestCase {
         let back = app.buttons["healthy-demo-back"]
         focusSheetControl(back, in: app)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts[before.2].waitForExistence(timeout: 5))
-        XCTAssertTrue(entry.wait(for: \.hasFocus, toEqual: true, timeout: 5), "Leaving the demo must restore focus to its dashboard entry")
-        let configure = app.buttons["configure-dashboard"]
-        for _ in 0..<3 where !configure.hasFocus { XCUIRemote.shared.press(.up) }
-        XCTAssertTrue(configure.hasFocus, "Configure dashboard must be reachable above the restored demo entry")
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
+        XCTAssertTrue(entry.wait(for: \.hasFocus, toEqual: true, timeout: 5), "Leaving the demo must restore focus to its Settings entry")
+        try focusDriverSettingsRoute("advanced", in: app)
+        XCTAssertTrue(app.buttons["settings-advanced"].hasFocus, "Configuration must remain reachable after returning from the demo")
         let after = try configurationSnapshot()
         XCTAssertTrue(before.0 == after.0, "Demo navigation must not modify the installed layout")
         XCTAssertTrue(before.1 == after.1, "Demo navigation must not modify source configuration")
         XCTAssertEqual(after.2, before.2)
     }
 
-    @MainActor func testRuntimeBoardAndPersistence() {
+    @MainActor func testRuntimeBoardAndPersistence() throws {
+        try requireDisposableDriverSimulator()
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 10))
-        for _ in 0..<8 where !app.buttons["configure-dashboard"].hasFocus { XCUIRemote.shared.press(.down) }
-        XCTAssertTrue(app.buttons["configure-dashboard"].hasFocus)
+        focusConfigurationButton(app)
+        XCTAssertTrue(app.buttons["settings-advanced"].hasFocus)
         XCUIRemote.shared.press(.select)
         openAdvancedConfiguration(app)
         focusSheetControl(app.buttons["configuration-example"], in: app)
         XCUIRemote.shared.press(.select)
         confirmAction("Replace layout", in: app)
+        XCTAssertEqual(app.staticTexts["configuration-saved-title"].label, "Saved layout: Home overview")
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.staticTexts["Home overview"].waitForExistence(timeout: 5))
+        try closeDriverSettingsAndView(app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-books").firstMatch.waitForExistence(timeout: 5))
         capture("runtime-board")
         backgroundAndActivate(app)
-        XCTAssertTrue(app.staticTexts["Home overview"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-books").firstMatch.waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Home overview"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-books").firstMatch.waitForExistence(timeout: 5))
         // Restore the simulator's default board for other tests and manual previews.
         focusConfigurationButton(app)
-        XCTAssertTrue(app.buttons["configure-dashboard"].hasFocus)
+        XCTAssertTrue(app.buttons["settings-advanced"].hasFocus)
         XCUIRemote.shared.press(.select)
+        XCTAssertEqual(app.staticTexts["configuration-saved-title"].label, "Saved layout: Home overview", "Saved title survives relaunch")
         openAdvancedConfiguration(app)
         focusSheetControl(app.buttons["configuration-reset"], in: app)
         XCUIRemote.shared.press(.select)
         confirmAction("Replace layout", in: app)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.staticTexts["At a glance"].waitForExistence(timeout: 5))
+        try closeDriverSettingsAndView(app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 5))
     }
-    @MainActor func testGalleryMetricDrilldownRemainsDemo() {
+    @MainActor func testGalleryMetricDrilldownRemainsDemo() throws {
+        try requireDisposableDriverSimulator()
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        resetBoardIfNeeded(app)
-        focusConfigurationButton(app)
-        let gallery = app.buttons["widget-patterns"]
-        for _ in 0..<4 where !gallery.hasFocus { XCUIRemote.shared.press(.down) }
+        try focusDriverSettingsRoute("developer", in: app)
+        let gallery = app.buttons["settings-developer"]
         XCTAssertTrue(gallery.hasFocus)
         XCUIRemote.shared.press(.select)
         let computer = app.buttons["widget-metrics"]
@@ -403,68 +383,65 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(computer.waitForExistence(timeout: 5))
     }
 
-    @MainActor func testRemoteMetricVisibilityAndDensityPersist() {
+    @MainActor func testRemoteMetricVisibilityAndDensityPersist() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch(); resetBoardIfNeeded(app)
-        focusConfigurationButton(app); XCUIRemote.shared.press(.select)
-        let metrics = app.buttons["configure-host-metrics"]
-        focusSheetControl(metrics, in: app); XCUIRemote.shared.press(.select)
+        app.launch(); try resetBoardIfNeeded(app)
+        try focusDriverSettingsRoute("metrics", in: app)
+        XCUIRemote.shared.press(.select)
+        let density = app.buttons["card-density-computers"]
+        focusSheetControl(density, in: app)
+        XCTAssertTrue(density.hasFocus)
+        XCUIRemote.shared.press(.select)
         let detailed = app.buttons["Detailed"]
-        focusSheetControl(detailed, in: app); XCUIRemote.shared.press(.select)
-        XCTAssertTrue(detailed.isSelected, "Detailed must be selected before leaving the picker")
+        focusSheetControl(detailed, in: app)
+        XCTAssertTrue(detailed.hasFocus)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(density.waitForExistence(timeout: 5))
+        XCTAssertTrue(density.label.contains("Detailed") || (density.value as? String)?.contains("Detailed") == true)
         let memory = app.descendants(matching: .any).matching(identifier: "metric-visibility-computers-memory").firstMatch
-        // Segmented pickers select as focus moves. Descend directly instead of
-        // sweeping horizontally across density choices while seeking a toggle.
-        for _ in 0..<5 where !memory.hasFocus { XCUIRemote.shared.press(.down) }
+        focusSheetControl(memory, in: app)
         XCTAssertTrue(memory.hasFocus)
         XCTAssertEqual(memory.value as? String, "1")
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(memory.value as? String, "0")
-        XCTAssertTrue(detailed.isSelected, "Toggling Memory must not change the chosen density")
+        XCTAssertTrue(density.label.contains("Detailed") || (density.value as? String)?.contains("Detailed") == true, "Toggling Memory must not change density")
         capture("tv-density-and-hidden-memory")
-        dismissSheet(app.buttons["metric-visibility-close"], revealing: metrics)
-        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["configure-dashboard"])
+        dismissSheet(app.buttons["metric-visibility-close"], revealing: app.buttons["settings-metrics"])
+        try closeDriverSettingsAndView(app)
         app.terminate(); app.launch()
         let uptime = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Uptime:")).firstMatch
         XCTAssertTrue(uptime.waitForExistence(timeout: 10), "Detailed home information must persist")
-        focusConfigurationButton(app); XCUIRemote.shared.press(.select)
-        focusSheetControl(metrics, in: app); XCUIRemote.shared.press(.select)
+        try focusDriverSettingsRoute("metrics", in: app)
+        XCUIRemote.shared.press(.select)
         XCTAssertTrue(memory.waitForExistence(timeout: 5))
         XCTAssertEqual(memory.value as? String, "0", "Hidden memory section must persist")
-        for _ in 0..<5 where !memory.hasFocus { XCUIRemote.shared.press(.down) }
+        XCTAssertTrue(density.label.contains("Detailed") || (density.value as? String)?.contains("Detailed") == true, "Detailed density survives relaunch")
+        focusSheetControl(memory, in: app)
         XCTAssertTrue(memory.hasFocus)
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(memory.value as? String, "1")
-        let standard = app.buttons["Standard"]
-        let compact = app.buttons["Compact"]
-        for _ in 0..<5 where !standard.hasFocus && !compact.hasFocus && !detailed.hasFocus {
-            XCUIRemote.shared.press(.up)
-        }
-        XCTAssertTrue(standard.hasFocus || compact.hasFocus || detailed.hasFocus, "Return directly from Memory to the density picker")
-        if detailed.hasFocus { XCUIRemote.shared.press(.left) }
-        else if compact.hasFocus { XCUIRemote.shared.press(.right) }
-        let standardFocused = standard.wait(for: \.hasFocus, toEqual: true, timeout: 5)
-        if !standardFocused {
-            capture("tv-standard-density-focus-unsettled")
-            let tree = XCTAttachment(string: app.debugDescription)
-            tree.name = "tv-standard-density-focus-accessibility"
-            tree.lifetime = .keepAlways
-            add(tree)
-        }
-        XCTAssertTrue(standardFocused, "Standard must actually receive remote focus before selection")
+        focusSheetControl(density, in: app)
+        XCTAssertTrue(density.hasFocus)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(standard.isSelected)
-        dismissSheet(app.buttons["metric-visibility-close"], revealing: metrics)
-        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["configure-dashboard"])
+        let standard = app.buttons["Standard"]
+        focusSheetControl(standard, in: app)
+        XCTAssertTrue(standard.hasFocus, "Standard must receive remote focus before explicit selection")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(density.waitForExistence(timeout: 5))
+        XCTAssertTrue(density.label.contains("Standard") || (density.value as? String)?.contains("Standard") == true)
+        dismissSheet(app.buttons["metric-visibility-close"], revealing: app.buttons["settings-metrics"])
+        try closeDriverSettingsAndView(app)
         XCTAssertFalse(uptime.exists, "Standard restores the simpler home card")
     }
 
     @MainActor func testRemoteSourceEditorAndPrivacyNavigation() throws {
+        try requireDisposableDriverSimulator()
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch(); resetBoardIfNeeded(app)
-        focusConfigurationButton(app); XCUIRemote.shared.press(.select)
+        app.launch()
+        try focusDriverSettingsRoute("advanced", in: app)
+        XCUIRemote.shared.press(.select)
         let sources = app.buttons["configuration-sources"]
         focusSheetControl(sources, in: app); XCUIRemote.shared.press(.select)
         openAdvancedSources(app)
@@ -488,11 +465,9 @@ final class DashboardUITests: XCTestCase {
         XCTAssertEqual(savedJSON, json as NSDictionary)
         capture("tv-source-editor-preserved")
         dismissSheet(editor, revealing: sources)
-        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["configure-dashboard"])
-        focusConfigurationButton(app)
-        XCTAssertTrue(app.buttons["configure-dashboard"].hasFocus)
-        let privacy = app.buttons["about-privacy"]
-        for _ in 0..<5 where !privacy.hasFocus { XCUIRemote.shared.press(.down) }
+        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["settings-advanced"])
+        try focusDriverSettingsRoute("about", in: app)
+        let privacy = app.buttons["settings-about"]
         XCTAssertTrue(privacy.hasFocus); XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["Credentials and connections"].waitForExistence(timeout: 5))
         let independent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "It does not stop Homepage requests.")).firstMatch
@@ -501,14 +476,14 @@ final class DashboardUITests: XCTestCase {
         focusSheetControl(close, in: app)
         capture("tv-privacy-remote-navigation")
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["At a glance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
         XCTAssertTrue(privacy.wait(for: \.hasFocus, toEqual: true, timeout: 5))
     }
 
     @MainActor func testRemoteInvalidJSONAndURLKeepSavedBoard() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch(); resetBoardIfNeeded(app)
+        app.launch(); try resetBoardIfNeeded(app)
         focusConfigurationButton(app); XCUIRemote.shared.press(.select)
         let savedTitle = app.staticTexts["configuration-saved-title"]
         XCTAssertEqual(savedTitle.label, "Saved layout: At a glance")
@@ -539,9 +514,9 @@ final class DashboardUITests: XCTestCase {
         XCTAssertEqual(savedTitle.label, "Saved layout: At a glance")
         focusSheetControl(app.buttons["configuration-advanced"], in: app)
         capture("tv-failed-configuration-download-preserved")
-        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["configure-dashboard"])
+        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["settings-advanced"])
         app.terminate(); app.launch()
-        XCTAssertTrue(app.staticTexts["At a glance"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["host-fixture-0"].exists)
     }
 
@@ -551,7 +526,7 @@ final class DashboardUITests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch(); resetBoardIfNeeded(app)
+        app.launch(); try resetBoardIfNeeded(app)
         focusConfigurationButton(app); XCUIRemote.shared.press(.select)
         let sources = app.buttons["configuration-sources"]
         func openSources() {
@@ -596,7 +571,7 @@ final class DashboardUITests: XCTestCase {
         focusSheetControl(remove, in: app); XCUIRemote.shared.press(.select)
         confirmAction("Remove sources", in: app)
         XCTAssertTrue(editor.wait(for: \.exists, toEqual: false, timeout: 5))
-        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["configure-dashboard"])
+        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["settings-advanced"])
         app.terminate(); app.launch()
         focusConfigurationButton(app); XCUIRemote.shared.press(.select)
         openSources()
@@ -604,7 +579,7 @@ final class DashboardUITests: XCTestCase {
         XCTAssertNil(saved["boardURL"], "Removed board URL must not return after relaunch")
         XCTAssertEqual((saved["sources"] as? [Any])?.count, 0)
         dismissSheet(editor, revealing: sources)
-        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["configure-dashboard"])
+        dismissSheet(app.buttons["configuration-close"], revealing: app.buttons["settings-advanced"])
         #endif
     }
 
@@ -614,7 +589,7 @@ final class DashboardUITests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch(); resetBoardIfNeeded(app)
+        app.launch(); try resetBoardIfNeeded(app)
         focusConfigurationButton(app); XCUIRemote.shared.press(.select)
         XCTAssertFalse(app.textFields["Configuration or Homarr board JSON"].exists)
         XCTAssertTrue(app.buttons["configuration-sources"].exists)
@@ -648,7 +623,8 @@ final class DashboardUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["configuration-saved-title"].label, "Saved layout: Preview workspace")
         capture("guided-import-applied")
         XCUIRemote.shared.press(.menu); app.terminate(); app.launch()
-        XCTAssertTrue(app.staticTexts["Preview workspace"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-library").firstMatch.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
         let mappedCard = app.buttons["widget-library"]
         XCTAssertTrue(mappedCard.waitForExistence(timeout: 5))
         XCTAssertTrue(mappedCard.label.contains("1 unsupported mapping"))
@@ -810,15 +786,18 @@ final class DashboardUITests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
+        try requireDisposableDriverSimulator()
         let notice = "Independent Beszel host source; not inferred from Homepage service links."
         app.launchArguments = ["--dashboard-json", #"{"version":1,"title":"Host notice acceptance","columns":2,"cards":[{"id":"computers","type":"hosts","binding":{"source":"beszel"},"notice":"Independent Beszel host source; not inferred from Homepage service links."}]}"#]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Host notice acceptance"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
         let host = app.buttons["host-fixture-0"]
         XCTAssertTrue(host.waitForExistence(timeout: 10))
         XCTAssertTrue(host.label.contains(notice), "Configured host cards must explain their independent source")
         app.terminate(); app.launchArguments = []; app.launch()
-        XCTAssertTrue(app.staticTexts["Host notice acceptance"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "host-fixture-0").firstMatch.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
         XCTAssertTrue(host.waitForExistence(timeout: 10))
         XCTAssertTrue(host.label.contains(notice), "Notice survives restored configuration")
         for _ in 0..<8 where !host.hasFocus { XCUIRemote.shared.press(.down) }
@@ -840,6 +819,7 @@ final class DashboardUITests: XCTestCase {
               let boardTitle = environment["BESZELTV_LIVE_BOARD_TITLE"], !boardTitle.isEmpty else {
             throw XCTSkip("Live test needs explicit external deployment JSON, board title, and expected card IDs/text")
         }
+        try requireDisposableDriverSimulator()
         struct ExpectedCard: Decodable { let id: String; let text: String }
         let expected = try JSONDecoder().decode([ExpectedCard].self, from: Data(expectedJSON.utf8))
         XCTAssertFalse(expected.isEmpty)
@@ -848,7 +828,6 @@ final class DashboardUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--deployment-json", deployment]
         app.launch()
-        XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 10))
         focusConfigurationButton(app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["configuration-homepage"].waitForExistence(timeout: 5))
@@ -861,8 +840,10 @@ final class DashboardUITests: XCTestCase {
         waitForExpectations(timeout: 25)
         focusSheetControl(app.buttons["configuration-use-preview"], in: app)
         XCUIRemote.shared.press(.select)
+        XCTAssertEqual(app.staticTexts["configuration-saved-title"].label, "Saved layout: " + boardTitle)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(app.staticTexts[boardTitle].waitForExistence(timeout: 10))
+        try closeDriverSettingsAndView(app)
+        XCUIRemote.shared.press(.menu)
         for (index, expectedCard) in expected.enumerated() {
             XCTAssertFalse(expectedCard.id.isEmpty)
             XCTAssertFalse(expectedCard.text.isEmpty)
@@ -878,20 +859,49 @@ final class DashboardUITests: XCTestCase {
             XCTAssertTrue(card.wait(for: \.hasFocus, toEqual: true, timeout: 5), "Returning from source details must restore remote focus")
         }
     }
-    @MainActor private func focusConfigurationButton(_ app: XCUIApplication) {
-        let target = app.buttons["configure-dashboard"]
-        for _ in 0..<24 {
-            if target.hasFocus { return }
-            for _ in 0..<3 where !target.hasFocus { XCUIRemote.shared.press(.left) }
-            if target.hasFocus { return }
-            XCUIRemote.shared.press(.down)
+    private func requireDisposableDriverSimulator() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else {
+            throw XCTSkip("Explicit disposable simulator required before driver configuration changes")
         }
-        capture("configuration-focus-failure")
-        let tree = XCTAttachment(string: app.debugDescription)
-        tree.name = "configuration-accessibility-tree"
-        tree.lifetime = .keepAlways
-        add(tree)
-        XCTAssertTrue(target.hasFocus, "Configure dashboard must be reachable with the remote")
+        #else
+        throw XCTSkip("Driver configuration changes require a disposable DEBUG simulator")
+        #endif
+    }
+
+    @MainActor private func focusDriverSettingsRoute(_ route: String, in app: XCUIApplication) throws {
+        if !app.buttons["settings-refresh"].exists {
+            if !app.buttons["dashboard-settings-open"].exists { XCUIRemote.shared.press(.menu) }
+            let settings = app.buttons["dashboard-settings-open"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            focusSheetControl(settings, in: app)
+            XCTAssertTrue(settings.hasFocus)
+            XCUIRemote.shared.press(.select)
+        }
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
+        let entry = app.buttons["settings-" + route]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        focusSheetControl(entry, in: app)
+        XCTAssertTrue(entry.hasFocus)
+    }
+
+    @MainActor private func closeDriverSettingsAndView(_ app: XCUIApplication) throws {
+        let close = app.buttons["settings-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        focusSheetControl(close, in: app)
+        XCTAssertTrue(close.hasFocus)
+        XCUIRemote.shared.press(.select)
+        let done = app.buttons["dashboard-edit-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        focusSheetControl(done, in: app)
+        XCTAssertTrue(done.hasFocus)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(done.wait(for: \.exists, toEqual: false, timeout: 5))
+    }
+
+    @MainActor private func focusConfigurationButton(_ app: XCUIApplication) {
+        do { try focusDriverSettingsRoute("advanced", in: app) }
+        catch { XCTFail("Could not reach Settings configuration: \(error)") }
     }
 
     @MainActor private func backgroundAndActivate(_ app: XCUIApplication) {
@@ -922,7 +932,7 @@ final class DashboardUITests: XCTestCase {
                 if card.exists && card.hasFocus { return card }
                 if column < 3 { XCUIRemote.shared.press(.right) }
             }
-            if app.buttons["configure-dashboard"].hasFocus { break }
+            if app.buttons["settings-advanced"].hasFocus { break }
         }
         capture("live-card-focus-failure")
         let tree = XCTAttachment(string: app.debugDescription)
@@ -933,12 +943,12 @@ final class DashboardUITests: XCTestCase {
         return card
     }
 
-    @MainActor private func resetBoardIfNeeded(_ app: XCUIApplication) {
+    @MainActor private func resetBoardIfNeeded(_ app: XCUIApplication) throws {
+        try requireDisposableDriverSimulator()
         // A title is not a configuration fingerprint: density/visibility may
         // have changed without renaming the board, including in a failed test.
-        XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 10))
         focusConfigurationButton(app)
-        XCTAssertTrue(app.buttons["configure-dashboard"].hasFocus)
+        XCTAssertTrue(app.buttons["settings-advanced"].hasFocus)
         XCUIRemote.shared.press(.select)
         openAdvancedConfiguration(app)
         focusSheetControl(app.buttons["configuration-reset"], in: app)

@@ -79,6 +79,8 @@ import Observation
     }
     @discardableResult public func replaceDeployment(_ data: Data, deployment: DeploymentStore, expectedGeneration: Int) async -> Bool {
         guard begin() else { return false }; defer { working = false; revision &+= 1 }
+        var retained: [SourceAuthorizationReference: SourceAuthorizationService.RetainedCredential] = [:]
+        var attempted: [SourceAuthorizationReference] = []
         do {
             guard deployment.matches(expectedGeneration: expectedGeneration) else { throw SourceAuthorizationError.configurationChanged }
             let candidate = try deployment.preflight(data)
@@ -86,16 +88,29 @@ import Observation
                 Set(value.sources.compactMap(\.authorization) + [value.boardAuthorization].compactMap { $0 })
             }
             await authorization.invalidate()
-            for reference in references(deployment.configuration).subtracting(references(candidate)) { try await authorization.forget(reference) }
+            let discarded = references(deployment.configuration).subtracting(references(candidate))
+            for reference in discarded {
+                if let previous = try await authorization.retainedCredential(for: reference) { retained[reference] = previous }
+            }
+            for reference in discarded {
+                attempted.append(reference)
+                try await authorization.forget(reference)
+            }
             guard deployment.matches(expectedGeneration: expectedGeneration) else { throw SourceAuthorizationError.configurationChanged }
-            let saved = deployment.apply(data)
-            error = saved ? nil : deployment.error
-            return saved
+            if deployment.apply(data) { return true }
+            error = deployment.error
         } catch {
             self.error = (error as? UserDefaultsStorageBudgetError)?.localizedDescription
                 ?? (error as? SourceAuthorizationError)?.localizedDescription
-                ?? "Sources could not be replaced. Their saved definitions are unchanged. Some removed connections may need credentials again."
-            return false
+                ?? "Sources could not be replaced. Their saved definitions are unchanged."
         }
+        var restorationFailed = false
+        for reference in attempted {
+            guard let previous = retained[reference] else { continue }
+            do { try await authorization.save(previous.credential, for: reference, remember: previous.remember) }
+            catch { restorationFailed = true }
+        }
+        if restorationFailed { error = "Sources were not replaced, and some previous credentials could not be restored. Those protected connections need credentials again." }
+        return false
     }
 }

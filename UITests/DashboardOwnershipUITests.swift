@@ -104,6 +104,8 @@ final class DashboardOwnershipUITests: XCTestCase {
             let picker = app.buttons["import-card-choice-" + id]
             SessionPersistenceUITests.focusControl(picker)
             XCTAssertTrue(picker.label.contains(context), "Same-named source cards need visible and spoken group/widget context")
+            XCTAssertTrue(picker.hasFocus)
+            capture("ownership-focused-source-context-" + id)
         }
         capture("ownership-distinct-incoming-source-context")
         try choose(app, picker: "import-ownership-mode", option: "Use source grouping")

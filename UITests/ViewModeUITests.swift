@@ -3,25 +3,35 @@ import XCTest
 /// Run on a disposable simulator. This suite imports only synthetic board data,
 /// never enters credentials and never operates on a physical Apple TV.
 final class ViewModeUITests: XCTestCase {
-    @MainActor func testDraftPreviewCancelPreservesSavedBoard() throws {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        #if targetEnvironment(simulator) && DEBUG
+        guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else {
+            throw XCTSkip("Explicit disposable simulator required before importing synthetic layouts")
+        }
+        #else
+        throw XCTSkip("Requires a disposable DEBUG simulator; never imports configuration on hardware")
+        #endif
+    }
+
+    @MainActor func testDraftCancelPreservesSavedBoard() throws {
         let app = try launchFixture()
+        let originalFrame = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch.frame
         XCUIRemote.shared.press(.menu)
         try select(app.buttons["dashboard-arrange-open"])
-        try select(app.buttons["layout-size-view-library"])
-        try select(app.buttons["Small square"])
-        XCTAssertTrue(app.buttons["layout-preview"].waitForExistence(timeout: 5))
-        try select(app.buttons["layout-preview"])
-        XCTAssertTrue(app.buttons["layout-preview-close"].waitForExistence(timeout: 5))
-        capture(app, "Synthetic unsaved layout preview")
-        try select(app.buttons["layout-preview-close"])
+        try cardAction("Small", cardID: "view-library", app: app)
+        let draftCard = app.buttons["layout-card-view-library"]
+        XCTAssertTrue(draftCard.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["layout-save"].exists)
+        capture(app, "Synthetic unsaved layout size change")
         try select(app.buttons["layout-cancel"])
         app.terminate()
         app.launchArguments = ["--release-capabilities"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["layout-preview-close"].exists)
         let library = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch
         XCTAssertTrue(library.label.contains("Audiobooks"), "Cancel must restore original unsized card with all statistics")
+        assertSameFrame(library.frame, originalFrame)
         assertCleanView(app)
     }
 
@@ -138,16 +148,26 @@ final class ViewModeUITests: XCTestCase {
         }
         capture(app, "Synthetic widget sizes Edit")
         try select(app.buttons["dashboard-arrange-open"])
-        try select(app.buttons["layout-move-small-library"])
-        try select(app.buttons["layout-move-later"])
-        try select(app.buttons["layout-cancel-move"])
-        try select(app.buttons["layout-size-small-library"])
-        try select(app.buttons["Medium wide"])
-        try select(app.buttons["layout-move-small-library"])
-        try select(app.buttons["layout-move-later"])
-        try select(app.buttons["layout-drop"])
+        let libraryDraft = app.buttons["layout-card-small-library"]
+        let mediaDraft = app.buttons["layout-card-small-media"]
+        try cardAction("Move", cardID: "small-library", app: app)
+        try waitForValue("Moving", on: libraryDraft)
+        XCUIRemote.shared.press(.right)
+        try waitForOrder(libraryDraft, after: mediaDraft)
+        XCUIRemote.shared.press(.menu)
+        try waitForValue("Editable widget", on: libraryDraft)
+        try waitForOrder(mediaDraft, after: libraryDraft)
+        try cardAction("Medium wide", cardID: "small-library", app: app)
+        try cardAction("Move", cardID: "small-library", app: app)
+        try waitForValue("Moving", on: libraryDraft)
+        XCUIRemote.shared.press(.right)
+        try waitForOrder(libraryDraft, after: mediaDraft)
+        // The moving card retains focus. Select drops it without another directional event.
+        XCTAssertTrue(isFocused(libraryDraft))
+        XCUIRemote.shared.press(.select)
+        try waitForValue("Editable widget", on: libraryDraft)
         capture(app, "Synthetic remote widget editor")
-        try select(app.buttons["layout-chart-wide-history"])
+        try cardAction("Customize chart", cardID: "wide-history", app: app)
         XCTAssertTrue(app.buttons["chart-metric"].waitForExistence(timeout: 5))
         try select(app.buttons["chart-metric"])
         let cpuChoice = app.buttons["CPU (%)"]
@@ -275,6 +295,27 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         try focus(target)
         XCUIRemote.shared.press(.select)
+    }
+
+    @MainActor private func cardAction(_ title: String, cardID: String, app: XCUIApplication) throws {
+        try select(app.buttons["layout-card-" + cardID])
+        try select(app.buttons[title].firstMatch)
+    }
+
+    @MainActor private func waitForValue(_ value: String, on element: XCUIElement) throws {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.value as? String == value
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+    }
+
+    @MainActor private func waitForOrder(_ later: XCUIElement, after earlier: XCUIElement) throws {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard later.exists, earlier.exists else { return false }
+            // These two cards share the first row; centers ignore native focus scaling.
+            return later.frame.midX > earlier.frame.midX
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
     }
 
     /// Directional events only. No coordinate taps, keyboard-helper text or direct

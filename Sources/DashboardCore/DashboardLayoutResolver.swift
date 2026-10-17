@@ -93,10 +93,32 @@ public enum DashboardLayoutResolver {
             configuration.sections = sections
         }
         configuration = preview.overrides.apply(to: configuration)
+        var overrides = preview.overrides
+        for (id, var override) in overrides.cards {
+            guard var placement = override.placement, let anchor = placement.afterCardID,
+                  preview.removedCardIDs.contains(anchor) else { continue }
+            let originalDestination = preview.original.configuration.sections == nil && placement.sectionID == nil
+                ? preview.original.configuration.cards.map(\.id)
+                : preview.original.configuration.sections?.first { $0.id == placement.sectionID }?.cardIDs
+            guard let originalDestination, let index = originalDestination.firstIndex(of: anchor) else {
+                throw DashboardOwnershipError.invalidSelection
+            }
+            // Native moves are applied below, so use their destination rather than temporary source grouping.
+            let remaining = Set(configuration.cards.filter { card in
+                guard let destination = placement.sectionID else { return true }
+                if let nativeDestination = overrides.cards[card.id]?.placement?.sectionID {
+                    return nativeDestination == destination
+                }
+                return configuration.sections?.first { $0.cardIDs.contains(card.id) }?.id == destination
+            }.map(\.id))
+            placement.afterCardID = originalDestination[..<index].last { $0 != id && remaining.contains($0) }
+            override.placement = placement
+            overrides.cards[id] = override
+        }
         // Native-only and retained-unmapped cards already have their saved arrangement in
         // configuration. Materializing source groups must not relocate/reset their old flat intent.
         let preservedFlatIDs = preview.mode == .dataOnly ? Set(originalIDs) : Set(originalIDs).subtracting(preview.cardMappings.values)
-        try applyPlacements(preview.overrides.cards, preservingFlatIDs: preservedFlatIDs, to: &configuration)
+        try applyPlacements(overrides.cards, preservingFlatIDs: preservedFlatIDs, to: &configuration)
         if let sections = configuration.sections {
             let byID = Dictionary(uniqueKeysWithValues: configuration.cards.map { ($0.id, $0) })
             configuration.cards = try sections.flatMap(\.cardIDs).map {
@@ -106,7 +128,7 @@ public enum DashboardLayoutResolver {
         _ = try configuration.validated()
         let ownership = DashboardLayoutOwnership(baseline: preview.baseline, cardMappings: preview.cardMappings,
             sectionMappings: preview.sectionMappings,
-            overrides: preview.overrides, missingSourceCards: preview.missingSourceCards)
+            overrides: overrides, missingSourceCards: preview.missingSourceCards)
         var owned = DashboardOwnedLayout(configuration: configuration, ownership: ownership)
         try preserveAdoptedNativeIntent(in: &owned, preview: preview)
         return try owned.validated()

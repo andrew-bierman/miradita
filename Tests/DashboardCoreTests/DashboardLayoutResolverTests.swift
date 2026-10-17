@@ -3,6 +3,74 @@ import XCTest
 @testable import DashboardCore
 
 final class DashboardLayoutResolverTests: XCTestCase {
+    @MainActor func testSourceRemovalRebasesAddedNativeCardPlacementToStart() throws {
+        try sourceRemovalPreservesAddedNativeCards(withSurvivingPredecessor: false)
+    }
+
+    @MainActor func testSourceRemovalRebasesAddedNativeCardPlacementToSurvivingPredecessor() throws {
+        try sourceRemovalPreservesAddedNativeCards(withSurvivingPredecessor: true)
+    }
+
+    @MainActor func testSourceRemovalRebasesToPredecessorReturningToNativeDestination() throws {
+        let suite = "ReturningNativePredecessor-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let predecessor = DashboardConfiguration.Card(id: "a-moved", type: "statistics", binding: .init(source: "feed"))
+        var initialBaseline = try baseline([entity("wire-p", key: "predecessor")])
+        initialBaseline.sections = [
+            .init(id: "wire-first", identity: .upstream("first"), title: "First", cardIDs: []),
+            .init(id: "wire-second", identity: .upstream("second"), title: "Second", cardIDs: ["wire-p"])
+        ]
+        let initial = DashboardOwnedLayout(configuration: .init(title: "Personal", cards: [predecessor], sections: [
+            .init(id: "first", title: "First", cardIDs: []),
+            .init(id: "second", title: "Second", cardIDs: [predecessor.id])
+        ]), ownership: .init(baseline: initialBaseline, cardMappings: ["wire-p": predecessor.id],
+                            sectionMappings: ["wire-first": "first", "wire-second": "second"]))
+        let store = ConfigurationStore(defaults: defaults, arguments: [])
+        XCTAssertTrue(store.applyImport(initial, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+        var moveDraft = DashboardLayoutDraft(configuration: store.configuration)
+        XCTAssertTrue(moveDraft.updateCard(predecessor, sectionID: "first"))
+        let moved = try moveDraft.ownedLayout(ownership: store.ownedLayout.ownership)
+        XCTAssertTrue(store.applyImport(moved, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+
+        // Add A only after moving P, so A remains uncustomized and can be removed by its source.
+        var withAnchor = initialBaseline
+        withAnchor.cards.append(entity("wire-a", key: "anchor"))
+        withAnchor.sections?[0].cardIDs = ["wire-a"]
+        let addAnchor = DashboardLayoutReconciliation.Choices(cards: ["wire-a": .add(nativeID: "imported-anchor", destinationSectionID: nil)])
+        let anchored = try DashboardLayoutResolver.resolve(.prepare(current: store.ownedLayout, update: .available(withAnchor), choices: addAnchor))
+        XCTAssertEqual(anchored.configuration.sections?.first?.cardIDs, [predecessor.id, "imported-anchor"])
+        XCTAssertNil(anchored.ownership.overrides.cards["imported-anchor"])
+        XCTAssertTrue(store.applyImport(anchored, confirmation: store.importConfirmation(sourceGeneration: 2), sourceGeneration: 2))
+        var addDraft = DashboardLayoutDraft(configuration: store.configuration)
+        let native = DashboardConfiguration.Card(id: "z-native", type: "statistics", title: "My card", binding: .init(source: "personal"), size: .large)
+        XCTAssertTrue(addDraft.addCard(native, sectionID: "first"))
+        let edited = try addDraft.ownedLayout(ownership: store.ownedLayout.ownership)
+        XCTAssertEqual(edited.ownership.overrides.cards[predecessor.id]?.placement, .init(sectionID: "first"))
+        XCTAssertEqual(edited.ownership.overrides.cards[native.id]?.placement, .init(sectionID: "first", afterCardID: "imported-anchor"))
+        XCTAssertNil(edited.ownership.overrides.cards["imported-anchor"])
+        XCTAssertTrue(store.applyImport(edited, confirmation: store.importConfirmation(sourceGeneration: 2), sourceGeneration: 2))
+
+        let restored = ConfigurationStore(defaults: defaults, arguments: [])
+        let preview = try DashboardLayoutReconciliation.prepare(current: restored.ownedLayout, update: .available(initialBaseline))
+        XCTAssertTrue(preview.conflicts.isEmpty)
+        XCTAssertEqual(preview.removedCardIDs, ["imported-anchor"])
+        let resolved = try DashboardLayoutResolver.resolve(preview)
+        XCTAssertEqual(resolved.configuration.sections?.first?.cardIDs, [predecessor.id, native.id],
+                       "P's pending native placement returns it to First before N's rebased placement is applied")
+        XCTAssertEqual(resolved.configuration.sections?.last?.cardIDs, [])
+        XCTAssertEqual(resolved.configuration.cards.map(\.id), [predecessor.id, native.id])
+        XCTAssertEqual(resolved.configuration.cards.first { $0.id == native.id }, native)
+        XCTAssertEqual(resolved.ownership.overrides.cards[native.id]?.placement, .init(sectionID: "first", afterCardID: predecessor.id))
+        XCTAssertTrue(resolved.ownership.missingSourceCards.isEmpty)
+        XCTAssertTrue(restored.applyImport(resolved, confirmation: restored.importConfirmation(sourceGeneration: 3), sourceGeneration: 3))
+        let reloaded = ConfigurationStore(defaults: defaults, arguments: [])
+        XCTAssertEqual(reloaded.ownedLayout, resolved)
+        let repeated = try DashboardLayoutResolver.resolve(.prepare(current: reloaded.ownedLayout, update: .available(initialBaseline)))
+        XCTAssertEqual(repeated.configuration.sections?.first?.cardIDs, [predecessor.id, native.id])
+        XCTAssertEqual(repeated, resolved, "The repaired native order and anchor must survive another source refresh")
+    }
+
     func testReimportPreservesOverridesNativeOnlyCardAndExplicitResetIsSelective() throws {
         var current = try imported()
         current.configuration.cards.append(.init(id: "personal", type: "future", binding: .init(source: "personal")))
@@ -441,6 +509,51 @@ final class DashboardLayoutResolverTests: XCTestCase {
         let result = try DashboardLayoutResolver.resolve(preview)
         XCTAssertEqual(result.configuration, native.configuration)
         XCTAssertTrue(result.ownership.missingSourceCards.isEmpty)
+    }
+
+    @MainActor private func sourceRemovalPreservesAddedNativeCards(withSurvivingPredecessor: Bool) throws {
+        let suite = "RemovedSourcePlacement-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var original = try imported()
+        let predecessor = DashboardConfiguration.Card(id: "predecessor", type: "statistics", binding: .init(source: "personal-predecessor"))
+        if withSurvivingPredecessor { original.configuration.cards.insert(predecessor, at: 0) }
+        original.configuration.sections = [.init(id: "native-group", title: "Work", cardIDs: original.configuration.cards.map(\.id))]
+        original.ownership.baseline?.sections = [.init(id: "source-group", identity: .upstream("group"), title: "Work", cardIDs: ["old"])]
+        original.ownership.sectionMappings = ["source-group": "native-group"]
+        let store = ConfigurationStore(defaults: defaults, arguments: [])
+        XCTAssertTrue(store.applyImport(original, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+        var draft = DashboardLayoutDraft(configuration: store.configuration)
+        let native = DashboardConfiguration.Card(id: "personal", type: "statistics", title: "My queue",
+            binding: .init(source: "personal-feed", fieldKeys: ["waiting"], fieldLabels: ["waiting": "My waiting"]), size: .large)
+        let following = DashboardConfiguration.Card(id: "following", type: "statistics", binding: .init(source: "personal-following"))
+        XCTAssertTrue(draft.addCard(native, sectionID: "native-group"))
+        XCTAssertTrue(draft.addCard(following, sectionID: "native-group"))
+        let edited = try draft.ownedLayout(ownership: store.ownedLayout.ownership)
+        XCTAssertNil(edited.ownership.overrides.cards["native"], "The disappearing imported card is uncustomized")
+        XCTAssertEqual(edited.ownership.overrides.cards[native.id]?.placement, .init(sectionID: "native-group", afterCardID: "native"))
+        XCTAssertTrue(store.applyImport(edited, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+        let restored = ConfigurationStore(defaults: defaults, arguments: [])
+        let empty = try baseline([])
+        let preview = try DashboardLayoutReconciliation.prepare(current: restored.ownedLayout, update: .available(empty), mode: .reimport)
+        XCTAssertTrue(preview.conflicts.isEmpty)
+        XCTAssertEqual(preview.removedCardIDs, ["native"])
+        let resolved = try DashboardLayoutResolver.resolve(preview)
+        let expectedIDs = (withSurvivingPredecessor ? [predecessor.id] : []) + [native.id, following.id]
+        XCTAssertEqual(resolved.configuration.cards.map(\.id), expectedIDs)
+        XCTAssertEqual(resolved.configuration.sections?.first?.cardIDs, expectedIDs)
+        XCTAssertEqual(resolved.configuration.cards.first { $0.id == native.id }, native)
+        XCTAssertEqual(resolved.configuration.cards.first { $0.id == following.id }, following)
+        XCTAssertEqual(resolved.ownership.overrides.cards[native.id]?.placement,
+                       .init(sectionID: "native-group", afterCardID: withSurvivingPredecessor ? predecessor.id : nil))
+        XCTAssertEqual(resolved.ownership.overrides.cards[following.id]?.placement, .init(sectionID: "native-group", afterCardID: native.id))
+        XCTAssertTrue(resolved.ownership.cardMappings.isEmpty)
+        XCTAssertTrue(resolved.ownership.missingSourceCards.isEmpty)
+        XCTAssertTrue(restored.applyImport(resolved, confirmation: restored.importConfirmation(sourceGeneration: 2), sourceGeneration: 2))
+        let reloaded = ConfigurationStore(defaults: defaults, arguments: [])
+        XCTAssertEqual(reloaded.ownedLayout, resolved)
+        let repeated = try DashboardLayoutResolver.resolve(.prepare(current: reloaded.ownedLayout, update: .available(empty), mode: .reimport))
+        XCTAssertEqual(repeated, resolved, "Rebased ownership must survive storage and another source refresh")
     }
 
     private func entity(_ id: String, key: String, title: String = "CPU") -> SourceLayoutBaseline.Card {

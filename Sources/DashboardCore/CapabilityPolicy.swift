@@ -66,8 +66,9 @@ public struct CapabilityPolicy: Equatable, Sendable {
             }
             requirements.insert(capability)
         }
-        if card.type == "hosts" || card.binding.source == "beszel" { requirements.insert(.beszel) }
-        if card.type.hasPrefix("homarr:") || card.binding.source.hasPrefix("homarr:") { requirements.insert(.homarrImport) }
+        let configuredBinding = source?.id == card.binding.source && source?.family.rawValue == card.type
+        if card.type == "hosts" || (card.binding.source == "beszel" && !configuredBinding) { requirements.insert(.beszel) }
+        if card.type.hasPrefix("homarr:") || (card.binding.source.hasPrefix("homarr:") && !configuredBinding) { requirements.insert(.homarrImport) }
         if let source {
             requirements.insert(.homepage)
             if source.activity != nil { requirements.insert(.agentActivity) }

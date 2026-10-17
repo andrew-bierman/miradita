@@ -3,6 +3,14 @@ import XCTest
 @testable import DashboardCore
 
 final class DashboardLayoutReconciliationTests: XCTestCase {
+    @MainActor func testAutomaticBindingRenamePreservesSavedFieldsInDataOnlyAndLaterReimport() throws {
+        try automaticBindingRenamePreservesSavedFields(mode: .dataOnly)
+    }
+
+    @MainActor func testAutomaticBindingRenamePreservesSavedFieldsInReimportAndLaterReimport() throws {
+        try automaticBindingRenamePreservesSavedFields(mode: .reimport)
+    }
+
     func testStableBindingSurvivesSnapshotRenameButAmbiguityRequiresExplicitResolution() throws {
         let current = try imported()
         let next = try baseline([entity("new-occurrence", key: "stable", title: "Upstream renamed")])
@@ -76,6 +84,68 @@ final class DashboardLayoutReconciliationTests: XCTestCase {
         let result = try DashboardLayoutResolver.resolve(preview)
         XCTAssertEqual(result.configuration, current.configuration)
         XCTAssertEqual(result.ownership.missingSourceCards, current.ownership.missingSourceCards)
+    }
+
+    @MainActor private func automaticBindingRenamePreservesSavedFields(mode: DashboardLayoutReconciliation.Mode) throws {
+        let suite = "AutomaticBindingRename-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let boardURL = try XCTUnwrap(URL(string: "https://example.invalid/board"))
+        let endpoint = try XCTUnwrap(URL(string: "https://example.invalid/widget"))
+        let source = OperationalSource(id: "old-feed", title: "Queue", presentation: .statistics,
+            endpoint: endpoint, fields: [.init(key: "pending", label: "Pending", kind: .count),
+                                         .init(key: "done", label: "Done", kind: .count)],
+            homepage: .init(group: "Work", service: "Queue"))
+        let data = Data(#"[{"name":"Work","services":[{"name":"Queue","widgets":[{"type":"customapi","index":0,"service_group":"Work","service_name":"Queue"}]}]}]"#.utf8)
+        let deployment = DeploymentConfiguration(boardURL: boardURL, sources: [source])
+        let inventory = try HomepageLayoutInventory.decode(data, deployment: deployment)
+        let originalBaseline = try inventory.baseline(deployment: deployment)
+        var card = try XCTUnwrap(inventory.cards.first)
+        card.id = "native"
+        let sourceSectionID = try XCTUnwrap(originalBaseline.sections?.first?.id)
+        let configuration = DashboardConfiguration(title: "Personal", cards: [card],
+            sections: [.init(id: "native-group", title: "Work", cardIDs: [card.id])])
+        let original = DashboardOwnedLayout(configuration: configuration, ownership: .init(baseline: originalBaseline,
+            cardMappings: [source.id: card.id], sectionMappings: [sourceSectionID: "native-group"]))
+        let store = ConfigurationStore(defaults: defaults, arguments: [])
+        XCTAssertTrue(store.applyImport(original, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+        var draft = DashboardLayoutDraft(configuration: store.configuration)
+        var edited = try XCTUnwrap(draft.current.cards.first)
+        edited.binding.fieldKeys = ["done", "pending"]
+        edited.binding.fieldLabels = ["pending": "My pending"]
+        XCTAssertTrue(draft.updateCard(edited))
+        let customized = try draft.ownedLayout(ownership: store.ownedLayout.ownership)
+        XCTAssertTrue(store.applyImport(customized, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+        let restored = ConfigurationStore(defaults: defaults, arguments: [])
+        XCTAssertEqual(restored.ownedLayout.ownership.overrides.cards[card.id]?.binding, .set(edited.binding))
+
+        var renamedSource = source
+        renamedSource.id = "new-feed"
+        let renamedDeployment = DeploymentConfiguration(boardURL: boardURL, sources: [renamedSource])
+        let nextInventory = try HomepageLayoutInventory.decode(data, deployment: renamedDeployment)
+        let next = try nextInventory.baseline(deployment: renamedDeployment)
+        XCTAssertEqual(next.connection, originalBaseline.connection)
+        XCTAssertEqual(next.cards.first?.identity, originalBaseline.cards.first?.identity,
+                       "Configured source IDs do not change the verified transport identity")
+        let choices = DashboardLayoutReconciliation.Choices(sections: [sourceSectionID: "native-group"])
+        let preview = try DashboardLayoutReconciliation.prepare(current: restored.ownedLayout, update: .available(next), mode: mode, choices: choices)
+        XCTAssertTrue(preview.conflicts.isEmpty)
+        XCTAssertEqual(preview.cardMappings, [renamedSource.id: card.id], "No explicit card retain choice is supplied")
+        let resolved = try DashboardLayoutResolver.resolve(preview)
+        XCTAssertEqual(resolved.configuration.cards.first?.binding.source, renamedSource.id)
+        XCTAssertEqual(resolved.configuration.cards.first?.binding.fieldKeys, edited.binding.fieldKeys)
+        XCTAssertEqual(resolved.configuration.cards.first?.binding.fieldLabels, edited.binding.fieldLabels)
+        XCTAssertTrue(restored.applyImport(resolved, confirmation: restored.importConfirmation(sourceGeneration: 2), sourceGeneration: 2))
+        let reloaded = ConfigurationStore(defaults: defaults, arguments: [])
+        let repeated = try DashboardLayoutResolver.resolve(.prepare(current: reloaded.ownedLayout, update: .available(next), mode: .reimport, choices: choices))
+        XCTAssertEqual(repeated.configuration.cards.first?.id, card.id)
+        XCTAssertEqual(repeated.configuration.cards.first?.binding.source, renamedSource.id)
+        XCTAssertEqual(repeated.configuration.cards.first?.binding.fieldKeys, edited.binding.fieldKeys)
+        XCTAssertEqual(repeated.configuration.cards.first?.binding.fieldLabels, edited.binding.fieldLabels)
+        XCTAssertEqual(repeated.ownership.cardMappings, [renamedSource.id: card.id])
+        XCTAssertTrue(repeated.ownership.missingSourceCards.isEmpty)
+        XCTAssertTrue(reloaded.applyImport(repeated, confirmation: reloaded.importConfirmation(sourceGeneration: 3), sourceGeneration: 3))
+        XCTAssertEqual(ConfigurationStore(defaults: defaults, arguments: []).ownedLayout, repeated)
     }
 
     private func entity(_ id: String, key: String, title: String = "Upstream") -> SourceLayoutBaseline.Card {

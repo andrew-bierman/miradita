@@ -121,7 +121,7 @@ public struct DashboardLayoutReconciliation: Sendable {
             }
             guard SourceLayoutBaseline.validID(target), usedNativeIDs.insert(target).inserted else { throw DashboardOwnershipError.invalidSelection }
             mappings[entity.id] = target
-            if case .retain? = choices.cards[entity.id], var override = overrides.cards[target], case .set(var binding) = override.binding {
+            if var override = overrides.cards[target], case .set(var binding) = override.binding {
                 binding.source = entity.card.binding.source; binding.hostId = entity.card.binding.hostId
                 override.binding = .set(binding); overrides.cards[target] = override
             }

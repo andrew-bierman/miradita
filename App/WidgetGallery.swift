@@ -495,7 +495,7 @@ private struct WidgetDetail: View {
             }
             Button("Back") { dismiss() }.accessibilityIdentifier("widget-detail-back")
         }
-        .navigationTitle(snapshot.config.title)
+        .editorTitle(snapshot.config.title)
         .accessibilityIdentifier("widget-detail-\(snapshot.id)")
     }
     private func detailRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {

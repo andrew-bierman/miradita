@@ -3,6 +3,65 @@ import XCTest
 /// Requires a disposable DEBUG simulator and local fixture server.
 /// Imports a synthetic board; never run against a simulator containing personal configuration.
 final class SourceFieldsUITests: XCTestCase {
+    @MainActor func testConfiguredSourceIDsNeverSelectBuiltInFixtures() async throws {
+        #if targetEnvironment(simulator) && DEBUG
+        continueAfterFailure = false
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1",
+              let origin = environment["SOURCE_FIELDS_FIXTURE_ORIGIN"],
+              let parts = URLComponents(string: origin), parts.scheme == "http", parts.host == "127.0.0.1",
+              parts.port != nil, parts.path.isEmpty, parts.user == nil, parts.password == nil,
+              parts.query == nil, parts.fragment == nil else { throw XCTSkip("Requires opted-in disposable simulator and loopback fixture") }
+        let ids = ["demo:showcase:demo-queue", "homarr:queue", "beszel"]
+        let cards = ids.enumerated().map { index, id in
+            ["id": "identity-\(index)", "type": "statistics", "title": "Configured queue \(index)", "binding": ["source": id]] as [String: Any]
+        }
+        let board = try JSONSerialization.data(withJSONObject: ["version": 1, "title": "Source identity acceptance", "columns": 3, "cards": cards])
+        let app = XCUIApplication()
+        func seed(_ route: String) throws {
+            let sources = ids.map { ["id": $0, "title": "Configured HTTP queue", "presentation": "statistics",
+                "endpoint": origin + route, "staleAfter": 180, "provenance": "live",
+                "fields": [["key": "observed", "label": "Observed", "kind": "count", "unit": "jobs", "detail": ""]]] as [String: Any] }
+            let deployment = try JSONSerialization.data(withJSONObject: ["version": 1, "sources": sources])
+            app.launchArguments = baseArguments + ["--deployment-json", String(decoding: deployment, as: UTF8.self), "--dashboard-json", String(decoding: board, as: UTF8.self)]
+            app.launch()
+        }
+        try seed("/source-identity")
+        for index in ids.indices {
+            let card = app.descendants(matching: .any).matching(identifier: "widget-identity-\(index)").firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 15))
+            let observed = NSPredicate(format: "label MATCHES %@", "(?s).*Observed[^0-9]*731[^0-9]*jobs.*")
+            let loaded = await XCTWaiter.fulfillment(of: [XCTNSPredicateExpectation(predicate: observed, object: card)], timeout: 15)
+            XCTAssertEqual(loaded, .completed)
+            XCTAssertFalse(card.label.contains("DEMO DATA"), "A configured live source never inherits fixture provenance")
+            XCTAssertFalse(card.label.contains("Completed"), "Showcase values must not replace the HTTP response")
+        }
+        try SessionPersistenceUITests.openSettings(app)
+        try select(app, "settings-layout")
+        try select(app, "layout-card-identity-0")
+        try select(app, "Edit card")
+        try select(app, "card-editor-fields")
+        XCTAssertTrue(app.buttons["card-fields-value-observed"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["card-fields-value-completed"].exists, "The layout editor catalog must use the configured snapshot")
+        try select(app, "card-fields-cancel")
+        try select(app, "card-editor-cancel")
+        let healthy = XCTAttachment(screenshot: app.screenshot()); healthy.name = "Configured source identity HTTP values"; healthy.lifetime = .keepAlways; add(healthy)
+        app.terminate()
+        try seed("/source-identity/unauthorized")
+        for index in ids.indices {
+            let card = app.descendants(matching: .any).matching(identifier: "widget-identity-\(index)").firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 15))
+            let failure = NSPredicate(format: "label CONTAINS %@", "Authorization required")
+            let rejected = await XCTWaiter.fulfillment(of: [XCTNSPredicateExpectation(predicate: failure, object: card)], timeout: 15)
+            XCTAssertEqual(rejected, .completed)
+            XCTAssertFalse(card.label.contains("Completed"))
+            XCTAssertFalse(card.label.contains("DEMO DATA"))
+        }
+        let failed = XCTAttachment(screenshot: app.screenshot()); failed.name = "Configured source identity HTTP authorization failure"; failed.lifetime = .keepAlways; add(failed)
+        #else
+        throw XCTSkip("Source identity acceptance requires a disposable DEBUG simulator")
+        #endif
+    }
     @MainActor func testNestedDiscoveryCancelSaveAndRelaunch() async throws {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false

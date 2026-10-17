@@ -297,14 +297,16 @@ struct DashboardView: View {
     }
     private var layoutSnapshots: [String: WidgetSnapshot] {
         var available = operational.snapshots
+        let configuredIDs = Set(deployment.configuration.sources.map(\.id))
         if policy.allows(.healthyDemo) {
             for snapshot in DemoShowcase.sections(now: fixtureTime).flatMap(\.cards) {
-                available["demo:showcase:" + snapshot.id] = snapshot
+                let id = "demo:showcase:" + snapshot.id
+                if !configuredIDs.contains(id) { available[id] = snapshot }
             }
             let statistics = HomarrStatisticsExamples.samples(now: fixtureTime)
-            available["demo:audiobookshelf"] = statistics.first
-            available["demo:jellyfin"] = statistics.last
-            available["demo:services"] = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" }
+            if !configuredIDs.contains("demo:audiobookshelf") { available["demo:audiobookshelf"] = statistics.first }
+            if !configuredIDs.contains("demo:jellyfin") { available["demo:jellyfin"] = statistics.last }
+            if !configuredIDs.contains("demo:services") { available["demo:services"] = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" } }
         }
         return available
     }
@@ -553,13 +555,13 @@ struct DashboardView: View {
             if hosts.isEmpty {
                 if store.loading || restoringSession {
                     LoadingDashboardCard(title: "Loading computer", compact: card.presentationDensity == .compact,
-                        fillsSizedCell: card.size != nil && !dynamicTypeSize.isAccessibilitySize)
+                        widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
                 } else if card.binding.hostId != nil { Text("Configured host is not visible").foregroundStyle(.orange) }
             }
         } else {
             if deployment.configuration.source(id: card.binding.source) != nil && operational.snapshots[card.binding.source] == nil {
                 LoadingDashboardCard(title: card.title ?? "Loading source", compact: card.presentationDensity == .compact,
-                        fillsSizedCell: card.size != nil && !dynamicTypeSize.isAccessibilitySize)
+                        widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
                     .accessibilityIdentifier("widget-\(card.id)")
             } else {
                 WidgetCard(snapshot: configuredSnapshot(card), now: now, compact: card.presentationDensity == .compact, configurationNotice: card.notice, showsConfigurationNotice: viewMode == .edit, widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
@@ -568,11 +570,11 @@ struct DashboardView: View {
     }
     private func configuredSnapshot(_ card: DashboardConfiguration.Card) -> WidgetSnapshot {
         let example: WidgetSnapshot?
-        if card.binding.source.hasPrefix("demo:showcase:"), policy.allows(.healthyDemo) {
+        if deployment.configuration.source(id: card.binding.source) != nil {
+            example = operational.snapshots[card.binding.source]
+        } else if card.binding.source.hasPrefix("demo:showcase:"), policy.allows(.healthyDemo) {
             let sampleID = String(card.binding.source.dropFirst("demo:showcase:".count))
             example = DemoShowcase.sections(now: fixtureTime).flatMap(\.cards).first { $0.id == sampleID }
-        } else if deployment.configuration.source(id: card.binding.source) != nil {
-            example = operational.snapshots[card.binding.source]
         } else if card.type == "statistics" {
             let examples = HomarrStatisticsExamples.samples(now: fixtureTime)
             example = card.binding.source == "demo:audiobookshelf" ? examples.first : card.binding.source == "demo:jellyfin" ? examples.last : nil
@@ -594,18 +596,23 @@ struct DashboardView: View {
     private func useDemo() { store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true) }
 }
 private struct LoadingDashboardCard: View {
+    @Environment(\.dashboardVisualDensity) private var visualDensity
     let title: String
     let compact: Bool
-    var fillsSizedCell = false
+    var widgetSize: WidgetSize?
+    var density: DashboardConfiguration.Density = .standard
+    private var fillsSizedCell: Bool { widgetSize != nil }
+    private var rules: DashboardPresentationRules { .init(density: density, visualDensity: visualDensity) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Text(title).font(.title2.bold())
+        VStack(alignment: .leading, spacing: fillsSizedCell ? min(rules.contentSpacing, 12) : 24) {
+            Text(title).font(fillsSizedCell ? visualDensity.titleFont : .title2.bold())
+                .lineLimit(fillsSizedCell ? 2 : nil)
             ForEach(0..<(compact ? 2 : 3), id: \.self) { _ in
                 RoundedRectangle(cornerRadius: 4).fill(.quaternary).frame(height: 28)
             }
             Text("Waiting for first sample").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(DashboardStyle.cardPadding)
+        .padding(fillsSizedCell ? min(rules.cardPadding, widgetSize == .small ? 16 : 24) : DashboardStyle.cardPadding)
         .frame(maxWidth: .infinity, minHeight: fillsSizedCell ? nil : (compact ? 180 : 320),
                maxHeight: fillsSizedCell ? .infinity : nil, alignment: .topLeading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))

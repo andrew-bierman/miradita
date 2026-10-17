@@ -7,6 +7,8 @@ private final class FailingSourceStore: SourceCredentialStoring, @unchecked Send
     let memory = MemorySourceCredentialStore()
     var failRead = false, failSave = false, failDelete = false
     var afterDelete: (() -> Void)?
+    var deleteAttempts = 0
+    var failDeleteOnAttempt: Int?
     func load(_ reference: SourceAuthorizationReference) throws -> SourceCredential? {
         if failRead { throw Failure.injectedPrivateError }; return memory.load(reference)
     }
@@ -14,7 +16,9 @@ private final class FailingSourceStore: SourceCredentialStoring, @unchecked Send
         if failSave { throw Failure.injectedPrivateError }; memory.save(credential, for: reference)
     }
     func delete(_ reference: SourceAuthorizationReference) throws {
-        if failDelete { throw Failure.injectedPrivateError }; memory.delete(reference); afterDelete?()
+        deleteAttempts += 1
+        if failDelete || deleteAttempts == failDeleteOnAttempt { throw Failure.injectedPrivateError }
+        memory.delete(reference); afterDelete?()
     }
 }
 
@@ -135,15 +139,138 @@ final class SourceConnectionCoordinatorTests: XCTestCase {
     @MainActor func testAnonymousCommitFailureRestoresPreviousCredentialAndMode() async throws {
         let name = "source-auth-rollback-" + UUID().uuidString, storage = FailingSourceStore()
         let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
-        let deployment = DeploymentStore(defaults: defaults, arguments: [], storageBudgetBytes: 10_000)
+        let budget = try PropertyListSerialization.data(fromPropertyList: defaults.dictionaryRepresentation(), format: .binary, options: 0).count + 10_000
+        let deployment = DeploymentStore(defaults: defaults, arguments: [], storageBudgetBytes: budget)
         XCTAssertTrue(deployment.apply(try DeploymentConfiguration.sample.encoded()))
         let coordinator = SourceConnectionCoordinator(store: storage)
         let created = await coordinator.create(try SourceCredential(method: .bearer, secret: "synthetic"), origin: URL(string: "https://dashboard.example.invalid")!, remember: true, deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
         let reference = try XCTUnwrap(created)
-        storage.afterDelete = { defaults.set(Data(repeating: 1, count: 20_000), forKey: "simulated-other-window-write") }
+        storage.afterDelete = { defaults.set(Data(repeating: 1, count: budget + 10_000), forKey: "simulated-other-window-write") }
         assertFalse(await coordinator.useAnonymous(reference, deployment: deployment, expectedGeneration: deployment.generation))
         XCTAssertNotNil(storage.memory.load(reference)); XCTAssertEqual(deployment.configuration.boardAuthorization, reference)
         let state = try await coordinator.state(reference); XCTAssertEqual(state, .remembered)
+    }
+    @MainActor private func assertReplacementCredential(_ reference: SourceAuthorizationReference, credential: SourceCredential,
+                                                        remember: Bool, coordinator: SourceConnectionCoordinator,
+                                                        storage: FailingSourceStore, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let state = try await coordinator.state(reference)
+        XCTAssertEqual(state, remember ? .remembered : .sessionOnly, file: file, line: line)
+        let header = try? await coordinator.authorization.header(for: reference.origin, reference: reference)
+        XCTAssertEqual(header, credential.header, file: file, line: line)
+        XCTAssertEqual(storage.memory.load(reference)?.header, remember ? credential.header : nil, file: file, line: line)
+        let relaunched = SourceConnectionCoordinator(store: storage)
+        let relaunchedState = try await relaunched.state(reference)
+        XCTAssertEqual(relaunchedState, remember ? .remembered : .missing, file: file, line: line)
+        if remember {
+            let relaunchedHeader = try? await relaunched.authorization.header(for: reference.origin, reference: reference)
+            XCTAssertEqual(relaunchedHeader, credential.header, file: file, line: line)
+        }
+    }
+    @MainActor func testReplacementStorageGrowthRestoresCredentialAndRememberMode() async throws {
+        for remember in [true, false] {
+            let name = "source-auth-replacement-budget-" + UUID().uuidString, storage = FailingSourceStore()
+            let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+            let budget = try PropertyListSerialization.data(fromPropertyList: defaults.dictionaryRepresentation(), format: .binary, options: 0).count + 10_000
+            let deployment = DeploymentStore(defaults: defaults, arguments: [], storageBudgetBytes: budget)
+            XCTAssertTrue(deployment.apply(try DeploymentConfiguration.sample.encoded()))
+            let coordinator = SourceConnectionCoordinator(store: storage)
+            let credential = try SourceCredential(method: .bearer, secret: "synthetic-replacement-budget")
+            let created = await coordinator.create(credential, origin: URL(string: "https://dashboard.example.invalid")!, remember: remember,
+                                                   deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
+            let reference = try XCTUnwrap(created), original = deployment.configuration
+            let saved = defaults.data(forKey: DeploymentStore.storageKey)
+            storage.afterDelete = { defaults.set(Data(repeating: 1, count: budget + 10_000), forKey: "simulated-other-window-write") }
+            assertFalse(await coordinator.replaceDeployment(try DeploymentConfiguration.empty.encoded(), deployment: deployment, expectedGeneration: deployment.generation))
+            XCTAssertEqual(deployment.configuration, original)
+            XCTAssertEqual(defaults.data(forKey: DeploymentStore.storageKey), saved)
+            XCTAssertEqual(DeploymentStore(defaults: defaults, arguments: []).configuration.boardAuthorization, reference)
+            try await assertReplacementCredential(reference, credential: credential, remember: remember, coordinator: coordinator, storage: storage)
+        }
+    }
+    @MainActor func testReplacementConcurrentWriteRestoresCredentialWithoutOverwritingNewSources() async throws {
+        for remember in [true, false] {
+            let name = "source-auth-replacement-conflict-" + UUID().uuidString, storage = FailingSourceStore()
+            let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+            let deployment = DeploymentStore(defaults: defaults, arguments: [])
+            XCTAssertTrue(deployment.apply(try DeploymentConfiguration.sample.encoded()))
+            let coordinator = SourceConnectionCoordinator(store: storage)
+            let credential = try SourceCredential(method: .bearer, secret: "synthetic-replacement-conflict")
+            let created = await coordinator.create(credential, origin: URL(string: "https://dashboard.example.invalid")!, remember: remember,
+                                                   deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
+            let reference = try XCTUnwrap(created), original = deployment.configuration
+            var newer = original
+            newer.sources[0].title = "Synthetic concurrent source edit"
+            let newerData = try newer.encoded()
+            storage.afterDelete = { defaults.set(newerData, forKey: DeploymentStore.storageKey) }
+            assertFalse(await coordinator.replaceDeployment(try DeploymentConfiguration.empty.encoded(), deployment: deployment, expectedGeneration: deployment.generation))
+            XCTAssertEqual(deployment.configuration, original)
+            XCTAssertEqual(defaults.data(forKey: DeploymentStore.storageKey), newerData)
+            XCTAssertEqual(DeploymentStore(defaults: defaults, arguments: []).configuration, newer)
+            try await assertReplacementCredential(reference, credential: credential, remember: remember, coordinator: coordinator, storage: storage)
+        }
+    }
+    @MainActor func testReplacementSecondDeletionFailureRestoresAllCredentialModes() async throws {
+        let name = "source-auth-replacement-second-delete-" + UUID().uuidString, storage = FailingSourceStore()
+        let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+        let deployment = DeploymentStore(defaults: defaults, arguments: [])
+        XCTAssertTrue(deployment.apply(try DeploymentConfiguration.sample.encoded()))
+        let coordinator = SourceConnectionCoordinator(store: storage)
+        let rememberedCredential = try SourceCredential(method: .bearer, secret: "synthetic-remembered-replacement")
+        let sessionCredential = try SourceCredential(method: .bearer, secret: "synthetic-session-replacement")
+        let rememberedCreated = await coordinator.create(rememberedCredential, origin: URL(string: "https://dashboard.example.invalid")!, remember: true,
+                                                         deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
+        let sessionCreated = await coordinator.create(sessionCredential, origin: URL(string: "https://dashboard.example.invalid")!, remember: false,
+                                                      deployment: deployment, board: false, sourceIDs: [OperationalSource.sampleStats.id], expectedGeneration: deployment.generation)
+        let remembered = try XCTUnwrap(rememberedCreated), session = try XCTUnwrap(sessionCreated)
+        let original = deployment.configuration, saved = defaults.data(forKey: DeploymentStore.storageKey)
+        storage.deleteAttempts = 0; storage.failDeleteOnAttempt = 2
+        assertFalse(await coordinator.replaceDeployment(try DeploymentConfiguration.empty.encoded(), deployment: deployment, expectedGeneration: deployment.generation))
+        XCTAssertGreaterThanOrEqual(storage.deleteAttempts, 2)
+        XCTAssertEqual(deployment.configuration, original)
+        XCTAssertEqual(defaults.data(forKey: DeploymentStore.storageKey), saved)
+        XCTAssertEqual(DeploymentStore(defaults: defaults, arguments: []).configuration, original)
+        try await assertReplacementCredential(remembered, credential: rememberedCredential, remember: true, coordinator: coordinator, storage: storage)
+        try await assertReplacementCredential(session, credential: sessionCredential, remember: false, coordinator: coordinator, storage: storage)
+    }
+    @MainActor func testReplacementFirstDeletionFailureDoesNotLeaveCredentialForgotten() async throws {
+        for remember in [true, false] {
+            let name = "source-auth-replacement-first-delete-" + UUID().uuidString, storage = FailingSourceStore()
+            let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+            let deployment = DeploymentStore(defaults: defaults, arguments: [])
+            XCTAssertTrue(deployment.apply(try DeploymentConfiguration.sample.encoded()))
+            let coordinator = SourceConnectionCoordinator(store: storage)
+            let credential = try SourceCredential(method: .bearer, secret: "synthetic-replacement-first-delete")
+            let created = await coordinator.create(credential, origin: URL(string: "https://dashboard.example.invalid")!, remember: remember,
+                                                   deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
+            let reference = try XCTUnwrap(created), original = deployment.configuration
+            let saved = defaults.data(forKey: DeploymentStore.storageKey)
+            storage.deleteAttempts = 0; storage.failDeleteOnAttempt = 1
+            assertFalse(await coordinator.replaceDeployment(try DeploymentConfiguration.empty.encoded(), deployment: deployment, expectedGeneration: deployment.generation))
+            XCTAssertEqual(deployment.configuration, original)
+            XCTAssertEqual(defaults.data(forKey: DeploymentStore.storageKey), saved)
+            XCTAssertEqual(DeploymentStore(defaults: defaults, arguments: []).configuration, original)
+            try await assertReplacementCredential(reference, credential: credential, remember: remember, coordinator: coordinator, storage: storage)
+        }
+    }
+    @MainActor func testReplacementReportsCredentialRecoveryFailure() async throws {
+        let name = "source-auth-replacement-recovery-" + UUID().uuidString, storage = FailingSourceStore()
+        let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+        let deployment = DeploymentStore(defaults: defaults, arguments: [])
+        XCTAssertTrue(deployment.apply(try DeploymentConfiguration.sample.encoded()))
+        let coordinator = SourceConnectionCoordinator(store: storage)
+        let created = await coordinator.create(try SourceCredential(method: .bearer, secret: "synthetic-recovery"),
+            origin: URL(string: "https://dashboard.example.invalid")!, remember: true,
+            deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
+        let reference = try XCTUnwrap(created), original = deployment.configuration
+        var newer = original; newer.sources[0].title = "Concurrent source edit"
+        let newerData = try newer.encoded()
+        storage.afterDelete = { defaults.set(newerData, forKey: DeploymentStore.storageKey); storage.failSave = true }
+        assertFalse(await coordinator.replaceDeployment(try DeploymentConfiguration.empty.encoded(), deployment: deployment, expectedGeneration: deployment.generation))
+        XCTAssertEqual(deployment.configuration, original)
+        XCTAssertEqual(defaults.data(forKey: DeploymentStore.storageKey), newerData)
+        XCTAssertTrue(coordinator.error?.contains("previous credentials could not be restored") == true)
+        XCTAssertNil(storage.memory.load(reference))
+        let state = try await coordinator.state(reference); XCTAssertEqual(state, .missing)
     }
     @MainActor func testRememberPreferenceMovesExistingSecretWithoutRedisplayingIt() async throws {
         let storage = FailingSourceStore(), coordinator = SourceConnectionCoordinator(store: storage)

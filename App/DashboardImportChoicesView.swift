@@ -53,23 +53,24 @@ struct DashboardImportChoicesView: View {
                 Text("Only unique source matches are automatic. New cards stay unselected. Choose how to handle unmatched items; Keep existing reconnects a saved card.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(baseline.cards, id: \.id) { entity in
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(entity.card.title ?? entity.id).font(.headline)
-                        if let context = incomingCardContext(entity) { Text(context).font(.caption).foregroundStyle(.secondary) }
-                        Picker("Import decision", selection: cardSelection(entity.id)) {
-                            Text("Match automatically").tag("auto")
-                            Text("Leave out").tag("skip")
-                            Text("Add new card").tag("new")
-                            ForEach(original.configuration.cards) { card in
-                                Text(existingCardLabel(card)).tag("retain:" + card.id)
-                            }
-                        }.accessibilityIdentifier("import-card-choice-\(entity.id)")
-                            .accessibilityLabel(Text("Import decision for \(entity.card.title ?? entity.id)" + (incomingCardContext(entity).map { ", " + $0 } ?? "")))
-                        if cardSelections[entity.id] == "new", mode == 1, original.configuration.sections != nil {
-                            Picker("Destination section", selection: destination(entity.id)) {
-                                Text("Choose a section").tag("")
-                                ForEach(original.configuration.orderedSections) { section in Text(existingSectionLabel(section)).tag(section.id) }
-                            }
+                    Picker(selection: cardSelection(entity.id)) {
+                        Text("Match automatically").tag("auto")
+                        Text("Leave out").tag("skip")
+                        Text("Add new card").tag("new")
+                        ForEach(original.configuration.cards) { card in
+                            Text(existingCardLabel(card)).tag("retain:" + card.id)
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(entity.card.title ?? entity.id).font(.headline)
+                            if let context = incomingCardContext(entity) { Text(context).font(.caption) }
+                        }
+                    }.accessibilityIdentifier("import-card-choice-\(entity.id)")
+                        .accessibilityLabel(Text("Import decision for \(entity.card.title ?? entity.id)" + (incomingCardContext(entity).map { ", " + $0 } ?? "")))
+                    if cardSelections[entity.id] == "new", mode == 1, original.configuration.sections != nil {
+                        Picker("Destination section", selection: destination(entity.id)) {
+                            Text("Choose a section").tag("")
+                            ForEach(original.configuration.orderedSections) { section in Text(existingSectionLabel(section)).tag(section.id) }
                         }
                     }
                 }

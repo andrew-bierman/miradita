@@ -65,4 +65,3 @@ struct HostMetricVisibilityView: View {
         if let data = try? config.encoded() { store.apply(data) }
     }
 }
-
