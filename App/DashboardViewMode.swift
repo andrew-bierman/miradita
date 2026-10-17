@@ -90,6 +90,7 @@ private struct NativeDashboardMode: ViewModifier {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button("Settings", systemImage: "gearshape", action: openSettings)
+                            .labelStyle(.iconOnly)
                             .accessibilityLabel("Settings")
                             .accessibilityIdentifier("dashboard-settings-open")
                     }

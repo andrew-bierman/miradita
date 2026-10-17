@@ -41,7 +41,14 @@ final class ViewModeUITests: XCTestCase {
         let card = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch
         let originalFrame = card.frame
 
-        try openSettings(app)
+        XCUIRemote.shared.press(.menu)
+        let settings = app.buttons["dashboard-settings-open"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        try focus(settings)
+        XCTAssertEqual(settings.label, "Settings", "The gear-only control keeps its accessible name")
+        capture(app, "Synthetic Edit with focused Settings gear")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["settings-refresh"].exists)
         XCTAssertTrue(app.buttons["settings-connection"].exists)
         XCTAssertFalse(app.buttons["settings-developer"].exists,
@@ -49,6 +56,21 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertLessThan(app.buttons["settings-close"].frame.width, app.frame.width / 2,
                           "Done must remain a scoped header control")
         capture(app, "Synthetic scoped Settings header")
+        let demo = app.buttons["settings-demo"]
+        try select(demo)
+        let demoScreen = app.descendants(matching: .any).matching(identifier: "healthy-demo-screen").firstMatch
+        XCTAssertTrue(demoScreen.waitForExistence(timeout: 5))
+        let back = app.buttons["healthy-demo-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.label, "Back to Settings", "The label names the destination actually revealed")
+        try focus(back)
+        capture(app, "Synthetic demo with focused Back to Settings")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(demoScreen.wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.isFocused(demo) }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+        capture(app, "Synthetic demo returned to Settings")
         try select(app.buttons["settings-close"])
         XCTAssertTrue(app.buttons["dashboard-edit-done"].waitForExistence(timeout: 5))
         try select(app.buttons["dashboard-edit-done"])

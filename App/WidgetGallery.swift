@@ -77,7 +77,7 @@ struct HealthyDemoView: View {
                         #endif
                     }
                 }
-                Button("Back to dashboard") { dismiss() }.accessibilityIdentifier("healthy-demo-back")
+                Button("Back to Settings") { dismiss() }.accessibilityIdentifier("healthy-demo-back")
             }.padding(DashboardStyle.pagePadding)
         }
         .background(GeometryReader { geometry in
