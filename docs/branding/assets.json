@@ -206,7 +206,6 @@
     {
       "path": "WatchApp/Assets.xcassets/PerchWatch.appiconset",
       "kind": "appiconset",
-      "enabled": false,
       "images": [
         {
           "filename": "Miradita-1024.png",
@@ -218,20 +217,19 @@
       ]
     },
     {
-      "path": "VisionApp/Assets.xcassets/PerchVision.solidimagestack",
+      "path": "docs/branding/prepared/PerchVision.solidimagestack",
       "kind": "stack",
-      "enabled": false,
       "size": [
-        1024,
-        1024
+        512,
+        512
       ],
       "scales": [
-        1
+        2
       ],
       "idiom": "vision",
       "composition": "vision",
       "layer_extension": "solidimagestacklayer",
-      "scale_field": false,
+      "scale_field": true,
       "layers": [
         {
           "name": "bird",

@@ -62,8 +62,12 @@ catalog filename references. Generated PNGs and JSON contain no timestamps.
   scales uniformly and stays centered; landscape canvases never stretch it.
 - Mac retains the approved rounded background tile, inset on a transparent canvas.
 - The contact sheet's circular watch/vision masks are review aids. They are not
-  baked into catalog PNGs. Companion catalog definitions remain disabled until
-  their installed asset compiler schema has been verified.
+  baked into catalog PNGs. Watch artwork uses the verified single-size 1024
+  appiconset and is integrated only in the watch target. Vision artwork is
+  generated at `prepared/PerchVision.solidimagestack`, outside target source
+  membership: three 1024-pixel layers tagged 2x for a 512-point icon. It remains
+  prepared artwork, not a qualified app icon, because this Mac has no visionOS
+  simulator runtime. The vision target is unchanged.
 - Top Shelf uses the same identity on standard and wide opaque plum canvases.
   It adds no unapproved marketing copy or interface screenshots.
 

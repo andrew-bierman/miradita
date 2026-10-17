@@ -114,6 +114,54 @@ class BrandAssetTests(unittest.TestCase):
         transform = next(element.attrib['transform'] for element in root if 'transform' in element.attrib)
         self.assertRegex(transform, r'scale\([0-9.]+\)$')
 
+    def test_checked_in_catalog_images_have_dimensions_alpha_and_resolvable_references(self):
+        self.assertEqual(branding.validate(self.manifest, ROOT), [])
+        mobile = ROOT / 'App/Assets.xcassets/PerchMobile.appiconset/Perch-1024.png'
+        watch = ROOT / 'WatchApp/Assets.xcassets/PerchWatch.appiconset/Miradita-1024.png'
+        for path in (mobile, watch):
+            with self.subTest(path=path), Image.open(path) as image:
+                self.assertEqual(image.size, (1024, 1024))
+                self.assertEqual(image.mode, 'RGB')
+        mac = ROOT / 'App/Assets.xcassets/PerchMac.appiconset/Perch-512@2x.png'
+        with Image.open(mac) as image:
+            self.assertEqual(image.size, (1024, 1024))
+            self.assertEqual(image.getpixel((0, 0))[3], 0)
+            self.assertEqual(image.getpixel((512, 512))[3], 255)
+
+    def test_tv_layers_keep_front_to_back_order_and_registration_at_both_scales(self):
+        catalog = ROOT / 'App/Assets.xcassets/PerchTV.brandassets'
+        expected = ['bird.imagestacklayer', 'perch.imagestacklayer', 'background.imagestacklayer']
+        for name in ('App Icon', 'App Store Icon'):
+            stack = catalog / (name + '.imagestack')
+            contents = json.loads((stack / 'Contents.json').read_text())
+            self.assertEqual([layer['filename'] for layer in contents['layers']], expected)
+        stack = catalog / 'App Icon.imagestack'
+        for name in ('bird', 'perch'):
+            bounds = []
+            for scale in (1, 2):
+                path = stack / f'{name}.imagestacklayer/Content.imageset/{name}@{scale}x.png'
+                with Image.open(path) as image:
+                    self.assertEqual(image.size, (400 * scale, 240 * scale))
+                    bounds.append(tuple(value / scale for value in image.getchannel('A').getbbox()))
+            # Antialiasing may move an edge by one pixel; the artwork must not shift.
+            for first, second in zip(*bounds):
+                self.assertLessEqual(abs(first - second), 1)
+
+    def test_prepared_vision_layers_are_1024_pixels_and_outside_app_membership(self):
+        stack = ROOT / 'docs/branding/prepared/PerchVision.solidimagestack'
+        layers = json.loads((stack / 'Contents.json').read_text())['layers']
+        self.assertEqual([layer['filename'] for layer in layers], [
+            'bird.solidimagestacklayer', 'perch.solidimagestacklayer', 'background.solidimagestacklayer',
+        ])
+        for layer in layers:
+            imageset = stack / layer['filename'] / 'Content.imageset'
+            slot = json.loads((imageset / 'Contents.json').read_text())['images'][0]
+            self.assertEqual((slot['idiom'], slot['scale']), ('vision', '2x'))
+            with Image.open(imageset / slot['filename']) as image:
+                self.assertEqual(image.size, (1024, 1024))
+        project = (ROOT / 'Miradita.xcodeproj/project.pbxproj').read_text()
+        self.assertNotIn('PerchVision', project)
+
 
 if __name__ == '__main__':
     unittest.main()

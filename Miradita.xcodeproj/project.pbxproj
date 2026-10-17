@@ -45,6 +45,7 @@
 		124CC15BD8183D3280894636 /* HostMetricChartCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2922299A52B9ABDD9940C336 /* HostMetricChartCatalog.swift */; };
 		1293FB7E27188DD723024041 /* DashboardTitleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7167383A4E8390D0A35AE453 /* DashboardTitleEditor.swift */; };
 		12A6347D2151BAFE04E8A440 /* DashboardCardSourceChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9A2960C48EFD9C31100EECF /* DashboardCardSourceChoice.swift */; };
+		13D2DA7DCFC7CEAC971C0ABB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1AB5AA43B1CE91F56DD3B71A /* Assets.xcassets */; };
 		13F2CE72BBEA4B04093F8E54 /* CardFieldSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F48E1D35AA23A7CD71D68AF /* CardFieldSelection.swift */; };
 		14B9BD5CE5D0809AB1069785 /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F53A1D8A9CF591E1236DCF89 /* DashboardConfiguration.swift */; };
 		14D156704D5D048C78A00FA5 /* DashboardLayoutDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F40E4CDDC6C7BD52AD44FE7 /* DashboardLayoutDraft.swift */; };
@@ -433,6 +434,7 @@
 		0F48E1D35AA23A7CD71D68AF /* CardFieldSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFieldSelection.swift; sourceTree = "<group>"; };
 		160E6CFA1AE74B4134EA61BE /* SourceAuthorization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceAuthorization.swift; sourceTree = "<group>"; };
 		1629939439BB9D9B3AA41B84 /* DashboardEditingCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardEditingCard.swift; sourceTree = "<group>"; };
+		1AB5AA43B1CE91F56DD3B71A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1BB8946AC8CBC53569D3877F /* DeploymentConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeploymentConfiguration.swift; sourceTree = "<group>"; };
 		1CAFF25D6FACFBAF7622D674 /* ObservedTimeSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservedTimeSeries.swift; sourceTree = "<group>"; };
 		1E746BF4F620EFB59E58FED1 /* SourceFieldsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceFieldsEditor.swift; sourceTree = "<group>"; };
@@ -572,6 +574,7 @@
 		4E59634D3BAD59418835C7B2 /* WatchApp */ = {
 			isa = PBXGroup;
 			children = (
+				1AB5AA43B1CE91F56DD3B71A /* Assets.xcassets */,
 				780575280FA0707E7D0B0D7E /* MiraditaWatchApp.swift */,
 			);
 			path = WatchApp;
@@ -966,6 +969,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				13D2DA7DCFC7CEAC971C0ABB /* Assets.xcassets in Resources */,
 				B87144A6D0EE6460B2B413BF /* Localizable.xcstrings in Resources */,
 				671E0424E6865BA006F2A5B7 /* PrivacyInfo.xcprivacy in Resources */,
 			);
@@ -1455,7 +1459,7 @@
 		0DC77121733BC3C9D80BCFDB /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchWatch;
 				INFOPLIST_FILE = WatchApp/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
 				SDKROOT = watchos;
@@ -1563,7 +1567,7 @@
 		49F183AD46C8F615CBCC8C5F /* CloudDebug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchWatch;
 				INFOPLIST_FILE = WatchApp/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
 				SDKROOT = watchos;
@@ -1998,7 +2002,7 @@
 		A58431E429B94859D997DED9 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchWatch;
 				INFOPLIST_FILE = WatchApp/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
 				SDKROOT = watchos;
@@ -2110,7 +2114,7 @@
 		ABC039A715B6DE46BCF34556 /* CloudRelease */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = PerchWatch;
 				INFOPLIST_FILE = WatchApp/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelWatch;
 				SDKROOT = watchos;
