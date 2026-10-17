@@ -1,6 +1,6 @@
 # Xcode Cloud for tvOS
 
-`MiraditaCloud` is the shared scheme for the first native cloud build and test lane. Existing GitHub checks continue to cover the Swift packages, Worker contracts and runtime, and unsigned Release compilation.
+`MiraditaCloud` is the shared scheme for the first native cloud build and test lane. The sanitized release repository is private on GitHub; Cloud access must be limited to that repository. Existing GitHub checks continue to cover the Swift packages, Worker contracts and runtime, and unsigned Release compilation.
 
 ## Source configuration
 
@@ -16,7 +16,7 @@ The focused test imports synthetic data on a disposable DEBUG simulator and chec
 
 After the reviewed source revision is pushed:
 
-1. Open the public repository's Xcode project and select `MiraditaCloud`. Use Reports → Cloud → Get Started.
+1. Open the release repository's Xcode project and select `MiraditaCloud`. Use Reports → Cloud → Get Started.
 2. Select the tvOS product with the production identifier above, under the confirmed publisher and existing Miradita App Store Connect record. Do not create another app record.
 3. Connect only the Miradita repository through the supported source-provider flow. Stop if an agreement, additional credentials, broader repository access or paid upgrade is required.
 4. Configure a manual workflow with **Build and Test** actions on one supported tvOS simulator. Pin the available released Xcode/macOS versions and record the chosen simulator runtime. The test action must use `MiraditaCloud` and its focused test plan.
