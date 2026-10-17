@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-               BuildableName = "BeszelTV.app"
-               BlueprintName = "BeszelTV"
-               ReferencedContainer = "container:BeszelTV.xcodeproj">
+               BlueprintIdentifier = "DBEB5D30EDB9CC9AA16B5F7A"
+               BuildableName = "MiraditaMobile.app"
+               BlueprintName = "MiraditaMobile"
+               ReferencedContainer = "container:Miradita.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-            BuildableName = "BeszelTV.app"
-            BlueprintName = "BeszelTV"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "DBEB5D30EDB9CC9AA16B5F7A"
+            BuildableName = "MiraditaMobile.app"
+            BlueprintName = "MiraditaMobile"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -44,10 +44,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "2CBD6CF2AFF170D8FDBDE47E"
-               BuildableName = "BeszelTVUITests.xctest"
-               BlueprintName = "BeszelTVUITests"
-               ReferencedContainer = "container:BeszelTV.xcodeproj">
+               BlueprintIdentifier = "414647910581C91C5640C544"
+               BuildableName = "MiraditaMobileUITests.xctest"
+               BlueprintName = "MiraditaMobileUITests"
+               ReferencedContainer = "container:Miradita.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -68,10 +68,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-            BuildableName = "BeszelTV.app"
-            BlueprintName = "BeszelTV"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "DBEB5D30EDB9CC9AA16B5F7A"
+            BuildableName = "MiraditaMobile.app"
+            BlueprintName = "MiraditaMobile"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -85,10 +85,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-            BuildableName = "BeszelTV.app"
-            BlueprintName = "BeszelTV"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "DBEB5D30EDB9CC9AA16B5F7A"
+            BuildableName = "MiraditaMobile.app"
+            BlueprintName = "MiraditaMobile"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

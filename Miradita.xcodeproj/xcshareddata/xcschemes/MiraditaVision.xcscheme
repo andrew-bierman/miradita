@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "16AD1022614BECA46609DD47"
-               BuildableName = "BeszelMac.app"
-               BlueprintName = "BeszelMac"
-               ReferencedContainer = "container:BeszelTV.xcodeproj">
+               BlueprintIdentifier = "CF6C845E738FEDCA84033AB7"
+               BuildableName = "MiraditaVision.app"
+               BlueprintName = "MiraditaVision"
+               ReferencedContainer = "container:Miradita.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -28,41 +28,18 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
-      codeCoverageEnabled = "YES"
-      onlyGenerateCoverageForSpecifiedTargets = "YES">
+      onlyGenerateCoverageForSpecifiedTargets = "NO">
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "16AD1022614BECA46609DD47"
-            BuildableName = "BeszelMac.app"
-            BlueprintName = "BeszelMac"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "CF6C845E738FEDCA84033AB7"
+            BuildableName = "MiraditaVision.app"
+            BlueprintName = "MiraditaVision"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "D8DCDCA0781CD7B2CAF62422"
-               BuildableName = "BeszelMacUITests.xctest"
-               BlueprintName = "BeszelMacUITests"
-               ReferencedContainer = "container:BeszelTV.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
-      <CommandLineArguments>
-      </CommandLineArguments>
-      <CodeCoverageTargets>
-         <BuildableReference
-            BuildableIdentifier = "primary"
-            BlueprintIdentifier = "16AD1022614BECA46609DD47"
-            BuildableName = "BeszelMac.app"
-            BlueprintName = "BeszelMac"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
-         </BuildableReference>
-      </CodeCoverageTargets>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -78,10 +55,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "16AD1022614BECA46609DD47"
-            BuildableName = "BeszelMac.app"
-            BlueprintName = "BeszelMac"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "CF6C845E738FEDCA84033AB7"
+            BuildableName = "MiraditaVision.app"
+            BlueprintName = "MiraditaVision"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -95,10 +72,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "16AD1022614BECA46609DD47"
-            BuildableName = "BeszelMac.app"
-            BlueprintName = "BeszelMac"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "CF6C845E738FEDCA84033AB7"
+            BuildableName = "MiraditaVision.app"
+            BlueprintName = "MiraditaVision"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

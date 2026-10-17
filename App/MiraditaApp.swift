@@ -4,7 +4,7 @@ import Darwin
 import SwiftUI
 import Charts
 
-@main struct BeszelTVApp: App {
+@main struct MiraditaApp: App {
     @State private var sourceConnections = SourceConnectionCoordinator()
     @State private var deployment = DeploymentStore()
     @State private var configuration = ConfigurationStore()

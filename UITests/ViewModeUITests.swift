@@ -380,7 +380,7 @@ final class ViewModeUITests: XCTestCase {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false
         let board = #"{"version":1,"title":"Synthetic visual acceptance","columns":4,"cards":[{"id":"library","type":"statistics","title":"Library","density":"compact","size":"small","binding":{"source":"demo:audiobookshelf"}},{"id":"host","type":"hosts","density":"compact","size":"medium","binding":{"source":"beszel","hostId":"fixture-0"}},{"id":"history","type":"hostChart","density":"compact","size":"small","binding":{"source":"beszel","hostId":"fixture-1"},"chart":{"seriesID":"cpu","style":"line"}}]}"#
-        for appearance in ProcessInfo.processInfo.environment["BESZELTV_ACCEPTANCE_APPEARANCE"].map({ [$0] }) ?? ["light", "dark"] {
+        for appearance in ProcessInfo.processInfo.environment["MIRADITA_ACCEPTANCE_APPEARANCE"].map({ [$0] }) ?? ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = ["--release-capabilities", "--screenshot-appearance", appearance,
                 "--dashboard-json", board, "--deployment-json", #"{"version":1,"sources":[]}"#,

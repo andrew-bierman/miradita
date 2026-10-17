@@ -15,42 +15,57 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-               BuildableName = "BeszelTV.app"
-               BlueprintName = "BeszelTV"
-               ReferencedContainer = "container:BeszelTV.xcodeproj">
+               BlueprintIdentifier = "ED263C3ED10CFE5FC07608F1"
+               BuildableName = "MiraditaWatch.app"
+               BlueprintName = "MiraditaWatch"
+               ReferencedContainer = "container:Miradita.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
-      buildConfiguration = "CloudDebug"
+      buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
-      onlyGenerateCoverageForSpecifiedTargets = "NO">
-      <TestPlans>
-         <TestPlanReference
-            default = "YES"
-            reference = "container:UITests/MiraditaCloud.xctestplan">
-         </TestPlanReference>
-      </TestPlans>
+      codeCoverageEnabled = "YES"
+      onlyGenerateCoverageForSpecifiedTargets = "YES">
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-            BuildableName = "BeszelTV.app"
-            BlueprintName = "BeszelTV"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "ED263C3ED10CFE5FC07608F1"
+            BuildableName = "MiraditaWatch.app"
+            BlueprintName = "MiraditaWatch"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "387FBEC0C6769D522201D9CA"
+               BuildableName = "MiraditaWatchUITests.xctest"
+               BlueprintName = "MiraditaWatchUITests"
+               ReferencedContainer = "container:Miradita.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>
+      <CodeCoverageTargets>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "ED263C3ED10CFE5FC07608F1"
+            BuildableName = "MiraditaWatch.app"
+            BlueprintName = "MiraditaWatch"
+            ReferencedContainer = "container:Miradita.xcodeproj">
+         </BuildableReference>
+      </CodeCoverageTargets>
    </TestAction>
    <LaunchAction
-      buildConfiguration = "CloudDebug"
+      buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       launchStyle = "0"
@@ -63,17 +78,15 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-            BuildableName = "BeszelTV.app"
-            BlueprintName = "BeszelTV"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "ED263C3ED10CFE5FC07608F1"
+            BuildableName = "MiraditaWatch.app"
+            BlueprintName = "MiraditaWatch"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <CommandLineArguments>
-      </CommandLineArguments>
    </LaunchAction>
    <ProfileAction
-      buildConfiguration = "CloudRelease"
+      buildConfiguration = "Release"
       shouldUseLaunchSchemeArgsEnv = "YES"
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
@@ -82,20 +95,18 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9E6E00D0CF98D9F3DB39F1FA"
-            BuildableName = "BeszelTV.app"
-            BlueprintName = "BeszelTV"
-            ReferencedContainer = "container:BeszelTV.xcodeproj">
+            BlueprintIdentifier = "ED263C3ED10CFE5FC07608F1"
+            BuildableName = "MiraditaWatch.app"
+            BlueprintName = "MiraditaWatch"
+            ReferencedContainer = "container:Miradita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <CommandLineArguments>
-      </CommandLineArguments>
    </ProfileAction>
    <AnalyzeAction
-      buildConfiguration = "CloudDebug">
+      buildConfiguration = "Debug">
    </AnalyzeAction>
    <ArchiveAction
-      buildConfiguration = "CloudRelease"
+      buildConfiguration = "Release"
       revealArchiveInOrganizer = "YES">
    </ArchiveAction>
 </Scheme>

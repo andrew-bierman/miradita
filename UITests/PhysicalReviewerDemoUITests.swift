@@ -6,7 +6,7 @@ final class PhysicalReviewerDemoUITests: XCTestCase {
         #if targetEnvironment(simulator) || DEBUG
         throw XCTSkip("Normal Release physical acceptance only")
         #else
-        guard ProcessInfo.processInfo.environment["BESZELTV_PHYSICAL_REVIEWER_DEMO"] == "1" else {
+        guard ProcessInfo.processInfo.environment["MIRADITA_PHYSICAL_REVIEWER_DEMO"] == "1" else {
             throw XCTSkip("Explicit physical reviewer demo acceptance required")
         }
         continueAfterFailure = false

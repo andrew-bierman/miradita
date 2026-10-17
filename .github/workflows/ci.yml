@@ -64,7 +64,7 @@ jobs:
           coverage_report_path="$(swift test --show-codecov-path --scratch-path .build/package-tests --cache-path .build/package-cache)"
           cp "$coverage_report_path" .build/package-codecov.json
       - name: Unsigned tvOS Release build
-        run: xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Preserve synthetic package evidence
         if: always()
         uses: actions/upload-artifact@v4

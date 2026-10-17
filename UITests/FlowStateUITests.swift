@@ -4,7 +4,7 @@ final class FlowStateUITests: XCTestCase {
     @MainActor func testLoadingOfflineAndRecovery() async throws {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false
-        guard ProcessInfo.processInfo.environment["BESZELTV_DISPOSABLE_SIMULATOR"] == "1",
+        guard ProcessInfo.processInfo.environment["MIRADITA_DISPOSABLE_SIMULATOR"] == "1",
               let origin = ProcessInfo.processInfo.environment["FLOW_FIXTURE_ORIGIN"],
               let url = URL(string: origin), url.scheme == "http", url.host == "127.0.0.1", url.port != nil else {
             throw XCTSkip("Requires an explicitly opted-in disposable simulator and isolated loopback flow fixture")

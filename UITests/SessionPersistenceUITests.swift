@@ -5,8 +5,8 @@ final class SessionPersistenceUITests: XCTestCase {
     @MainActor
     func testRememberRelaunchAndForgetWithLoopbackFixture() async throws {
         let environment = ProcessInfo.processInfo.environment
-        guard environment["BESZELTV_SESSION_FIXTURE"] == "1",
-              let origin = environment["BESZELTV_SESSION_FIXTURE_ORIGIN"],
+        guard environment["MIRADITA_SESSION_FIXTURE"] == "1",
+              let origin = environment["MIRADITA_SESSION_FIXTURE_ORIGIN"],
               let components = URLComponents(string: origin),
               components.scheme == "http", components.host == "127.0.0.1",
               let port = components.port, (1...65535).contains(port),
@@ -69,7 +69,7 @@ final class SessionPersistenceUITests: XCTestCase {
         let firstSystems = signedIn["systems_200", default: 0]
         XCTAssertGreaterThan(firstSystems, 0)
 
-        if environment["BESZELTV_REFRESH_LAYOUT_CHECK"] == "1" {
+        if environment["MIRADITA_REFRESH_LAYOUT_CHECK"] == "1" {
             try Self.checkSettingsRefresh(app, host: app.buttons["host-sessionfixture1"], count: 1)
         }
 
@@ -99,7 +99,7 @@ final class SessionPersistenceUITests: XCTestCase {
         #if targetEnvironment(simulator) && DEBUG
         guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else { throw XCTSkip("Disposable simulator only") }
         #else
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Existing-session physical opt-in only") }
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Existing-session physical opt-in only") }
         #endif
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -165,7 +165,7 @@ final class SessionPersistenceUITests: XCTestCase {
 
     /// Opt-in passive hardware soak. No input, configuration writes or credentials.
     @MainActor func testPhysicalFifteenMinuteViewSoak() throws {
-        guard ProcessInfo.processInfo.environment["BESZELTV_PHYSICAL_SOAK"] == "1" else {
+        guard ProcessInfo.processInfo.environment["MIRADITA_PHYSICAL_SOAK"] == "1" else {
             throw XCTSkip("Explicit serialized physical soak only")
         }
         continueAfterFailure = false
@@ -191,7 +191,7 @@ final class SessionPersistenceUITests: XCTestCase {
         var largestShift: CGFloat = 0
         var capturedShift = false
         func diagnosticCapture(_ name: String) {
-            guard ProcessInfo.processInfo.environment["BESZELTV_SAFE_UI_CAPTURE"] == "1" else { return }
+            guard ProcessInfo.processInfo.environment["MIRADITA_SAFE_UI_CAPTURE"] == "1" else { return }
             let image = XCTAttachment(screenshot: app.screenshot())
             image.name = name; image.lifetime = .keepAlways; add(image)
         }
@@ -236,7 +236,7 @@ final class SessionPersistenceUITests: XCTestCase {
             XCTAssertTrue(advances.allSatisfy { $0 >= 10 }, "Each live host should advance repeatedly during fifteen minutes")
             print("SOAK_COMPLETE seconds=\(Int(ProcessInfo.processInfo.systemUptime - started)) observations=\(observations) sampleChanges=\(advances) maxGeometryShift=\(largestShift)")
         }
-        if ProcessInfo.processInfo.environment["BESZELTV_SAFE_UI_CAPTURE"] == "1" {
+        if ProcessInfo.processInfo.environment["MIRADITA_SAFE_UI_CAPTURE"] == "1" {
             let image = XCTAttachment(screenshot: app.screenshot())
             image.name = "physical-fifteen-minute-final-view"; image.lifetime = .keepAlways; add(image)
         }
@@ -244,7 +244,7 @@ final class SessionPersistenceUITests: XCTestCase {
 
     /// Explicit physical copy acceptance. Only a newly created layout may be deleted.
     @MainActor func testPhysicalDisposableLayoutCopyAndRestore() throws {
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else {
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else {
             throw XCTSkip("Authorized disposable-copy physical acceptance only")
         }
         let app = XCUIApplication()
@@ -320,14 +320,14 @@ final class SessionPersistenceUITests: XCTestCase {
     }
 
     @MainActor func testReleaseCandidateRestoredSessionAndRemoteFlow() throws {
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else {
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else {
             throw XCTSkip("Explicit restored-session acceptance only; no credential intake or configuration writes")
         }
         continueAfterFailure = false
         let app = XCUIApplication()
         let predicate = NSPredicate(format: "identifier BEGINSWITH 'host-' AND NOT identifier BEGINSWITH 'host-fixture-'")
         func capture(_ name: String) {
-            guard ProcessInfo.processInfo.environment["BESZELTV_SAFE_UI_CAPTURE"] == "1" else { return }
+            guard ProcessInfo.processInfo.environment["MIRADITA_SAFE_UI_CAPTURE"] == "1" else { return }
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
         }
@@ -393,7 +393,7 @@ final class SessionPersistenceUITests: XCTestCase {
         #if targetEnvironment(simulator) && DEBUG
         guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else { throw XCTSkip("Disposable simulator only") }
         #else
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Restored-session physical opt-in only") }
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Restored-session physical opt-in only") }
         #endif
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -554,7 +554,7 @@ final class SessionPersistenceUITests: XCTestCase {
         #if targetEnvironment(simulator) && DEBUG
         guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else { throw XCTSkip("Disposable simulator only") }
         #else
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Authorized disposable layout on physical device only") }
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Authorized disposable layout on physical device only") }
         #endif
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -654,7 +654,7 @@ final class SessionPersistenceUITests: XCTestCase {
         #if targetEnvironment(simulator) && DEBUG
         guard ProcessInfo.processInfo.environment["SOURCE_FIELDS_DISPOSABLE_SIMULATOR"] == "1" else { throw XCTSkip("Disposable simulator only") }
         #else
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Authorized restored session only") }
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Authorized restored session only") }
         #endif
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -689,7 +689,7 @@ final class SessionPersistenceUITests: XCTestCase {
     }
 
     @MainActor func testPhysicalCompactHostSummaryDraft() throws {
-        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Authorized restored-session draft only") }
+        guard ProcessInfo.processInfo.environment["MIRADITA_CANDIDATE_RESTORE_ONLY"] == "1" else { throw XCTSkip("Authorized restored-session draft only") }
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
@@ -714,7 +714,7 @@ final class SessionPersistenceUITests: XCTestCase {
     }
 
     @MainActor func testCaptureInstalledViewEditSettings() throws {
-        guard ProcessInfo.processInfo.environment["BESZELTV_SAFE_UI_CAPTURE"] == "1" else {
+        guard ProcessInfo.processInfo.environment["MIRADITA_SAFE_UI_CAPTURE"] == "1" else {
             throw XCTSkip("Requires explicit safe installed-state capture authorization")
         }
         continueAfterFailure = false
@@ -747,13 +747,13 @@ final class SessionPersistenceUITests: XCTestCase {
 
     @MainActor func testRealAccountRemoteSubmitHistoryAndRestoration() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard environment["BESZELTV_REAL_ACCEPTANCE"] == "1" else {
+        guard environment["MIRADITA_REAL_ACCEPTANCE"] == "1" else {
             throw XCTSkip("Requires explicit paired-device acceptance setup and disabled attachments")
         }
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch() // Preserve all personal preferences and source configuration.
-        let restoreOnly = environment["BESZELTV_REAL_RESTORE_ONLY"] == "1"
+        let restoreOnly = environment["MIRADITA_REAL_RESTORE_ONLY"] == "1"
         let hosts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'host-' AND NOT identifier BEGINSWITH 'host-fixture-'"))
         if restoreOnly {
             // Never open sign-in or submit a password in restore-only acceptance.
@@ -779,7 +779,7 @@ final class SessionPersistenceUITests: XCTestCase {
         guard hosts.firstMatch.waitForExistence(timeout: 30) else { throw NSError(domain: "RealAcceptance", code: 5) }
         XCTAssertEqual(hosts.count, 2, "Expected two real computer cards")
         try Self.assertConnectionSummary(app, connected: true)
-        if environment["BESZELTV_SETTINGS_ROUTES_CHECK"] == "1" {
+        if environment["MIRADITA_SETTINGS_ROUTES_CHECK"] == "1" {
             try Self.openSettings(app)
             for (route, destination, close) in [
                 ("settings-sources", "deployment-board-url", "deployment-close"),
@@ -813,7 +813,7 @@ final class SessionPersistenceUITests: XCTestCase {
             try Self.closeSettingsAndView(app)
             print("PHYSICAL_SETTINGS readOnlyRoutes=3 savedSettingsUnmodified=true")
         }
-        if environment["BESZELTV_REAL_REFRESH_CHECK"] == "1" {
+        if environment["MIRADITA_REAL_REFRESH_CHECK"] == "1" {
             let host = hosts.firstMatch
             try Self.checkSettingsRefresh(app, host: host, count: 3)
             focus(host, in: app)
@@ -849,7 +849,7 @@ final class SessionPersistenceUITests: XCTestCase {
         XCTAssertTrue(hosts.firstMatch.waitForExistence(timeout: 30), "Real app Keychain must restore without another credential entry")
         XCTAssertEqual(hosts.count, 2)
         try Self.assertConnectionSummary(app, connected: true)
-        if environment["BESZELTV_REAL_FORGET"] == "1" {
+        if environment["MIRADITA_REAL_FORGET"] == "1" {
             try Self.openSettings(app)
             try Self.confirmForget(app)
             try Self.closeSettingsAndView(app)

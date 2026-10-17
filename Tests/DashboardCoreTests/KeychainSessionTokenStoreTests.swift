@@ -146,7 +146,7 @@ final class KeychainSessionTokenStoreTests: XCTestCase {
     }
     /// Exercises real Security calls only under a fresh, synthetic namespace.
     func testSyntheticSecurityRoundTrip() throws {
-        let service = "invalid.example.beszeltv.test.\(UUID().uuidString)"
+        let service = "invalid.example.miradita.test.\(UUID().uuidString)"
         let store = KeychainSessionTokenStore(service: service)
         var cleanup: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service, kSecAttrSynchronizable as String: false]

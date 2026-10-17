@@ -2,7 +2,7 @@
 """Ephemeral localhost-only Beszel contract fixture. No real credentials or upstreams.
 
 Run explicitly: python3 tools/test-beszel-session-server.py --duration 600
-Read the JSON ready line and pass its origin to TEST_RUNNER_BESZELTV_SESSION_FIXTURE_ORIGIN.
+Read the JSON ready line and pass its origin to TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN.
 The server binds127.0.0.1:0 only, exits after duration or Ctrl-C, and logs only
 route categories/status/counters. Never use a real account/password with it.
 """

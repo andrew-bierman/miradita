@@ -759,7 +759,7 @@ final class DashboardUITests: XCTestCase {
     }
 
     @MainActor func testInstalledHomepagePreviewAndCancel() throws {
-        guard let data = ProcessInfo.processInfo.environment["BESZELTV_HOMEPAGE_PREVIEW_EXPECTATIONS"]?.data(using: .utf8) else {
+        guard let data = ProcessInfo.processInfo.environment["MIRADITA_HOMEPAGE_PREVIEW_EXPECTATIONS"]?.data(using: .utf8) else {
             throw XCTSkip("Provide independently observed Homepage titles and card count for read-only preview acceptance")
         }
         struct Expected: Decodable { let titles: [String]; let cardCount: Int }
@@ -821,10 +821,10 @@ final class DashboardUITests: XCTestCase {
 
     @MainActor func testLiveHomepageConfigurationAndCards() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard environment["BESZELTV_LIVE_HOMEPAGE"] == "1",
-              let deployment = environment["BESZELTV_DEPLOYMENT_JSON"], !deployment.isEmpty,
-              let expectedJSON = environment["BESZELTV_LIVE_EXPECTED_CARDS_JSON"],
-              let boardTitle = environment["BESZELTV_LIVE_BOARD_TITLE"], !boardTitle.isEmpty else {
+        guard environment["MIRADITA_LIVE_HOMEPAGE"] == "1",
+              let deployment = environment["MIRADITA_DEPLOYMENT_JSON"], !deployment.isEmpty,
+              let expectedJSON = environment["MIRADITA_LIVE_EXPECTED_CARDS_JSON"],
+              let boardTitle = environment["MIRADITA_LIVE_BOARD_TITLE"], !boardTitle.isEmpty else {
             throw XCTSkip("Live test needs explicit external deployment JSON, board title, and expected card IDs/text")
         }
         try requireDisposableDriverSimulator()

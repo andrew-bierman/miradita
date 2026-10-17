@@ -36,7 +36,7 @@ From the repository root on a suitable macOS/Xcode toolchain:
 
 ```sh
 swift test --enable-code-coverage --scratch-path .build/package-tests --cache-path .build/package-cache
-xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
 ```
 
 Use this checkout's reviewed `tools/build.py` locally where its external-storage policy applies, with fresh explicit SSD log/scratch/cache/result paths. Respect mounted-drive and free-space checks. Hosted CI uses portable commands rather than a developer-volume requirement. Unsigned compilation does not establish signed Keychain/session/UI acceptance.

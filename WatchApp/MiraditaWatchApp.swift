@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 @main
-struct BeszelWatchApp: App {
+struct MiraditaWatchApp: App {
     var body: some Scene { WindowGroup { WatchDashboard() } }
 }
 

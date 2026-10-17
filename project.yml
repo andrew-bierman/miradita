@@ -1,4 +1,4 @@
-name: BeszelTV
+name: Miradita
 options:
   defaultConfig: Debug
   deploymentTarget:
@@ -15,6 +15,8 @@ configs:
 settings:
   base:
     APP_DISPLAY_NAME: Miradita
+    # Engineering bundle IDs below preserve installed data and Keychain identity.
+    # See docs/release/product-identity.md; product and display names use Miradita.
     SWIFT_VERSION: '6.0'
     SWIFT_EMIT_LOC_STRINGS: YES
     MARKETING_VERSION: '1.0.0'
@@ -26,7 +28,7 @@ settings:
     SWIFT_MODULE_CACHE_PATH: $(PROJECT_DIR)/.build/ModuleCache
     SDK_STAT_CACHE_DIR: $(PROJECT_DIR)/.build/SDKStatCaches
 targets:
-  BeszelTV:
+  Miradita:
     type: application
     platform: tvOS
     settings:
@@ -50,7 +52,7 @@ targets:
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-  BeszelMobile:
+  MiraditaMobile:
     type: application
     platform: iOS
     sources:
@@ -63,7 +65,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMobile
         TARGETED_DEVICE_FAMILY: "1,2"
     info:
-      path: App/BeszelMobile-Info.plist
+      path: App/MiraditaMobile-Info.plist
       properties:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -73,7 +75,7 @@ targets:
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-  BeszelMac:
+  MiraditaMac:
     type: application
     platform: macOS
     sources:
@@ -84,9 +86,9 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: PerchMac
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMac
-        CODE_SIGN_ENTITLEMENTS: App/BeszelMac.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/MiraditaMac.entitlements
     info:
-      path: App/BeszelMac-Info.plist
+      path: App/MiraditaMac-Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -95,7 +97,7 @@ targets:
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-  BeszelWatch:
+  MiraditaWatch:
     type: application
     platform: watchOS
     sources:
@@ -116,7 +118,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKWatchOnly: true
-  BeszelVision:
+  MiraditaVision:
     type: application
     platform: visionOS
     sources:
@@ -138,44 +140,44 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
-  BeszelWatchUITests:
+  MiraditaWatchUITests:
     type: bundle.ui-testing
     platform: watchOS
     sources: [WatchUITests]
     dependencies:
-      - target: BeszelWatch
+      - target: MiraditaWatch
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelWatchUITests
-  BeszelMacUITests:
+  MiraditaMacUITests:
     type: bundle.ui-testing
     platform: macOS
     sources: [MacUITests]
     dependencies:
-      - target: BeszelMac
+      - target: MiraditaMac
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMacUITests
-  BeszelMobileUITests:
+  MiraditaMobileUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [MobileUITests]
     dependencies:
-      - target: BeszelMobile
+      - target: MiraditaMobile
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1,2"
-  BeszelTVUITests:
+  MiraditaUITests:
     type: bundle.ui-testing
     platform: tvOS
     sources:
       - path: UITests
         excludes: ["CleanReleaseDemoUITests.swift", "PhysicalReviewerDemoUITests.swift"]
     dependencies:
-      - target: BeszelTV
+      - target: Miradita
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -183,7 +185,7 @@ schemes:
   MiraditaCloud:
     build:
       targets:
-        BeszelTV: all
+        Miradita: all
     run:
       config: CloudDebug
     test:
@@ -197,35 +199,35 @@ schemes:
       config: CloudDebug
     archive:
       config: CloudRelease
-  BeszelTV:
+  Miradita:
     build:
       targets:
-        BeszelTV: all
+        Miradita: all
     test:
-      targets: [BeszelTVUITests]
-  BeszelMobile:
+      targets: [MiraditaUITests]
+  MiraditaMobile:
     build:
       targets:
-        BeszelMobile: all
+        MiraditaMobile: all
     test:
-      targets: [BeszelMobileUITests]
-  BeszelMac:
+      targets: [MiraditaMobileUITests]
+  MiraditaMac:
     build:
       targets:
-        BeszelMac: all
-    test:
-      gatherCoverageData: true
-      coverageTargets: [BeszelMac]
-      targets: [BeszelMacUITests]
-  BeszelWatch:
-    build:
-      targets:
-        BeszelWatch: all
+        MiraditaMac: all
     test:
       gatherCoverageData: true
-      coverageTargets: [BeszelWatch]
-      targets: [BeszelWatchUITests]
-  BeszelVision:
+      coverageTargets: [MiraditaMac]
+      targets: [MiraditaMacUITests]
+  MiraditaWatch:
     build:
       targets:
-        BeszelVision: all
+        MiraditaWatch: all
+    test:
+      gatherCoverageData: true
+      coverageTargets: [MiraditaWatch]
+      targets: [MiraditaWatchUITests]
+  MiraditaVision:
+    build:
+      targets:
+        MiraditaVision: all

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct BeszelVisionApp: App {
+struct MiraditaVisionApp: App {
     var body: some Scene {
         WindowGroup {
             VisionDashboard().frame(minWidth: 600, minHeight: 450)

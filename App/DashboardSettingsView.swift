@@ -181,7 +181,7 @@ private struct TVEditorBackground: ViewModifier {
         content
             .background { Rectangle().fill(.background).ignoresSafeArea() }
             #if DEBUG
-            .preferredColorScheme(BeszelTVApp.screenshotAppearance)
+            .preferredColorScheme(MiraditaApp.screenshotAppearance)
             #endif
 
     }

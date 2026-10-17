@@ -23,9 +23,9 @@
         "ViewModeUITests/testContentOnlyViewSettingsAndDone()"
       ],
       "target": {
-        "containerPath": "container:BeszelTV.xcodeproj",
-        "identifier": "2CBD6CF2AFF170D8FDBDE47E",
-        "name": "BeszelTVUITests"
+        "containerPath": "container:Miradita.xcodeproj",
+        "identifier": "D82BBD684DF1A04222B7E078",
+        "name": "MiraditaUITests"
       }
     }
   ],
