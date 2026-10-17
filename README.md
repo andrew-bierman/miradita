@@ -28,7 +28,7 @@ Named layouts and active selection are device-local. iCloud sync is a future enh
 
 ## Build and contribute
 
-Use macOS, Xcode with the tvOS SDK and Swift 6. Open `BeszelTV.xcodeproj` and choose `BeszelTV`. `project.yml` is the XcodeGen source; preserve neutral bundle identifiers and keep personal signing settings out of source control. See [setup](docs/setup.md), [testing](docs/testing.md), [architecture](docs/architecture.md) and [snapshot scope](docs/snapshot.md).
+The verified release toolchain is Xcode 26.5 (17F42), including the tvOS 26.5 SDK and Swift 6; CI selects it explicitly. The app deployment target remains tvOS 17. Older Xcode versions are not currently verified; Xcode 16.4 reaches a compiler type-checking limit in the layout editor. Open `BeszelTV.xcodeproj` and choose `BeszelTV`. `project.yml` is the XcodeGen source; preserve neutral bundle identifiers and keep personal signing settings out of source control. See [setup](docs/setup.md), [testing](docs/testing.md), [architecture](docs/architecture.md) and [snapshot scope](docs/snapshot.md).
 
 Never commit credentials, private endpoints, personal screenshots or raw authenticated test bundles. See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md). The product name is **Miradita**; legacy project/asset identifiers are implementation details. No public source license has been selected.
 

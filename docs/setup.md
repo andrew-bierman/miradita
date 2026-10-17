@@ -1,6 +1,6 @@
 # Local setup
 
-Use macOS, Xcode with the tvOS SDK and Swift 6. The tvOS target remains tvOS 17 or later. Other Apple targets are experimental. The generated project is included; edit `project.yml` and regenerate with installed XcodeGen only when needed. Preserve neutral identifiers and omit personal teams/profiles.
+Use the verified release toolchain, Xcode 26.5 (17F42) with the tvOS 26.5 SDK and Swift 6. The app deployment target remains tvOS 17 or later. CI runs on `macos-26`, selects the installed Xcode 26.5 through `DEVELOPER_DIR` and verifies the compiler build and SDK before testing. Older Xcode versions are not currently verified; Xcode 16.4 reaches a compiler type-checking limit in the layout editor. Other Apple targets are experimental. The generated project is included; edit `project.yml` and regenerate with installed XcodeGen only when needed. Preserve neutral identifiers and omit personal teams/profiles.
 
 ## Connections
 
