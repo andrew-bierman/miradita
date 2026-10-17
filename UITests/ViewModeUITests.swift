@@ -14,6 +14,72 @@ final class ViewModeUITests: XCTestCase {
         #endif
     }
 
+    @MainActor func testViewUsesSafeTopAndKeepsOverflowScrollable() throws {
+        let app = XCUIApplication()
+        var topMargins: [(String, CGFloat)] = []
+        for (scenario, count) in [("short", 2), ("near-fit", 4), ("overflow", 8)] {
+            let cards: [[String: Any]] = (0..<count).map { index in
+                ["id": "vertical-\(index)", "type": "statistics", "title": "Library \(index + 1)",
+                 "binding": ["source": "demo:audiobookshelf", "fieldKeys": scenario == "near-fit" ? ["libraryCount", "totalAudiobooks", "totalPodcasts"] : ["libraryCount", "totalAudiobooks", "totalPodcasts", "totalListeningTimeSeconds", "activeSessions"]]]
+            }
+            let data = try JSONSerialization.data(withJSONObject: ["version": 1, "title": "Vertical margins", "columns": 2, "cards": cards])
+            app.launchArguments = ["--release-capabilities", "--screenshot-appearance", "light",
+                "--dashboard-json", String(decoding: data, as: UTF8.self), "--deployment-json", #"{"version":1,"sources":[]}"#,
+                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launch()
+            let first = app.descendants(matching: .any).matching(identifier: "widget-vertical-0").firstMatch
+            let last = app.descendants(matching: .any).matching(identifier: "widget-vertical-\(count - 1)").firstMatch
+            XCTAssertTrue(first.waitForExistence(timeout: 10) && last.exists)
+            Thread.sleep(forTimeInterval: 2)
+            let bounds = first.frame.union(last.frame)
+            let top = bounds.minY - app.frame.minY, bottom = app.frame.maxY - bounds.maxY
+            let passive = app.descendants(matching: .any).matching(identifier: "dashboard-passive-surface").firstMatch
+            print("VERTICAL_MARGINS scenario=\(scenario) window=\(app.frame) viewport=\(passive.frame) content=\(bounds) top=\(top) bottom=\(bottom)")
+            capture(app, "Synthetic vertical \(scenario) initial View")
+            if scenario != "overflow" {
+                XCTAssertLessThan(bounds.height, app.frame.height - 120, "Fixture content must fit within tvOS safe area")
+                topMargins.append((scenario, top))
+            } else {
+                XCTAssertGreaterThan(bounds.height, app.frame.height, "Fixture must genuinely overflow")
+                XCTAssertGreaterThanOrEqual(top, 59, "Overflow begins at safe top, not in the middle")
+            }
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 5))
+            if scenario == "overflow" {
+                let target = app.buttons["widget-vertical-\(count - 1)"]
+                try focus(target)
+                XCTAssertTrue(isFocused(target))
+                XCTAssertTrue(target.isHittable)
+                XCTAssertLessThanOrEqual(target.frame.maxY, app.frame.maxY - 20, "Entire focused final card must remain visible with bottom clearance")
+                capture(app, "Synthetic vertical overflow final row focused")
+                XCUIRemote.shared.press(.select)
+                XCTAssertTrue(app.buttons["widget-detail-back"].waitForExistence(timeout: 5))
+                XCUIRemote.shared.press(.menu)
+                XCTAssertTrue(target.waitForExistence(timeout: 5))
+            } else {
+                try focus(app.buttons["dashboard-settings-open"])
+                capture(app, "Synthetic vertical \(scenario) focused Edit")
+            }
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(app.buttons["dashboard-settings-open"].wait(for: \.exists, toEqual: false, timeout: 5))
+            Thread.sleep(forTimeInterval: 2)
+            if scenario != "overflow" { assertSameFrame(first.frame.union(last.frame), bounds) }
+            app.terminate()
+            app.launchArguments = ["--release-capabilities", "--screenshot-appearance", "light"]
+            app.launch()
+            XCTAssertTrue(first.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 2)
+            assertSameFrame(first.frame.union(last.frame), bounds)
+            assertCleanView(app)
+            XCTAssertFalse(app.staticTexts["Vertical margins"].exists, "Passive View has no decorative title header")
+            capture(app, "Synthetic vertical \(scenario) relaunched View")
+            app.terminate()
+        }
+        for (scenario, top) in topMargins {
+            XCTAssertEqual(top, 60, accuracy: 1, "\(scenario) starts at native TV safe top without duplicate header padding")
+        }
+    }
+
     @MainActor func testStandardViewBalancesFullRowMargins() throws {
         let app = XCUIApplication()
         var measurements: [(String, CGFloat, CGFloat)] = []

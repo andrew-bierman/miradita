@@ -145,7 +145,14 @@ struct DashboardView: View {
                     .tint(configuration.configuration.resolvedAppearance.accentColor)
                     .environment(\.dashboardCardsInteractive, dashboardCardsInteractive)
                     .environment(\.dashboardVisualDensity, configuration.configuration.resolvedVisualDensity)
-                }.padding(DashboardStyle.pagePadding)
+                }
+                #if os(tvOS)
+                // Native TV safe area supplies top clearance. Keep bottom room
+                // for the final card's focus expansion without shifting live rows.
+                .padding([.horizontal, .bottom], DashboardStyle.pagePadding)
+                #else
+                .padding(DashboardStyle.pagePadding)
+                #endif
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             #if os(tvOS)

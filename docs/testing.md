@@ -4,7 +4,11 @@
 
 **The exported engineering baseline `b73e023` passed [hosted run 39047436552](https://github.com/andrew-bierman/miradita/actions/runs/39047436552).** It executed 476 XCTest cases: 473 passed, three expected skips and zero failures, plus seven formatter passes. The required production Swift-to-local-Worker HTTP test passed exactly once in 2.108 seconds; Worker handler/bundle/runtime checks and unsigned tvOS Release compilation passed. The skips cover the unsigned Security round trip and opt-in live Homepage/external Kitchen Sink checks; they do not establish acceptance of those paths.
 
-Production-only coverage at that baseline: DashboardCore 5,918/6,139 lines (96.4001%) and 3,514/3,888 regions (90.3807%); MetricFormatting 43/44 lines (97.7273%) and 22/23 regions (95.6522%). These package figures exclude SwiftUI App views. The branch denominator is zero, so no branch percentage is claimed. See the [release register](release/release-readiness.md#verification-register) for exact evidence and historical intervals. Later documentation commits have their own PR checks; this baseline is not a claim about every future head.
+The later documentation-only head `388bac9` passed [run 39049929388](https://github.com/andrew-bierman/miradita/actions/runs/39049929388) with the same counts and coverage, Worker checks and unsigned Release build; its required HTTP test passed once in 2.023s. This is the latest accepted prior CI interval and excludes the subsequent top-padding correction.
+
+Production-only coverage at that baseline: DashboardCore 5,918/6,139 lines (96.4001%) and 3,514/3,888 regions (90.3807%); MetricFormatting 43/44 lines (97.7273%) and 22/23 regions (95.6522%). These package figures exclude SwiftUI App views. The branch denominator is zero, so no branch percentage is claimed. See the [release register](release/release-readiness.md#verification-register) for exact evidence and historical intervals. Later changes, including the top-padding correction below, require their own exported-head checks; this baseline does not qualify them.
+
+The top-padding correction at private source `bf9925d` removes the extra 64-point tvOS top inset while retaining native top anchoring and horizontal/bottom clearance. Four simulator cases passed with no failures or skips. The normal Release physical restored-session/remote flow passed in 131.554s, and a separate 4.032s capture confirmed the top inset changed from 124 to 60 points. The real board overflows and scrolls; no whole-board vertical centering is claimed. Full Demo, the earlier soak and unsigned archive were not rerun on this binary.
 
 Earlier development verification covered three affected native journeys on a signed disposable tvOS simulator: card add/edit/duplicate/removal with draft Cancel/Done and relaunch; the twelve-card healthy gallery across six populated families, a separately labeled unsupported fallback, details and five typed field forms; and nested fields/sections/title with source reimport and relaunch. Settled captures confirm separated field-form headings, readable title/section forms and the preserved native section title after reimport. These tests use Debug with Release capabilities and forced light/dark rendering. They are not a normal Release build or physical TV acceptance. Other native checks retain their own revision-specific receipts rather than forming a single final-build full-suite result.
 
@@ -14,16 +18,17 @@ That historical three-case native interval covered **5,066/10,815 App lines (46.
 |---|---|
 | Common U4/U5 customization journeys and bounded settled rendered review | **Passed in synthetic development verification** |
 | Live provider fidelity and enabled accessibility acceptance | **Open; scoped functional/rendered passes do not establish these** |
-| Exported package, HTTP, Worker and unsigned Release compile checks | **Passed at `b73e023` in the linked hosted run** |
-| Normal Release unsigned archive packaging | **Passed from exact `b73e023` source; not distributable or store validated** |
-| Normal Release physical live and full Demo journeys | **Passed on the updated installed app; exact scopes are in the register** |
+| Exported package, HTTP, Worker and unsigned Release compile checks | **Passed through prior documentation head `388bac9`; later top-padding candidate needs its own checks** |
+| Earlier normal Release unsigned archive packaging | **Passed from exact `b73e023` source; excludes the later top-padding change and is not distributable or store validated** |
+| Top-padding correction: simulator and normal Release physical live flow | **Passed at `bf9925d`; exact cases, binary and capture boundaries are in the register** |
+| Earlier normal Release full Demo and account-free simulator journeys | **Passed before the top-padding correction; not rerun on its binary** |
 | Physical 15-minute soak and disposable layout copy | **Passed on the earlier binary with automatic screen saver/sleep disabled** |
 | Default-idle behavior, genuine OS wake/network recovery, resource leaks and spoken VoiceOver | **Unqualified** |
 | Real Homepage settings/layout/provider fidelity and independent live Homepage-Beszel route | **Open** |
 | Ordinary-internet reviewer sandbox | **Not provisioned or accepted** |
 | Distribution identity/signing/export and TestFlight | **Pending; unsigned packaging does not establish upload readiness** |
 
-The release register binds each physical or simulator result to its own revision and configuration. The updated physical live flow and full Demo passed separately from the clean account-free normal Release simulator route; the earlier soak/copy results are not new-archive acceptance.
+The release register binds each physical or simulator result to its own revision and configuration. The latest physical live flow does not renew the earlier full Demo, clean account-free simulator, soak or copy results. View was captured inside XCTest; a later successful activation request is not an independently observed post-activation screen.
 
 ## Reproducible checks
 
@@ -46,6 +51,6 @@ One owner coordinates simulator/device work. Verify real remote focus and select
 
 ## Distribution boundary
 
-TestFlight is first; App Store preparation proceeds in parallel. Normal Release unsigned packaging is verified; production identity, authorized distribution signing/export, App Store Connect app record, permissions and agreements remain unverified. Connected reviewer access and final contact/privacy/support facts form separate release lanes. No upload or submission is claimed. Follow the [release register](release/release-readiness.md) before distribution changes. Future iCloud synchronization has no approved design and is separate from this launch scope.
+TestFlight is first; App Store preparation proceeds in parallel. The publisher is confirmed, connected App Store Connect permissions were observed, and Free and Paid Apps Agreements were Active. Exact production identifier/app-record compatibility and relevant signing/profile metadata remain unchecked; permission labels do not establish usable signing or upload readiness. The earlier unsigned archive excludes the top-padding change. Connected reviewer access and final contact/privacy/support facts form separate release lanes. No upload or submission is claimed. Follow the [release setup checklist](release/release-readiness.md#release-setup) before distribution changes. Future iCloud synchronization has no approved design and is separate from this launch scope.
 
 Keep credentials/private endpoints out of logs, screenshots and exported evidence. Report package, synthetic HTTP/workerd, signed native simulator and physical results separately. The [release register](release/release-readiness.md) records the verified export SHA, CI URL and scoped native/physical results; final signed distribution-build acceptance remains open. The [acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19) remains authoritative for open work, including future iCloud work and full live provider fidelity.

@@ -16,7 +16,7 @@ It is ordinary product functionality and uses clearly labeled synthetic data.
 5. Open the service cards to inspect their details. Use Back after each.
 6. Choose **Back to Settings**, then **Done** to close Settings and **Done** to return to View. Existing layout, source connections and saved sign-in should remain unchanged; do not reset or disconnect them.
 
-Account-free normal Release simulator entry/return and the full signed-in physical Demo walkthrough passed separately. Their exact coverage, older intervals and retained driver failures are in the [verification register](release-readiness.md#verification-register). These engineering results do not establish acceptance of the final distribution build; verify its labels before using these steps in submission notes. No credential reentry or data reset is requested.
+Account-free normal Release simulator entry/return and the full signed-in physical Demo walkthrough passed separately before the latest top-padding correction. That correction passed its own physical restored-session/remote flow and capture; it did not rerun the full Demo. Their exact coverage, older intervals and retained driver failures are in the [verification register](release-readiness.md#verification-register). Verify the final distribution build and its labels before using these steps in submission notes. No credential reentry or data reset is requested.
 
 ## Native dashboard controls
 
