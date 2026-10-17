@@ -485,6 +485,7 @@ struct DashboardView: View {
                                        height: CGFloat(span.rows) * (width + spacing) - spacing)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .center)
                 } else {
                     TelevisionCardLayout(columns: columns, cellWidth: width, spacing: spacing, direction: layoutDirection) {
                         ForEach(run.cells) { cell in

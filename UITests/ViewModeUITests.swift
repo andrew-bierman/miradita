@@ -14,6 +14,49 @@ final class ViewModeUITests: XCTestCase {
         #endif
     }
 
+    @MainActor func testStandardViewBalancesFullRowMargins() throws {
+        let app = XCUIApplication()
+        var measurements: [(String, CGFloat, CGFloat)] = []
+        for scenario in ["original", "sized", "mixed"] {
+            let original: [[String: Any]] = [
+                ["id": "margin-library", "type": "statistics", "title": "Library", "binding": ["source": "demo:audiobookshelf"]],
+                ["id": "margin-media", "type": "statistics", "title": "Media", "binding": ["source": "demo:jellyfin"]]
+            ]
+            var sized = original
+            for i in sized.indices { sized[i]["id"] = "sized-" + String(i); sized[i]["size"] = "small" }
+            let cards = scenario == "original" ? original : scenario == "sized" ? sized : original + sized
+            let data = try JSONSerialization.data(withJSONObject: ["version": 1, "title": "Margin check", "columns": 2, "cards": cards])
+            app.launchArguments = ["--release-capabilities", "--screenshot-appearance", "light",
+                "--dashboard-json", String(decoding: data, as: UTF8.self), "--deployment-json", #"{"version":1,"sources":[]}"#,
+                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launch()
+            let firstID = scenario == "original" ? "widget-margin-library" : "widget-sized-0"
+            let secondID = scenario == "original" ? "widget-margin-media" : "widget-sized-1"
+            let first = app.descendants(matching: .any).matching(identifier: firstID).firstMatch
+            let second = app.descendants(matching: .any).matching(identifier: secondID).firstMatch
+            XCTAssertTrue(first.waitForExistence(timeout: 10) && second.exists)
+            Thread.sleep(forTimeInterval: 2)
+            let bounds = first.frame.union(second.frame)
+            let left = bounds.minX - app.frame.minX, right = app.frame.maxX - bounds.maxX
+            measurements.append((scenario, left, right))
+            print("VIEW_MARGINS scenario=\(scenario) window=\(app.frame) content=\(bounds) left=\(left) right=\(right)")
+            capture(app, "Synthetic margin \(scenario) idle View")
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 5))
+            try focus(app.buttons["dashboard-settings-open"])
+            capture(app, "Synthetic margin \(scenario) focused Edit")
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(app.buttons["dashboard-settings-open"].wait(for: \.exists, toEqual: false, timeout: 5))
+            Thread.sleep(forTimeInterval: 2)
+            assertSameFrame(first.frame.union(second.frame), bounds)
+            capture(app, "Synthetic margin \(scenario) returned View")
+            app.terminate()
+        }
+        for (scenario, left, right) in measurements {
+            XCTAssertEqual(left, right, accuracy: 1, "Complete \(scenario) row must have balanced horizontal margins")
+        }
+    }
+
     @MainActor func testDraftCancelPreservesSavedBoard() throws {
         let app = try launchFixture()
         let originalFrame = app.descendants(matching: .any).matching(identifier: "widget-view-library").firstMatch.frame

@@ -242,6 +242,83 @@ final class SessionPersistenceUITests: XCTestCase {
         }
     }
 
+    /// Explicit physical copy acceptance. Only a newly created layout may be deleted.
+    @MainActor func testPhysicalDisposableLayoutCopyAndRestore() throws {
+        guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else {
+            throw XCTSkip("Authorized disposable-copy physical acceptance only")
+        }
+        let app = XCUIApplication()
+        app.activate()
+        func require(_ condition: Bool, _ message: String) throws {
+            guard condition else { throw NSError(domain: "PhysicalLayoutCopy", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: message]) }
+        }
+        func openLayouts() throws {
+            try Self.openSettings(app)
+            try Self.select(app.buttons["settings-layouts"])
+        }
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-layout-select-'"))
+        func ids() -> Set<String> { Set(rows.allElementsBoundByIndex.map(\.identifier)) }
+        func leaveLayouts() throws {
+            XCUIRemote.shared.press(.menu)
+            try Self.closeSettingsAndView(app)
+        }
+        try openLayouts()
+        try require(rows.firstMatch.waitForExistence(timeout: 10), "Saved layouts must be visible")
+        let initialIDs = ids()
+        let original = rows.matching(NSPredicate(format: "value == 'Active'")).firstMatch
+        try require(original.exists, "Original active selection must be known before any write")
+        let originalIdentifier = original.identifier
+        let originalID = String(originalIdentifier.dropFirst("saved-layout-select-".count))
+        var createdIdentifier: String?
+        var insideLayouts = true
+        func restoreAndRemoveCopy() throws {
+            if !insideLayouts { try openLayouts(); insideLayouts = true }
+            try Self.select(app.buttons[originalIdentifier])
+            try require(app.buttons[originalIdentifier].value as? String == "Active", "Original selection must be restored before deletion")
+            if let createdIdentifier, !initialIDs.contains(createdIdentifier), app.buttons[createdIdentifier].exists {
+                let createdID = String(createdIdentifier.dropFirst("saved-layout-select-".count))
+                try Self.select(app.buttons["saved-layout-delete-" + createdID])
+                let confirm = app.buttons.matching(NSPredicate(format:
+                    "label BEGINSWITH 'Delete ' AND NOT identifier BEGINSWITH 'saved-layout-' ")).firstMatch
+                try Self.select(confirm)
+                try require(app.buttons[createdIdentifier].wait(for: \.exists, toEqual: false, timeout: 5), "Only the disposable copy must be removed")
+            }
+            try require(ids() == initialIDs, "Original saved-layout collection must remain intact")
+            try leaveLayouts(); insideLayouts = false
+        }
+        do {
+            try Self.select(app.buttons["saved-layout-duplicate-" + originalID])
+            try Self.select(app.buttons["saved-layout-name-save"])
+            try require(app.buttons["saved-layout-name-save"].wait(for: \.exists, toEqual: false, timeout: 5), "Copy save must finish")
+            let afterSaveIDs = ids()
+            let additions = afterSaveIDs.subtracting(initialIDs)
+            try require(initialIDs.isSubset(of: afterSaveIDs), "Initial layouts must remain visible before cleanup can be armed")
+            try require(additions.count == 1, "Exactly one disposable layout must be created")
+            let candidate = try XCTUnwrap(additions.first)
+            try require(app.buttons[candidate].value as? String == "Active", "New copy must be selected before cleanup can be armed")
+            // Only validated, newly active identity is eligible for deletion.
+            createdIdentifier = candidate
+            try leaveLayouts(); insideLayouts = false
+            app.terminate(); app.launch()
+            try openLayouts(); insideLayouts = true
+            try require(app.buttons[createdIdentifier!].value as? String == "Active", "Copy selection must survive relaunch")
+            try restoreAndRemoveCopy()
+            app.terminate(); app.launch()
+            try openLayouts(); insideLayouts = true
+            try require(app.buttons[originalIdentifier].value as? String == "Active", "Original selection must survive relaunch")
+            try require(ids() == initialIDs, "Disposable deletion must persist without changing original layouts")
+            try leaveLayouts(); insideLayouts = false
+            print("PHYSICAL_LAYOUT_COPY duplicate=true copyRelaunch=true originalRestored=true exactCopyDeleted=true originalRelaunch=true")
+        } catch {
+            // No reset or broad deletion fallback; unknown UI/state is an explicit blocker.
+            do { try restoreAndRemoveCopy() }
+            catch { print("PHYSICAL_LAYOUT_COPY cleanupBlocked=true"); throw error }
+            if createdIdentifier == nil { print("PHYSICAL_LAYOUT_COPY cleanupBlocked=true unprovenCandidateNotDeleted=true") }
+            throw error
+        }
+    }
+
     @MainActor func testReleaseCandidateRestoredSessionAndRemoteFlow() throws {
         guard ProcessInfo.processInfo.environment["BESZELTV_CANDIDATE_RESTORE_ONLY"] == "1" else {
             throw XCTSkip("Explicit restored-session acceptance only; no credential intake or configuration writes")
