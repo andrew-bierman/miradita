@@ -563,7 +563,8 @@ final class DashboardUITests: XCTestCase {
         dismissSheet(editor, revealing: sources)
         let homepage = app.buttons["configuration-homepage"]
         focusSheetControl(homepage, in: app); XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Could not read Homepage. Check the board endpoint and this device’s network access in Configure sources, then try again. Your current board is unchanged."].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@",
+            "Could not read Homepage. Check the board endpoint and this device’s network access in Configure sources, then try again. Your current board is unchanged.")).firstMatch.waitForExistence(timeout: 25))
         XCTAssertEqual(app.staticTexts["configuration-saved-title"].label, "Saved layout: At a glance")
         capture("tv-failed-loopback-import-preserved")
         openSources()
