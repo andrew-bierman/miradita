@@ -2,7 +2,7 @@
 
 A configurable native monitoring dashboard built with SwiftUI and Swift Charts. Apple TV is the release focus. TestFlight comes first, with App Store preparation in parallel. Other Apple targets remain experimental.
 
-**Draft candidate: not release-ready.** Common native customization has passed dedicated synthetic simulator journeys and a bounded rendered review. Final combined review, sanitized-export checks, hosted CI and physical acceptance remain pending. See [testing](docs/testing.md) for evidence boundaries.
+**Draft candidate: not release-ready.** Exported engineering checks and unsigned Release packaging passed at `b73e023`; scoped normal Release simulator and physical Apple TV journeys also passed. Distribution signing, TestFlight, connected reviewer access and live provider qualification remain open. See [testing](docs/testing.md) and the [release register](docs/release/release-readiness.md) for revision and acceptance boundaries; subsequent PR heads require their own checks.
 
 ## Native dashboard controls
 
