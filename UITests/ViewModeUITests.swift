@@ -93,8 +93,13 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertTrue(sourceRemovalHelp.waitForExistence(timeout: 5))
         capture(app, "Synthetic privacy with current source settings path")
         XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["about-close"].wait(for: \.exists, toEqual: false, timeout: 5))
         XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
-        try select(app.buttons["settings-close"])
+        let close = app.buttons["settings-close"]
+        for _ in 0..<24 where !isFocused(close) { XCUIRemote.shared.press(.up) }
+        XCTAssertTrue(isFocused(close), "Remote must return from the last Settings row to header Done")
+        capture(app, "Synthetic Settings Done focused after privacy")
+        try select(close)
         XCTAssertTrue(app.buttons["dashboard-edit-done"].waitForExistence(timeout: 5))
         try select(app.buttons["dashboard-edit-done"])
         XCTAssertTrue(app.buttons["dashboard-edit-done"].wait(for: \.exists, toEqual: false, timeout: 5))
