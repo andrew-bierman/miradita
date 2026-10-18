@@ -4,7 +4,7 @@ Prepared October 17, 2026 for English (U.S.), tvOS 1.0.0 (1), uploaded native so
 
 ## Current saved state
 
-English (U.S.) listing copy, URLs, version, contact, manual release timing and visible build selection **1.0.0 (1)** are saved in App Store Connect. Subtitle, Utilities category, content rights and age rating **4+** are saved. Free pricing at **0.00** in **175 regions**, with availability after manual release, is saved. The privacy URL, Apple TV privacy text and **No Data Collected** draft are saved; publishing the final privacy accuracy/law attestation remains pending. Chrome file-URL access currently blocks screenshot and source-JSON attachment uploads. App Store review has not been submitted.
+English (U.S.) listing copy, URLs, version, contact, manual release timing and visible build selection **1.0.0 (1)** are saved in App Store Connect. Subtitle, Utilities category, content rights and age rating **4+** are saved. Free pricing at **0.00** in **175 regions**, with availability after manual release, is saved. The privacy URL, Apple TV privacy text and **No Data Collected** responses are published after Andrew’s approval; Apple displayed Published by Andrew Bierman. Chrome file-URL access currently blocks screenshot and source-JSON attachment uploads. App Store review has not been submitted.
 
 The public Beszel and Homepage normal signed Release simulator tests have passed. External Beta App Review is submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta** (external) has one tester and one build; build 1 has two attached groups including the internal group with one tester. The external tester still shows **No Builds Available** pending Apple review. No invitation delivery, installation or TestFlight execution is claimed.
 
@@ -80,9 +80,9 @@ Layouts and remembered connections are stored on your device. Use HTTPS for your
 
 These are the deployed Miradita pages. The company email is designated for this release; mailbox delivery has not been independently verified. The reviewer setup guide is supplemental guidance, not a replacement for private credentials or connected native acceptance.
 
-## Apple TV Privacy Policy text — saved draft
+## Apple TV Privacy Policy text — published
 
-The Apple TV privacy text and policy URL have been saved. Final publication/accuracy attestation for the privacy declaration remains pending; reconcile it with the deployed policy before publishing.
+The Apple TV privacy text, policy URL and privacy responses were published after Andrew’s action-time approval. Apple displayed Published by Andrew Bierman. The deployed policy remains aligned with the verified service settings.
 
 ```text
 Miradita displays information from servers you configure. Layouts, source definitions, preferences and saved import snapshots are stored locally on your Apple TV. Remembered session tokens and source credentials use the device’s non-syncing Keychain. Credentials and data requests go to the servers you authorize; those servers receive network and authentication information under their operators’ privacy practices. Use HTTPS.
@@ -149,6 +149,6 @@ For access help, email admin@biermancollective.com without including passwords o
 - The ordinary signed Release account-free Demo flow passed one simulator case in 104.917 seconds with zero failures or skips after a five-second passive settle. Retain the earlier return-flow failure as a timing concern; neither current simulator result establishes physical-device or TestFlight execution.
 - The uploaded candidate remains 1.0.0 (1), source `7386924ac7f481c17d41894b3ec93107641ac3a6`. The capture harness comparison found all 133 production files byte-identical. Infrastructure and listing work do not establish a new native build.
 - Revised public guide copy received zero review findings and passed three static cases. Its wording-only deployment is live from `5be4351`, version `96f81eda-2832-4d55-8c35-3589e77b1490`; all 22 public HTTPS checks passed again. API source/config and deployed secrets were retained. Native acceptance above exercised the same API implementation before this HTML-only update.
-- Listing fields, contact, price/regions, manual release timing and build selection are saved as described above. Final qualification, privacy attestation, screenshot/source-JSON uploads and remaining required review checks precede App Store submission. Reopen saved fields before submitting and record Apple's actual persisted state separately. The separately submitted Beta App Review does not establish an App Store review submission.
+- Listing fields, contact, price/regions, manual release timing and build selection are saved as described above. Privacy publication is complete. Screenshot/source-JSON uploads and final submission checks precede App Store submission. Apple’s Add for Review preflight reports that at least one screenshot is required; Chrome file-URL access still blocks the upload, and browser security policy prevents the agent from opening its internal settings. Reopen saved fields before submitting and record Apple's actual persisted state separately. The separately submitted Beta App Review does not establish an App Store review submission.
 
 Copy intentionally limits Homepage support to supported cards and fields. It makes no claim of complete provider parity, additional platform availability, live experimental integrations, synchronization, broad accessibility qualification or all-day acceptance. No native tests, builds, browser operations or deployments were performed to author this document.
