@@ -1,9 +1,19 @@
-# Release readiness — preparation draft
+# Release readiness
 
 Miradita is a native SwiftUI and Swift Charts dashboard, focused on Apple TV.
-TestFlight comes first, with App Store preparation in parallel.
-**This is not an accepted release or submission-ready checklist.**
-This register binds the earlier exported engineering checks and unsigned packaging to `b73e0231014b5d70c862eadcbb670e79ee013c90`. The later top-padding correction has separate simulator and physical evidence at private source `bf9925d`; it requires its own exported-head checks. Other intervals retain their source/binary boundaries below, including the earlier `a753564` baseline. Follow [PR #23](https://github.com/andrew-bierman/miradita/pull/23) for the latest head and [the release tracker](https://github.com/andrew-bierman/miradita/issues/19) for outstanding acceptance.
+The existing tvOS candidate is uploaded and processed; App Review submission remains pending.
+
+## Current status — October 17, 2026
+
+- **Candidate:** tvOS **1.0.0 (1)**, native source `7386924ac7f481c17d41894b3ec93107641ac3a6`, Apple validated, uploaded and processed. The current capture harness comparison found all 133 production files byte-identical. Infrastructure/docs changes do not establish a new native binary.
+- **Public service:** deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev from infrastructure source `fbcb3d7`, Worker version `4686b04a-f2aa-457b-90b0-645d5cbb8902`. Its 22 public HTTPS checks passed, with two hosts, 60 history samples each and three Homepage proxies.
+- **Current native simulator acceptance:** the normal signed Release public Beszel journey passed in **253.697 seconds**, one case, zero failures/skips. Homepage `testBasicSetupImportRememberAndForget` passed in **927.560 seconds** of XCTest time (**993.44 seconds** MCP total), one case, zero failures/skips, with compact single-line source JSON. The ordinary account-free Demo passed in **104.917 seconds**, one case, zero failures/skips, after a five-second passive settle. The earlier Demo return failure and Homepage pre-Save pretty-JSON text-entry failure remain recorded below.
+- **Saved store state:** English (U.S.) listing copy, URLs, version/contact, subtitle, Utilities category, content rights, **4+** rating, manual release timing and build selection **1.0.0 (1)** are saved. Free pricing at **0.00** in **175 regions**, with availability after manual release, is saved. Privacy URL, Apple TV privacy text and the **No Data Collected** draft are saved; publishing the final privacy accuracy/law attestation remains pending. Chrome file-URL access blocks screenshot and source-JSON attachment uploads. No App Store review submission has occurred.
+- **TestFlight:** external Beta App Review is submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta External** has one tester and one build; build 1 has two attached groups including the internal group with one tester. The external tester still shows **No Builds Available** pending Apple review. Invitations and processing do not establish delivery, installation or TestFlight execution.
+
+Current native results are normal signed Release **simulator** evidence. The public HTTP harness is separate API evidence. Historical physical-device results below retain their earlier source/binary boundaries; no current physical-device or TestFlight execution is claimed. The [submission plan](../plans/2026-10-17-2123-feat-app-review-submission-plan.md) governs remaining work; [store copy](store-listing.md) and the [reviewer guide](reviewer-guide.md) record the supported paths.
+
+The historical register preserves earlier engineering checks and unsigned packaging at `b73e0231014b5d70c862eadcbb670e79ee013c90`, top-padding simulator/physical evidence at private source `bf9925d`, and other named intervals including `a753564`. Their results do not transfer automatically to the uploaded candidate. Follow [PR #23](https://github.com/andrew-bierman/miradita/pull/23) and [the release tracker](https://github.com/andrew-bierman/miradita/issues/19) for the tracked work.
 
 ## Implemented scope
 
@@ -30,6 +40,11 @@ See [setup](../setup.md), [architecture](../architecture.md) and [testing](../te
 
 | Evidence | Actual result and boundary |
 | --- | --- |
+| Current public HTTPS service `fbcb3d7` | Deployed Worker `4686b04a-f2aa-457b-90b0-645d5cbb8902` passed 22 public HTTPS checks: two synthetic hosts, 60 history samples each and three Homepage proxies. The harness used an explicitly identified client User-Agent; the default Python User-Agent received Cloudflare error 1010. This qualifies HTTP behavior, not native interaction. |
+| Current normal signed Release public Beszel `7386924` | One simulator case passed in 253.697s, zero failures or skips. Covered wrong/correct dedicated credentials, two hosts/history, Memory detail, remembered terminate/relaunch, disconnect/forget and relaunch. This is ordinary signed Release against the public synthetic service, not physical-device or TestFlight execution. |
+| Current normal signed Release account-free Demo `7386924` | One simulator case passed in 104.917s, zero failures or skips, after a five-second passive settle. The earlier return-flow failure remains a timing concern; the later pass does not erase it or establish physical/TestFlight execution. |
+| Current normal signed Release public Homepage `7386924` | Simulator `testBasicSetupImportRememberAndForget` passed one case, zero failures/skips: 927.560s XCTest, 993.44s MCP total. Compact single-line JSON setup save/relaunch; anonymous/wrong/correct Basic; Cancel; Remember off/on/relaunch; preview/import of three cards; queue field selection persistence; Forget/relaunch; explicit bearer preview; final Forget/anonymous state with zero saved credential references passed. The first pretty-JSON exact-text-entry attempt failed in 156.484s before Save; no production root cause is established. An exported `.ips` was Apple testmanagerd EXC_BREAKPOINT/SIGTRAP on another simulator, with no Miradita loaded image; it is an incidental framework attachment, not a product crash. |
+| Current distribution and store state | tvOS 1.0.0 (1) at source `7386924ac7f481c17d41894b3ec93107641ac3a6` is Apple validated, uploaded and processed. Listing/contact/manual release and build selection are saved; privacy attestation and App Review submission remain pending. Internal invitation and external Beta App Review have separate states described above. |
 | Review-fix Core checks | 56 targeted tests passed at the review-fix input set committed in `3b71466`. The later full hosted package run below validates production including the subsequent recovery-route text changes. The focused post-CI import/resolver repair also passed 40/40 with no skips. |
 | Exported hosted checks `b73e023` | [Run 39047436552 passed](https://github.com/andrew-bierman/miradita/actions/runs/39047436552): 476 XCTest cases, 473 passes, 3 expected skips, 0 failures; plus 7 formatter passes. Worker contracts/bundle/runtime, the named production Swift HTTP test exactly once (2.108s), coverage collection and unsigned tvOS Release compilation passed. Xcode 26.5 (17F42) / tvOS 26.5 SDK was verified; runtime deployment remains tvOS 17. This qualifies the named engineering baseline, not subsequent PR heads. |
 | Later documentation-only head `388bac9` | [Run 39049929388 passed](https://github.com/andrew-bierman/miradita/actions/runs/39049929388): 476 XCTest cases, 473 passes, 3 expected skips, 0 failures; plus 7 formatter passes. Worker handler/bundle/runtime, coverage and unsigned tvOS Release build passed; the required Swift HTTP test passed exactly once in 2.023s. Core and MetricFormatting coverage denominators and percentages match the `b73e023` figures below. This is the latest accepted prior CI interval; it excludes the top-padding correction. |
@@ -79,15 +94,11 @@ The earlier unsigned archive executable SHA256 is `21ddd585942f2b62a76a412b677ae
 | Live Homepage fidelity | Complete scoped source-to-native accounting and deployed settings/layout/provider comparisons; retained inventory and direct Beszel success do not prove universal Homepage parity. |
 | Homepage-to-Beszel route | A working server-side widget with an already authorized credential reference, installed versions and exact widget/field configuration; compare browser, proxy and native values at matched sample times independently of direct Beszel. No secret retrieval is needed. |
 | Upstream source prerequisites | Resolve the queue adapter's authorization-required response; obtain valid memory measurements and their measurement timestamps from the affected resource source. Missing/null values cannot establish parity or become zero/demo values. |
-| Reviewer access | Provide a trusted-HTTPS synthetic service on ordinary internet. The clean account-free normal Release simulator entry/return route and full signed-in physical Demo walkthrough passed separately. Local implementation is not public reachability. |
-| Distribution | Publisher, connected account permissions and active Free/Paid agreement statuses are verified below. Exact app-record/registered-identifier compatibility and signing/profile metadata remain unchecked. The unsigned archive at `b73e023` excludes the top-padding change. Require authorized distribution provisioning, signed archive/export and final build identity; account labels and development signing do not establish upload readiness. |
-| Submission material | Final support/privacy destinations, review contact, service logging/retention facts, truthful assets and required store declarations. These facts remain unknown or unverified, not presumed absent. |
+| Reviewer access | Public trusted HTTPS and current normal signed Release Beszel/Homepage simulator journeys passed. Dedicated credentials stay private; no personal server or private network is needed. The private source-JSON attachment upload remains blocked by Chrome file-URL access. |
+| Distribution | Current tvOS 1.0.0 (1), source `7386924`, is validated, uploaded and processed. Earlier unsigned packaging remains historical. Internal tester invitation and external Beta App Review do not establish tester execution or App Review submission. |
+| Submission material | Listing fields, public support/privacy URLs, contact, free price/175 regions, manual release timing and build selection are saved. Apple TV privacy text and No Data Collected draft are saved; final privacy accuracy/law attestation, screenshot/source-JSON uploads and remaining submission checks are pending. |
 
-The local Worker exercises production clients with synthetic API calls.
-Its public routes remain disabled; no publicly deployed or accepted reviewer service is claimed.
-Provisioning still needs a concrete authorized target, hostname, cost/abuse bounds, availability owner and lifecycle.
-Do not publish a personal service or depend on a private network to fill this gap.
-Any dedicated reviewer credentials belong only in App Store Connect review fields.
+The original local-only Worker configuration remains separate from the dedicated public reviewer deployment. The isolated public service is deployed and HTTP-verified, with current normal signed Release Beszel/Homepage simulator acceptance. Dedicated reviewer credentials belong only in Apple's private review fields. Revised public guide copy received zero review findings and passed three static cases; follow-up publication remains pending, so the deployed Worker remains the initial version identified above.
 
 The configured CI workflow uses Node 24, locked Worker dependencies, handler/bundle/runtime checks,
 one instrumented package run requiring the named Swift HTTP test to pass, and an unsigned tvOS Release build.
@@ -96,27 +107,23 @@ Unsigned compilation does not establish signed session storage, native interacti
 
 ## Release setup
 
-**Current setup gate:** Publisher confirmation and App Store Connect access are complete. The remaining read-only identifier/signing audit is paused for browser coordination: a Cloudflare authorization tab was visible, but one passive check established neither pending consent nor completed authorization. Resume the exact metadata checks below once the shared browser is released; no credential sharing or repeated authorization polling is needed.
+**Current submission gates:** Publish the final privacy accuracy/law attestation after confirming the declaration, resolve Chrome file-URL access for screenshot/source-JSON uploads, complete remaining required review fields/assets and read back saved submission details. The uploaded build is selected and release timing is manual. App Store review submission has not occurred; external Beta App Review is separately Waiting for Review.
 
 ### Internal TestFlight
 
-**Verified:** Andrew confirmed **Bierman Collective LLC** as publisher. The connected App Store Connect profile displayed Account Holder and Admin, All Apps access, Create Apps, Certificates, Identifiers & Profiles and cloud-managed distribution-certificate access. Free Apps Agreement and Paid Apps Agreement were Active. No agreement or account setting was changed. These observations establish the displayed access, not a usable signing identity/profile, archive validation, successful upload or processed beta. The earlier `b73e023` engineering checks and unsigned packaging retain their separate scope above.
+**Current:** **Bierman Collective LLC** is the confirmed publisher. The uploaded tvOS candidate uses production identifier `com.biermancollective.miradita.app`, version **1.0.0 (1)**, native source `7386924ac7f481c17d41894b3ec93107641ac3a6`. Apple validation, upload and processing are complete. One internal tester is invited; no invitation delivery, installation or TestFlight execution is asserted.
 
-**Next read-only checks:** Searches for app names Miradita and Beszel in the current organization's all-types/all-statuses catalog returned no matches. This does not establish that an identifier is unregistered or that no differently named app record exists. Check the registered identifiers for those names, `local.miradita.BeszelTV` and the exact provisional candidate below, then inspect any relevant platform/capabilities, app-record compatibility and prior build/version sequence. Inspect relevant certificate type/status/expiry and tvOS development/App Store profile metadata without creating or downloading assets. The local version 1.0.0/build 1 is not yet an approved upload sequence.
+**External beta:** Beta App Review submission persisted and now reads **Waiting for Review**, with **Remove from Review** available. **Miradita Beta External** has one tester and one build. Build 1 has two attached groups, including the internal group with one tester. The external tester still shows **No Builds Available** pending Apple review. This is separate from App Store review; no invitation delivery, installation or TestFlight execution is claimed.
 
-At that earlier archive revision, the app displayed **Miradita** but used `local.miradita.BeszelTV`; product/scheme names still retained BeszelTV. Current product/scheme names use Miradita; [engineering bundle compatibility](product-identity.md) retains the existing installation identities. The provisional candidate **`com.biermancollective.miradita.app`** follows a bounded observed publisher namespace convention. Its exact registration, availability and signing compatibility remain unchecked; it is unapproved for registration. Preserve the installed identifier, saved data and Keychain access until app-record and entitlement/access-group compatibility are established. If a different identifier is required, present the install/session consequences before changing it.
-
-**Completion evidence:** The verified publisher/app/platform/identifier and permissions, an explicit compatibility decision, then an authorized distribution-signed archive/export with exact source/version/build/signing provenance, successful validation/upload and a processed internal TestFlight build. Unsigned packaging alone completes none of those distribution steps.
-
-Read-only inspection can resume after browser coordination. App-record/identifier creation or changes, security/signing mutations and upload remain outside the current authorization; bring one concrete setup proposal back after the metadata checks. Public connected-review hosting is a separate lane and is not automatically an internal-beta prerequisite.
+**Historical setup notes:** The earlier `b73e023` archive was unsigned and used `local.miradita.BeszelTV`. At that interval identifier/signing audit, registration, upload and processed-beta evidence were still open. Those old setup gates are superseded for the uploaded production candidate above; the archive itself remains unsigned historical evidence. Earlier account inspection displayed Account Holder/Admin access and active Free/Paid agreements without changing them. Preserve the existing engineering installation and Keychain compatibility described in [product identity](product-identity.md).
 
 ### Connected reviewer service
 
-**Verified:** The local synthetic Worker exercises production clients, and the built-in account-free Demo has its own acceptance. Public Worker routes remain disabled; no public deployment or accepted connected reviewer endpoint exists in this evidence.
+**Verified:** The isolated public Worker is deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev, infrastructure source `fbcb3d7`, version `4686b04a-f2aa-457b-90b0-645d5cbb8902`. Its 22 HTTPS checks passed. Current normal signed Release Beszel simulator acceptance passed wrong/correct authentication, two hosts/history and Memory detail, remembered terminate/relaunch, disconnect/forget and relaunch in 253.697s with zero failures/skips. The account-free Demo has separate current simulator acceptance.
 
-**Required inputs and next action:** The service owner must establish an authorized deployment target and hostname, availability/lifecycle ownership, cost/abuse bounds and logging/retention facts. Once that concrete target is authorized, deploy the synthetic service and verify ordinary-internet trusted HTTPS plus the final normal Release sign-in/import, correction, cancel/save, relaunch, forget and recovery paths. Do not substitute a private server, Tailscale or credentials retrieved from a personal account.
+**Homepage accepted:** The public normal signed Release simulator test `testBasicSetupImportRememberAndForget` passed in 927.560s XCTest time (993.44s MCP total), one case, zero failures/skips. It covers the separate setup, source authorization/import, queue field persistence and credential lifecycle detailed in the current verification row. The pre-Save pretty-JSON entry failure is retained there. Neither synthetic route establishes universal provider parity.
 
-**Completion evidence:** A reachable synthetic service and final-build production-client results, with dedicated reviewer details supplied only through App Store Connect review fields. Offline Demo and local HTTP checks do not establish public connected access.
+The public service returns invented data and does not proxy private monitoring systems. Application request logs/tracing are disabled and the Worker does not implement request/password/token logging; Cloudflare may still process provider operational/security telemetry. The [public policy](https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy) describes that distinction. Dedicated credentials remain only in private review material.
 
 ### Live provider qualification
 
@@ -128,11 +135,11 @@ Read-only inspection can resume after browser coordination. App-record/identifie
 
 ### Submission material and final acceptance
 
-**Unknown inputs:** Final support/privacy destinations, review contact, service logging/retention facts and required store declarations.
+**Saved:** English (U.S.) listing copy, version/contact, subtitle, Utilities category, content rights, 4+ age rating, support/privacy URLs, free price 0.00 in 175 regions, availability after manual release and selected build 1.0.0 (1). The Apple TV privacy text, privacy URL and No Data Collected draft are saved. Public support/privacy/beta feedback use admin@biermancollective.com; mailbox delivery has not been independently verified. Private review contact details are intentionally absent here.
 
-**Next action:** The release owner supplies those facts; engineering prepares truthful build-matched screenshots, reviewer instructions and declarations from them. Retain the physical/accessibility limits in the gate table above when assessing the final candidate.
+**Pending:** Final privacy accuracy/law attestation and publication, screenshot/source-JSON uploads currently blocked by Chrome file-URL access, remaining required review-field/asset checks, saved-field readback and actual App Store review submission. Retain the historical physical/accessibility limits when assessing the candidate. Saving copy and selecting a build do not establish a submitted App Store review item.
 
-**Completion evidence:** Working approved destinations/contact details, accurate service/data declarations, assets matching the final distribution build and accepted connected review access. No store upload, submission, public deployment or final release acceptance is claimed by this preparation register.
+**Completion evidence:** Complete accurate saved fields/assets and accepted connected access, followed by Apple's actual persisted submitted review state. External Beta App Review must be reported separately. No App Review submission or final release acceptance is claimed here.
 
 ## Scope boundaries
 
@@ -142,5 +149,5 @@ Other Apple-platform targets are experimental and unqualified for release.
 Android is not a supported target of this candidate.
 Full live Homarr support and universal provider fidelity are not claimed.
 
-No upload, submission, public hosting or final release acceptance is asserted here.
-Use the [reviewer guide](reviewer-guide.md) as preparation; verify its labels against the final normal Release.
+Upload, processing and public hosting are verified as scoped above. App Review submission and final release acceptance remain pending.
+Use the [reviewer guide](reviewer-guide.md) for the accepted normal signed Release simulator Beszel, Homepage and account-free Demo paths.

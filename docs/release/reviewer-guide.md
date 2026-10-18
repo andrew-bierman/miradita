@@ -1,8 +1,18 @@
-# Miradita reviewer guide — preparation draft
+# Miradita reviewer guide
 
 Apple TV is the first release target.
-**The built-in Demo can be explored without an account. Final distribution-build identity and connected reviewer access remain unaccepted; this is not a submission-ready access note.**
-The [release setup checklist](release-readiness.md#release-setup) separates internal TestFlight prerequisites, connected review access, live provider qualification and final submission facts.
+The current uploaded candidate is tvOS **1.0.0 (1)**, native source `7386924ac7f481c17d41894b3ec93107641ac3a6`. Apple validation, upload and processing are complete. App Review submission has not occurred.
+
+## Current status — October 17, 2026
+
+- The public synthetic service is deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev. Its public HTTPS harness passed 22 checks. Public [support](https://miradita-reviewer-sandbox.abbierman101.workers.dev/support), [privacy](https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy) and [setup guidance](https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer) are available.
+- The normal signed Release public Beszel simulator journey passed one case in **253.697 seconds**, zero failures or skips: wrong/correct credentials, two hosts and history, Memory detail, remembered terminate/relaunch, disconnect/forget and relaunch.
+- The ordinary signed Release account-free Demo simulator journey passed in **104.917 seconds**, zero failures or skips, after a five-second passive settle. The earlier return-flow failure remains a timing concern.
+- The public Homepage normal signed Release simulator journey passed one case in **927.560 seconds** of XCTest time (**993.44 seconds** total MCP time), zero failures or skips. Full setup, independent source authorization/import and credential lifecycle passed. This synthetic result does not establish complete provider compatibility.
+- English (U.S.) listing fields, URLs, contact, manual release timing and build selection are saved. Free pricing at 0.00 across 175 regions, with availability after manual release, is saved. Privacy text and a No Data Collected draft are saved; final privacy accuracy/law attestation remains pending. Chrome file-URL access currently blocks screenshot and source-JSON attachment uploads. App Store review has not been submitted.
+- External Beta App Review is submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta External** has one tester and one build; build 1 has two attached groups including the internal group with one tester. The external tester still shows **No Builds Available** while Apple review is pending. No invitation delivery, installation or tester execution is established.
+
+These current native results are normal Release **simulator** evidence. Historical physical results below and in the [verification register](release-readiness.md#verification-register) belong to their named earlier binaries. No current physical-device or TestFlight execution is claimed. The [release setup checklist](release-readiness.md#release-setup) tracks the remaining acceptance and submission steps.
 
 ## Explore without an account
 
@@ -16,7 +26,7 @@ It is ordinary product functionality and uses clearly labeled synthetic data.
 5. Open the service cards to inspect their details. Use Back after each.
 6. Choose **Back to Settings**, then **Done** to close Settings and **Done** to return to View. Existing layout, source connections and saved sign-in should remain unchanged; do not reset or disconnect them.
 
-Account-free normal Release simulator entry/return and the full signed-in physical Demo walkthrough passed separately before the latest top-padding correction. That correction passed its own physical restored-session/remote flow and capture; it did not rerun the full Demo. Their exact coverage, older intervals and retained driver failures are in the [verification register](release-readiness.md#verification-register). Verify the final distribution build and its labels before using these steps in submission notes. No credential reentry or data reset is requested.
+The current normal signed Release simulator result qualifies this ordinary account-free route after the passive settle. Earlier account-free simulator and full signed-in physical Demo walkthroughs retain their own source/binary boundaries in the [verification register](release-readiness.md#verification-register). Allow transitions to finish before the next action. No existing personal session or data should be reset to explore Demo.
 
 ## Native dashboard controls
 
@@ -28,22 +38,33 @@ The dashboard title is separate from the device-local saved-layout name.
 Use a disposable layout for editing or import acceptance; preserve any existing personal board.
 Some provider-specific definitions remain under Advanced configuration.
 
-## Connected review path — not ready yet
+## Public Beszel review path
 
-The synthetic API implementation has local checks, but its public routes remain disabled and a connected reviewer service is **not publicly deployed or accepted**.
-No working endpoint or login is supplied by this draft.
-Do not connect a personal server or ask reviewers to join a private network.
+The isolated synthetic Worker is deployed from infrastructure source `fbcb3d7`, version `4686b04a-f2aa-457b-90b0-645d5cbb8902`. It provides two invented hosts, 60 history samples per host and three Homepage proxies. The 22 HTTPS checks used an explicitly identified client User-Agent; the default Python User-Agent received Cloudflare error 1010. HTTP results and the separately passed native Beszel journey have distinct scopes.
 
-After an authorized service is provisioned and verified, dedicated review details belong only in App Store Connect review fields.
-The connected walkthrough must separately cover Beszel sign-in/history/session restoration and Homepage source authorization/import.
-It must verify correction, cancel/save, relaunch, forget and recovery on the final normal Release.
-Direct Beszel success does not establish Homepage-to-Beszel integration or every upstream provider.
-The built-in demo alone is not claimed to complete connected-feature review access.
+Dedicated credentials belong only in Apple's private review fields. Do not use a personal server or require a private network.
+
+1. Press Menu/Back to enter Edit, select the Settings gear and choose **Beszel sign-in**.
+2. Enter `https://miradita-reviewer-sandbox.abbierman101.workers.dev` in **Beszel server URL**, without an API path.
+3. Enter the dedicated email and password supplied privately. Leave **Remember on this device** enabled to retain the session, then choose **Connect**.
+4. Close Settings with **Done**. While in Edit, open **DEMO Server** or **DEMO Workstation** to inspect its metrics and history, including Memory detail. Use Back to return.
+5. Choose the dashboard's **Done** for quiet View mode. Press Menu/Back to enter Edit again when you want to inspect a card.
+6. **Disconnect and forget** in Settings removes the saved Beszel connection locally. It does not revoke a server-issued token.
+
+## Public Homepage review path
+
+Homepage source authorization is separate from Beszel sign-in. The public [setup guide](https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer) and [private note template](store-listing.md#private-app-review-notes--template) describe Advanced source JSON, separate origin-scoped HTTP Basic credentials and preview/import. Supply credential-free source definitions privately; never put credentials in JSON.
+
+The current source `7386924` normal signed Release simulator test `testBasicSetupImportRememberAndForget` passed in 927.560s of XCTest time, zero failures/skips, using compact single-line source JSON. It covered setup save/relaunch; anonymous, wrong and correct Basic authorization; Cancel; Remember off/on and relaunch; preview/import of three cards; queue field selection persistence; Forget/relaunch; explicit bearer preview; and final Forget with anonymous state and zero saved credential references.
+
+The initial pretty-printed JSON entry attempt failed its exact-text-entry assertion in 156.484s before **Save sources**. It remains a retained input-driver failure; no production root cause is established. Use the compact single-line source JSON supplied privately. A layout configuration URL does not install source definitions or credentials. Synthetic acceptance does not establish universal Homepage parity or the independent live Homepage-to-Beszel route.
+
+The revised public guidance received review with zero findings and passed three static cases. Publication of that follow-up is pending; the deployed service remains the initial version identified above. The private source-JSON attachment is still blocked by Chrome file-URL access.
 
 ## Scope and feedback
 
 This candidate targets tvOS; other Apple platforms remain experimental and Android is unsupported.
 iCloud synchronization is a future enhancement, not part of this release.
 Homepage, Beszel and the healthy demo are enabled; experimental Homarr import and developer scenarios are disabled.
-Final support/privacy destinations and review contact remain unverified.
+Public support and privacy use admin@biermancollective.com; mailbox delivery has not been independently verified. Keep private App Review contact details in Apple's private fields.
 Feedback should identify the build, screen and observed behavior; never include passwords, tokens or private configuration.
