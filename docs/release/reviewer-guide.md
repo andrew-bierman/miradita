@@ -10,7 +10,7 @@ The current uploaded candidate is tvOS **1.0.0 (1)**, native source `7386924ac7f
 - The ordinary signed Release account-free Demo simulator journey passed in **104.917 seconds**, zero failures or skips, after a five-second passive settle. The earlier return-flow failure remains a timing concern.
 - The public Homepage normal signed Release simulator journey passed one case in **927.560 seconds** of XCTest time (**993.44 seconds** total MCP time), zero failures or skips. Full setup, independent source authorization/import and credential lifecycle passed. This synthetic result does not establish complete provider compatibility.
 - English (U.S.) listing fields, URLs, contact, manual release timing and build selection are saved. Free pricing at 0.00 across 175 regions, with availability after manual release, is saved. Privacy text and a No Data Collected draft are saved; final privacy accuracy/law attestation remains pending. Chrome file-URL access currently blocks screenshot and source-JSON attachment uploads. App Store review has not been submitted.
-- External Beta App Review is submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta External** has one tester and one build; build 1 has two attached groups including the internal group with one tester. The external tester still shows **No Builds Available** while Apple review is pending. No invitation delivery, installation or tester execution is established.
+- External Beta App Review is submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta** (external) has one tester and one build; build 1 has two attached groups including the internal group with one tester. The external tester still shows **No Builds Available** while Apple review is pending. No invitation delivery, installation or tester execution is established.
 
 These current native results are normal Release **simulator** evidence. Historical physical results below and in the [verification register](release-readiness.md#verification-register) belong to their named earlier binaries. No current physical-device or TestFlight execution is claimed. The [release setup checklist](release-readiness.md#release-setup) tracks the remaining acceptance and submission steps.
 
@@ -40,7 +40,7 @@ Some provider-specific definitions remain under Advanced configuration.
 
 ## Public Beszel review path
 
-The isolated synthetic Worker is deployed from infrastructure source `fbcb3d7`, version `4686b04a-f2aa-457b-90b0-645d5cbb8902`. It provides two invented hosts, 60 history samples per host and three Homepage proxies. The 22 HTTPS checks used an explicitly identified client User-Agent; the default Python User-Agent received Cloudflare error 1010. HTTP results and the separately passed native Beszel journey have distinct scopes.
+The isolated synthetic Worker is deployed from infrastructure source `5be4351`, version `96f81eda-2832-4d55-8c35-3589e77b1490`. It provides two invented hosts, 60 history samples per host and three Homepage proxies. The 22 HTTPS checks used an explicitly identified client User-Agent; the default Python User-Agent received Cloudflare error 1010. HTTP results and the separately passed native Beszel journey have distinct scopes.
 
 Dedicated credentials belong only in Apple's private review fields. Do not use a personal server or require a private network.
 
@@ -59,7 +59,7 @@ The current source `7386924` normal signed Release simulator test `testBasicSetu
 
 The initial pretty-printed JSON entry attempt failed its exact-text-entry assertion in 156.484s before **Save sources**. It remains a retained input-driver failure; no production root cause is established. Use the compact single-line source JSON supplied privately. A layout configuration URL does not install source definitions or credentials. Synthetic acceptance does not establish universal Homepage parity or the independent live Homepage-to-Beszel route.
 
-The revised public guidance received review with zero findings and passed three static cases. Publication of that follow-up is pending; the deployed service remains the initial version identified above. The private source-JSON attachment is still blocked by Chrome file-URL access.
+The revised public guidance received review with zero findings and passed three static cases. Its wording-only deployment is live; all 22 HTTPS checks passed again, with API source/config and deployed secrets retained. The native journeys exercised the same API implementation before this HTML-only update. The private source-JSON attachment is still blocked by Chrome file-URL access.
 
 ## Scope and feedback
 
