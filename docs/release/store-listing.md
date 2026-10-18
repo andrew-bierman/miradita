@@ -1,14 +1,14 @@
 # Miradita — prepared tvOS store copy
 
-Prepared October 17, 2026 for English (U.S.), tvOS 1.0.0 (1), uploaded native source `7386924ac7f481c17d41894b3ec93107641ac3a6`. Apple validation, upload and processing are complete. App Review submission has not occurred.
+Prepared October 17 and updated October 18, 2026 for English (U.S.), tvOS 1.0.0 (1), native source `7386924ac7f481c17d41894b3ec93107641ac3a6`. App Store review is **Waiting for Review**, with one submitted item for tvOS 1.0.0 build 1. Apple displayed October 18, 2026 at 12:30 AM. [Submission `5adbe4d4-ea7d-4881-87f0-b2d1a6f26d14`](https://appstoreconnect.apple.com/apps/6824043944/distribution/reviewsubmissions/details/5adbe4d4-ea7d-4881-87f0-b2d1a6f26d14) is persisted; approval and public availability are not claimed.
 
 ## Current saved state
 
-English (U.S.) listing copy, URLs, version, contact, manual release timing and visible build selection **1.0.0 (1)** are saved in App Store Connect. Subtitle, Utilities category, content rights and age rating **4+** are saved. Free pricing at **0.00** in **175 regions**, with availability after manual release, is saved. The privacy URL, Apple TV privacy text and **No Data Collected** responses are published after Andrew’s approval; Apple displayed Published by Andrew Bierman. Chrome file-URL access currently blocks screenshot and source-JSON attachment uploads. App Store review has not been submitted.
+English (U.S.) listing copy, URLs, version, contact and visible build selection **1.0.0 (1)** are saved in App Store Connect. Subtitle, Utilities category, content rights and age rating **4+** are saved. Free pricing at **0.00** in **175 regions**, with availability after manual release, is saved. Manual release was confirmed checked before submission. The privacy URL, Apple TV privacy text and **No Data Collected** responses are published after Andrew’s approval; Apple displayed Published by Andrew Bierman. After Andrew enabled Chrome file access, two native **3840×2160** screenshots and **Miradita-reviewer-setup.zip** were uploaded and persisted after reload. Private contact/credentials and 2,108-character review notes explicitly referencing the ZIP are saved.
 
-The public Beszel and Homepage normal signed Release simulator tests have passed. External Beta App Review is submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta** (external) has one tester and one build; build 1 has two attached groups including the internal group with one tester. The external tester still shows **No Builds Available** pending Apple review. No invitation delivery, installation or TestFlight execution is claimed.
+The public Beszel and Homepage normal signed Release simulator tests have passed. At its last readback, external Beta App Review was submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta** (external) had one tester and one build; build 1 had two attached groups including the internal group with one tester. The external tester showed **No Builds Available** pending Apple review. No invitation delivery, installation or TestFlight execution is claimed.
 
-The [App Review submission plan](../plans/2026-10-17-2123-feat-app-review-submission-plan.md) governs final qualification, store checks and submission. The private reviewer template below retains blank credentials; enter actual credentials only in Apple's private fields and supply the compact credential-free source JSON attachment.
+The [App Review submission plan](../plans/2026-10-17-2123-feat-app-review-submission-plan.md) governs this submission. The private reviewer template below retains blank credentials even though the actual values are saved privately in App Store Connect. The attached archive contains credential-free setup instructions and compact source JSON. This submission does not complete broader engineering qualification.
 
 ## English (U.S.) listing fields
 
@@ -99,7 +99,7 @@ Full policy: https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy
 
 ## Private App Review notes — TEMPLATE
 
-**Template only.** Public Beszel and Homepage tests have passed on the current normal signed Release simulator. Fill the blank credential fields privately in App Store Connect and supply the compact credential-free source JSON attachment. Never commit completed credentials, private contact details or authenticated attachments to this file. The public service address below is intentionally public.
+**Source template only.** Public Beszel and Homepage tests have passed on the current normal signed Release simulator. Actual review credentials and contact details are saved privately in App Store Connect; all credential values below remain blank. The saved 2,108-character notes reference the attached **Miradita-reviewer-setup.zip**. Never commit completed credentials, private contact details or authenticated attachments to this file. The public service address below is intentionally public.
 
 ### Dedicated access fields — leave blank in source
 
@@ -129,7 +129,7 @@ Miradita is a configurable monitoring dashboard for Apple TV. Start with the bui
 
 **3. Supplemental Homepage source import**
 
-Homepage authorization is separate from Beszel sign-in. Supply the credential-free source JSON for this public origin as a private review attachment before using these steps.
+Homepage authorization is separate from Beszel sign-in. Extract **Miradita-reviewer-setup.zip** from the private review attachment. It contains **README.txt** and compact single-line **reviewer-source.json**, with no credentials. Read the README and use the complete JSON file contents in the following steps; use the separate private access fields for authentication.
 
 1. Open Settings → **Import & configuration**. On **Dashboard setup**, choose **Configure sources** → **Advanced: source JSON**.
 2. Paste the complete, compact, single-line source JSON into **Source JSON**, then choose **Save sources**. It defines the board endpoint and three synthetic sources at the public service origin.
@@ -149,6 +149,7 @@ For access help, email admin@biermancollective.com without including passwords o
 - The ordinary signed Release account-free Demo flow passed one simulator case in 104.917 seconds with zero failures or skips after a five-second passive settle. Retain the earlier return-flow failure as a timing concern; neither current simulator result establishes physical-device or TestFlight execution.
 - The uploaded candidate remains 1.0.0 (1), source `7386924ac7f481c17d41894b3ec93107641ac3a6`. The capture harness comparison found all 133 production files byte-identical. Infrastructure and listing work do not establish a new native build.
 - Revised public guide copy received zero review findings and passed three static cases. Its wording-only deployment is live from `5be4351`, version `96f81eda-2832-4d55-8c35-3589e77b1490`; all 22 public HTTPS checks passed again. API source/config and deployed secrets were retained. Native acceptance above exercised the same API implementation before this HTML-only update.
-- Listing fields, contact, price/regions, manual release timing and build selection are saved as described above. Privacy publication is complete. Screenshot/source-JSON uploads and final submission checks precede App Store submission. Apple’s Add for Review preflight reports that at least one screenshot is required; Chrome file-URL access still blocks the upload, and browser security policy prevents the agent from opening its internal settings. Reopen saved fields before submitting and record Apple's actual persisted state separately. The separately submitted Beta App Review does not establish an App Store review submission.
+- Two native 3840×2160 screenshots and the credential-free **Miradita-reviewer-setup.zip** persisted after reload. Direct JSON attachment was unsupported; the ZIP contains **README.txt** and single-line **reviewer-source.json**. Archive SHA256: `cc1514f17d382daeeb8286e5d04149fb6be0648c6de5ea22b83930f37f613ce1`. Private review credentials/contact and 2,108-character notes referencing the archive are saved.
+- Listing/privacy publication, manual release selection and final submission checks are complete for this submitted item. App Store Connect persisted **Waiting for Review**, one submitted tvOS 1.0.0 build 1 item, submission `5adbe4d4-ea7d-4881-87f0-b2d1a6f26d14`, with Apple's displayed date October 18, 2026 at 12:30 AM. External Beta App Review remains separately Waiting for Review at its last readback. Neither queue status establishes approval, delivery, installation or public release.
 
 Copy intentionally limits Homepage support to supported cards and fields. It makes no claim of complete provider parity, additional platform availability, live experimental integrations, synchronization, broad accessibility qualification or all-day acceptance. No native tests, builds, browser operations or deployments were performed to author this document.
