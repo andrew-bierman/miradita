@@ -98,3 +98,51 @@ test('public disabled, no bindings, writes, oversized body, pagination and unsup
   assert.equal((await worker.fetch(request('/api/collections/system_stats/records?sort=-created&filter=anything',token),env)).status,400);
   assert.equal((await worker.fetch(request('/api/health'),{...env,REQUEST_LIMITER:{limit:async()=>({success:false})}})).status,429);
 });
+
+test('public reviewer API requires both enable flag and limiter, and limiter denial precedes login', async () => {
+  const worker = createWorker(() => epoch);
+  const url = 'https://reviewer.example.invalid/api/collections/users/auth-with-password';
+  const body = JSON.stringify({ identity: 'synthetic@example.invalid', password: env.SYNTHETIC_PASSWORD });
+  const makeRequest = () => new Request(url, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.42' }, body });
+  let calls = 0;
+  const limiter = { limit: async ({ key }) => { assert.equal(key, '192.0.2.42'); calls++; return { success: true }; } };
+  for (const bindings of [env, { ...env, ENABLE_PUBLIC: 'true' }, { ...env, REQUEST_LIMITER: limiter }, { ...env, ENABLE_PUBLIC: 'false', REQUEST_LIMITER: limiter }]) {
+    assert.equal((await worker.fetch(makeRequest(), bindings)).status, 503);
+  }
+  assert.equal(calls, 0);
+  assert.equal((await worker.fetch(makeRequest(), { ...env, ENABLE_PUBLIC: 'true', REQUEST_LIMITER: { limit: async () => ({ success: false }) } })).status, 429);
+  assert.equal((await worker.fetch(makeRequest(), { ...env, ENABLE_PUBLIC: 'true', REQUEST_LIMITER: limiter })).status, 200);
+  assert.equal(calls, 1);
+});
+
+test('public reviewer Homepage setup is origin-rebased and credential-free while unknown API stays JSON', async () => {
+  const worker = createWorker(() => epoch);
+  const publicEnv = { ...env, ENABLE_PUBLIC: 'true', REQUEST_LIMITER: { limit: async () => ({ success: true }) } };
+  const origin = 'https://reviewer.example.invalid';
+  const basic = 'Basic ' + Buffer.from('synthetic@example.invalid:' + env.SYNTHETIC_PASSWORD).toString('base64');
+  const fetch = (path, authorization) => worker.fetch(new Request(origin + path, { headers: authorization ? { authorization } : {} }), publicEnv);
+  for (const path of ['/api/services', '/synthetic/deployment', '/api/unknown']) assert.equal((await fetch(path)).status, 401);
+  const response = await fetch('/synthetic/deployment', basic);
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.ok(!text.includes(env.SYNTHETIC_PASSWORD));
+  assert.ok(!text.includes(env.SESSION_SIGNING_KEY));
+  assert.doesNotMatch(text, /"(?:authorization|credential|password|token)"\s*:/i);
+  const config = JSON.parse(text);
+  assert.equal(config.boardURL, origin + '/api/services');
+  assert.equal(config.sources.length, 3);
+  for (const source of config.sources) {
+    const endpoint = new URL(source.endpoint);
+    assert.equal(endpoint.origin, origin);
+    assert.equal(endpoint.username, '');
+    assert.equal(endpoint.password, '');
+    assert.equal(source.provenance, 'fixture');
+    assert.equal((await worker.fetch(new Request(source.endpoint, { headers: { authorization: basic } }), publicEnv)).status, 200);
+  }
+  const unknown = await fetch('/api/unknown', basic);
+  assert.equal(unknown.status, 401); // Basic remains scoped to known operational routes.
+  assert.match(unknown.headers.get('content-type'), /^application\/json/);
+  const auth = await worker.fetch(new Request(origin + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'synthetic@example.invalid', password: env.SYNTHETIC_PASSWORD }) }), publicEnv);
+  const { token } = await auth.json();
+  assert.equal((await fetch('/api/unknown', token)).status, 404);
+});
