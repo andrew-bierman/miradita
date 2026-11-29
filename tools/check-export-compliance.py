@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the tvOS plist declares Boolean false, not a string or integer."""
+"""Check an app plist declares Boolean false, not a string or integer."""
 
 import argparse
 import plistlib
@@ -27,7 +27,7 @@ def self_test():
                 passed = True
             if passed != expected:
                 raise ValueError(f"fixture {data!r} ({fmt.name}) did not behave as expected")
-    print("tvOS export-compliance fixtures passed (XML and binary)")
+    print("Export-compliance fixtures passed (XML and binary)")
 
 
 def main():
