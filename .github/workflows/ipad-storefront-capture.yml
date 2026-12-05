@@ -1,0 +1,69 @@
+name: Private iPad storefront capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Private run ID hosting the reviewed Miradita build-4 source package
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: miradita-ipad-storefront-build-4
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.event.repository.private && github.repository == 'andrew-bierman/miradita'
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test capture guards
+        working-directory: tools/storefront
+        run: python3 -B -m unittest -v test_capture_ipad.py
+      - name: Retrieve reviewed private source inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: miradita-build4-private-input
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/miradita-input-download
+      - name: Verify source package and tools
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/miradita-input-download/miradita-build4-private-input.tar.gz"
+          printf '%s  %s\n' '4cd8f8fb62189c46965bbf386a04758fd011f0ccd0aadcd59df7de4ca0429f34' "$package" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/miradita-input"
+          tar -xzf "$package" -C "$RUNNER_TEMP/miradita-input"
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 60 \
+            'https://github.com/yonaskolb/XcodeGen/releases/download/2.45.4/xcodegen.zip' -o "$archive"
+          printf '%s  %s\n' '090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef' "$archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          printf '%s\n' "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Capture the account-free demo once
+        run: |
+          set -euo pipefail
+          input="$RUNNER_TEMP/miradita-input"
+          python3 -B tools/storefront/capture_ipad.py --isolated-runner \
+            --baseline-archive "$input/baseline.tar" --snapshot "$input/snapshot" \
+            --proof "$input/proof.json" --scratch-parent "$RUNNER_TEMP" \
+            --output "$RUNNER_TEMP/miradita-ipad-media"
+      - name: Preserve only the screenshot and receipt for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: miradita-build4-ipad-media-candidate
+          path: |
+            ${{ runner.temp }}/miradita-ipad-media/Miradita-iPad-Demo.png
+            ${{ runner.temp }}/miradita-ipad-media/receipt.json
+          retention-days: 1
+          if-no-files-found: error
