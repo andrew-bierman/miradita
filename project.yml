@@ -79,6 +79,8 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Verify the emitted archive with tools/verify_mac_archive.py.
+        ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.utilities
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         UILaunchScreen: {}
