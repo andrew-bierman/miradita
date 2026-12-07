@@ -1,0 +1,5 @@
+# Miradita contributor guidance
+
+- Start from a refreshed `origin/main` in a clean branch or worktree. Keep existing changes in the live checkout intact. Link the owning issue and use the focused PR workflow in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Before reporting native verification, read `.github/workflows/ci.yml` and the shared schemes at the tested SHA. The roadmap baseline uses `BeszelTV.xcodeproj` / `BeszelTV`. The release candidate uses `Miradita.xcodeproj` / `Miradita`, and Xcode Cloud smoke uses `MiraditaCloud`. Record package tests, unsigned tvOS build, simulator and physical results against their own SHA or signed build. [Testing](docs/testing.md) · [Release checklist](docs/RELEASING.md)
+- For release records, preserve screenshots and authenticated result bundles privately. Record sanitized results and keep the engineering app, user data and device session intact. Coordinate exclusive Apple TV use with its operator. Andrew or the authorized Apple operator owns signing, distribution and review actions. [Roadmap](docs/ROADMAP.md)

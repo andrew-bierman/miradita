@@ -2,7 +2,7 @@
 
 Native configurable monitoring dashboard built with SwiftUI and Swift Charts. tvOS is the first release target; TestFlight comes before App Store submission.
 
-**Development snapshot, not a release candidate.** This snapshot includes the reviewed HTTP/DNS, retention and stable-refresh fixes; View/Edit/Settings integration remains in progress. The stability build passed bounded physical checks, but the requested View/Edit/Settings UI is not yet installed and physically accepted. It is not ready for user UI review or distribution. Existing Apple targets outside tvOS are experimental.
+**tvOS development baseline.** This branch includes the reviewed HTTP/DNS, retention and stable-refresh fixes. View, Edit and Settings are being integrated separately. See the [roadmap](docs/ROADMAP.md) and [release checklist](docs/RELEASING.md) for the uploaded build and remaining acceptance.
 
 ## 🛠 Build and test
 
@@ -29,46 +29,7 @@ Never commit credentials, session tokens, private server URLs, account exports, 
 
 ## 🗺 Roadmap
 
-Checkboxes describe individual milestones, not blanket integration completion. The linked issues remain open until all their acceptance criteria pass. Partial work is explicitly separated from remaining release gates.
-
-### Verified milestones
-
-- [x] [Publish the initial sanitized source privately (#15)](https://github.com/andrew-bierman/miradita/issues/15) — fresh history, private deployment material excluded, baseline `9c948f0`.
-- [x] [Establish generic renderer families and deterministic fixtures (#3)](https://github.com/andrew-bierman/miradita/issues/3) — populated statistics, lists, health, gauges and time-series examples; this is renderer coverage, not full backend parity.
-- [x] [Run the exported baseline's local package checks (#10)](https://github.com/andrew-bierman/miradita/issues/10) — 215 XCTest tests, three explicit opt-in skips, zero failures; seven additional formatting tests passed.
-- [x] [Verify physical authentication and clean restoration in a newer local Release build (#1, #9)](https://github.com/andrew-bierman/miradita/issues/1) — implementation-owner device evidence reports a real-auth test passing in 58.250 seconds and clean restoration in 26.723 seconds. **Physical evidence applies to the owner-built normal Release;** this export carries the sanitized implementation. This does not close the full auth, persistence or E2E acceptance scope.
-
-- [x] [Preserve Homepage source data and distinguish failed responses (#4)](https://github.com/andrew-bierman/miradita/issues/4) — typed nested values and source-scoped last-good recovery; selected fields no longer define retained response data. Dynamic field editing and full board parity remain open.
-- [x] [Verify stable refresh on physical TV (#16)](https://github.com/andrew-bierman/miradita/issues/16) — three manual refreshes and 35 seconds across polling showed zero card shift; real two-host detail/back and session relaunch passed in 77.871 seconds. This is not all-day soak acceptance.
-- [x] [Verify updated sanitized export locally (#15)](https://github.com/andrew-bierman/miradita/issues/15) — 242 XCTest cases, three skips, zero failures; seven formatter tests; unsigned Release build passed.
-
-### Remaining acceptance and partial work
-
-The renderer, fixtures, private publication and local device checks above are completed portions of these open workstreams. Further field discovery, Settings and provider parity work remains active. No full-platform or release-ready claim follows from these milestones.
-
-- [ ] [Fix real authentication and self-hosted HTTP/DNS setup](https://github.com/andrew-bierman/miradita/issues/1) — release blocker
-- [ ] [Inventory and close Beszel field, chart and history gaps](https://github.com/andrew-bierman/miradita/issues/2) — release
-- [ ] [Validate backend-neutral configuration and feature policy](https://github.com/andrew-bierman/miradita/issues/3) — release
-- [ ] [Prove Homepage integration against source inventory](https://github.com/andrew-bierman/miradita/issues/4) — release
-- [ ] [Validate activity and queue provider contracts](https://github.com/andrew-bierman/miradita/issues/5) — follow-up
-- [ ] [Add clean viewing mode and safe idle controls](https://github.com/andrew-bierman/miradita/issues/6) — release
-- [ ] [Organize native Settings and reliable remote configuration](https://github.com/andrew-bierman/miradita/issues/7) — release blocker
-- [ ] [Verify all-day refresh and recovery lifecycle](https://github.com/andrew-bierman/miradita/issues/8) — release
-- [ ] [Verify session security and persistence boundaries](https://github.com/andrew-bierman/miradita/issues/9) — release blocker
-- [ ] [Gate release on real E2E and screenshot evidence](https://github.com/andrew-bierman/miradita/issues/10) — release blocker
-- [ ] [Audit native Apple accessibility, localization and Charts](https://github.com/andrew-bierman/miradita/issues/11) — release
-- [ ] [Complete dashboard customization persistence](https://github.com/andrew-bierman/miradita/issues/12) — release
-- [ ] [Prepare TestFlight and App Store review access](https://github.com/andrew-bierman/miradita/issues/13) — release blocker
-- [ ] [Evaluate Homarr, Home Assistant and Android after v1](https://github.com/andrew-bierman/miradita/issues/14) — future
-- [ ] [Maintain sanitized source and reproducible CI baseline](https://github.com/andrew-bierman/miradita/issues/15) — release
-
-- [ ] [Finish stable refresh across the new UI and all-day use (#16)](https://github.com/andrew-bierman/miradita/issues/16)
-- [ ] [Complete rich demo and card coverage (#17)](https://github.com/andrew-bierman/miradita/issues/17)
-- [ ] [Finalize product branding (#18)](https://github.com/andrew-bierman/miradita/issues/18)
-- [ ] [Plan safe optional iCloud configuration sync (#20)](https://github.com/andrew-bierman/miradita/issues/20)
-- [ ] [Support named saved layouts without overwriting personal boards (#21)](https://github.com/andrew-bierman/miradita/issues/21)
-
-[Hosted native checks passed](https://github.com/andrew-bierman/miradita/actions/runs/38957798097) for source snapshot `6cc7ee2d2c0fbbd62019b1c101ab7d60b9b7332a`. CI checks package contracts and an unsigned tvOS Release build; physical UI, authentication and distribution remain separate gates.
+See the [tvOS go-live roadmap](docs/ROADMAP.md) for shipped work and launch priorities, and the [release checklist](docs/RELEASING.md) for build evidence and TestFlight and App Store steps.
 
 ## Provider and presentation contract
 
