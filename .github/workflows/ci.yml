@@ -13,5 +13,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Package contracts
         run: swift test --scratch-path .build/package-tests --cache-path .build/package-cache
+      - name: Preflight tvOS and iOS export-compliance declarations
+        run: |
+          python3 tools/check-export-compliance.py --self-test
+          python3 tools/check-export-compliance.py App/Info.plist
+          python3 tools/check-export-compliance.py App/BeszelMobile-Info.plist
       - name: Unsigned tvOS Release build
         run: xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Verify export compliance in built tvOS app
+        run: |
+          plist=.build/DerivedData/Build/Products/Release-appletvsimulator/BeszelTV.app/Info.plist
+          if ! value="$(/usr/bin/plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool -o - "$plist")" || [ "$value" != false ]; then
+            echo "::error file=$plist::ITSAppUsesNonExemptEncryption must be Boolean false"
+            exit 1
+          fi
+      - name: Unsigned iOS Release build
+        run: xcodebuild -project BeszelTV.xcodeproj -scheme BeszelMobile -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Verify export compliance in built iOS app
+        run: |
+          plist=.build/DerivedData/Build/Products/Release-iphonesimulator/BeszelMobile.app/Info.plist
+          if ! value="$(/usr/bin/plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool -o - "$plist")" || [ "$value" != false ]; then
+            echo "::error file=$plist::ITSAppUsesNonExemptEncryption must be Boolean false"
+            exit 1
+          fi
