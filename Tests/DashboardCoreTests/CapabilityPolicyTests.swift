@@ -2,6 +2,28 @@ import XCTest
 @testable import DashboardCore
 
 final class CapabilityPolicyTests: XCTestCase {
+    func testConfiguredSourceIdentityDoesNotImplyLegacyCapabilities() throws {
+        let homepageOnly = try CapabilityPolicy(enabled: [.homepage])
+        for id in ["beszel", "homarr:queue", "demo:showcase:demo-queue"] {
+            let source = OperationalSource(id: id, title: "Configured queue", presentation: .statistics,
+                endpoint: URL(string: "https://example.com/queue")!, fields: [.init(key: "observed", label: "Observed")])
+            let card = DashboardConfiguration.Card(id: "configured", type: "statistics", binding: .init(source: id))
+            XCTAssertNil(homepageOnly.resolve(card: card, source: source), "Configured identity is opaque: \(id)")
+            var mismatched = source; mismatched.id = "another-source"
+            if id != "demo:showcase:demo-queue" {
+                XCTAssertNotNil(homepageOnly.resolve(card: card, source: mismatched))
+                XCTAssertNotNil(homepageOnly.resolve(card: card, source: nil))
+                var differentFamily = card; differentFamily.type = "list"
+                XCTAssertNotNil(homepageOnly.resolve(card: differentFamily, source: source))
+            }
+            var explicit = card; explicit.capability = "homarrImport"
+            XCTAssertNotNil(homepageOnly.resolve(card: explicit, source: source), "An explicit gate still applies")
+            var incompatible = card; incompatible.type = "homarr:statistics"
+            XCTAssertNotNil(homepageOnly.resolve(card: incompatible, source: source), "Legacy type semantics still apply")
+            var host = card; host.type = "hosts"
+            XCTAssertNotNil(homepageOnly.resolve(card: host, source: source), "Direct host semantics still require Beszel")
+        }
+    }
     func testPresetsDependenciesAndUnknownRequests() throws {
         XCTAssertEqual(CapabilityPolicy.release.enabled, [.homepage, .beszel, .healthyDemo])
         XCTAssertEqual(CapabilityPolicy.development.enabled, Set(Capability.allCases))

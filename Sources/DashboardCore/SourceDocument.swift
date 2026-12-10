@@ -4,10 +4,16 @@ import Foundation
 public struct SourceDocument: Sendable, Equatable {
     public let root: SourceValue?
     public let unavailableReason: String?
+    let hasDuplicateObjectKeys: Bool
+
+    init(root: SourceValue?, unavailableReason: String?) {
+        self.root = root; self.unavailableReason = unavailableReason
+        self.hasDuplicateObjectKeys = false
+    }
 
     public init(data: Data) {
         guard data.count <= 262_144 else {
-            root = nil; unavailableReason = "Source data exceeds the 256 KiB inspection limit. No partial document is shown."
+            root = nil; hasDuplicateObjectKeys = false; unavailableReason = "Source data exceeds the 256 KiB inspection limit. No partial document is shown."
             return
         }
         do {
@@ -17,12 +23,14 @@ public struct SourceDocument: Sendable, Equatable {
             guard String(data: data, encoding: .utf8) != nil else { throw CocoaError(.fileReadInapplicableStringEncoding) }
             let bytes = Array(data)
             var reader = SourceDocumentReader(bytes: bytes.starts(with: [239, 187, 191]) ? Array(bytes.dropFirst(3)) : bytes)
-            root = try reader.value(depth: 0)
+            let parsed = try reader.value(depth: 0)
+            root = parsed
+            hasDuplicateObjectKeys = reader.hasDuplicateObjectKeys
             unavailableReason = nil
         } catch is SourceDocumentLimit {
-            root = nil; unavailableReason = "Source data exceeds 32 nested containers or 10,000 values. No partial document is shown."
+            root = nil; hasDuplicateObjectKeys = false; unavailableReason = "Source data exceeds 32 nested containers or 10,000 values. No partial document is shown."
         } catch {
-            root = nil; unavailableReason = "Source data could not be inspected as valid JSON."
+            root = nil; hasDuplicateObjectKeys = false; unavailableReason = "Source data could not be inspected as valid JSON."
         }
     }
 }
@@ -64,6 +72,7 @@ private struct SourceDocumentReader {
     let bytes: [UInt8]
     var index = 0
     var count = 0
+    var hasDuplicateObjectKeys = false
 
     mutating func whitespace() {
         while index < bytes.count && [9, 10, 13, 32].contains(bytes[index]) { index += 1 }
@@ -86,8 +95,10 @@ private struct SourceDocumentReader {
         case 123: // object
             index += 1; whitespace()
             var fields: [SourceField] = []
+            var seenKeys = Set<String>()
             while bytes[index] != 125 {
                 let name = try string()
+                if !seenKeys.insert(name).inserted { hasDuplicateObjectKeys = true }
                 whitespace(); index += 1 // colon
                 let child = try value(depth: depth + 1)
                 fields.append(SourceField(name: name, value: SourceDocument.isCredentialKey(name) ? .redacted : child))

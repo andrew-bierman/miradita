@@ -1,0 +1,33 @@
+{
+  "configurations": [
+    {
+      "id": "EE62D131-8709-46F3-893D-2B6B10E92F7D",
+      "name": "Synthetic TV smoke",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "environmentVariableEntries": [
+      {
+        "key": "SOURCE_FIELDS_DISPOSABLE_SIMULATOR",
+        "value": "1"
+      }
+    ],
+    "language": "en",
+    "region": "US"
+  },
+  "testTargets": [
+    {
+      "parallelizable": false,
+      "selectedTests": [
+        "ViewModeUITests/testContentOnlyViewSettingsAndDone()"
+      ],
+      "target": {
+        "containerPath": "container:Miradita.xcodeproj",
+        "identifier": "D82BBD684DF1A04222B7E078",
+        "name": "MiraditaUITests"
+      }
+    }
+  ],
+  "version": 1
+}

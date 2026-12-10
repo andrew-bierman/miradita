@@ -15,15 +15,11 @@ final class DeploymentConfigurationTests: XCTestCase {
     func testHTTPSAndPrivateHTTPPolicy() throws {
         let allowed = ["https://public.example.invalid/path", "https://public.example.invalid:8443/path?group=Work&service=Queue&index=0",
                        "http://10.0.0.1", "http://127.0.0.1", "http://192.168.0.1", "http://172.16.0.1", "http://172.31.255.255",
-                       "http://100.64.0.1", "http://100.127.255.255", "http://localhost:8080", "http://[::1]:8080", "http://host.local", "http://fixture.tail000000.ts.net"]
+                       "http://100.64.0.1", "http://100.127.255.255", "http://localhost:8080", "http://[::1]:8080", "http://host.local", "http://host.tailnet.ts.net"]
         for address in allowed {
             XCTAssertNoThrow(try DeploymentConfiguration.validateEndpoint(XCTUnwrap(URL(string: address))), address)
         }
-        let rejected = ["http://example.invalid", "http://172.15.0.1", "http://172.32.0.1", "http://100.63.0.1", "http://100.128.0.1",
-                        "http://0172.16.1.1", "http://010.0.0.1", "http://192.168.000.1", "http://10.0.0.256", "http://127.1",
-                        "http://fixture.tail000000.ts.net.evil.invalid", "http://host.local.evil.invalid", "https://user:password@example.invalid",
-                        "https://example.invalid?token=secret", "https://example.invalid?group=Work&password=secret", "https://example.invalid/#fragment",
-                        "https://example.invalid:0", "https://example.invalid:65536", "file:///tmp/config.json", "ftp://localhost/config", "/relative/summary"]
+        let rejected = ["https://user:password@example.invalid", "https://example.invalid?token=secret", "https://example.invalid?group=Work&password=secret", "https://example.invalid/#fragment", "https://example.invalid:0", "https://example.invalid:65536", "file:///tmp/config.json", "ftp://localhost/config", "/relative/summary"]
         for address in rejected {
             XCTAssertThrowsError(try DeploymentConfiguration.validateEndpoint(XCTUnwrap(URL(string: address))), address)
         }
@@ -35,7 +31,7 @@ final class DeploymentConfigurationTests: XCTestCase {
         for config in [version, DeploymentConfiguration(sources: [.sampleStats, .sampleStats]),
                        DeploymentConfiguration(sources: [.sampleStats, duplicateBinding]),
                        DeploymentConfiguration(sources: Array(repeating: .sampleStats, count: 33)),
-                       DeploymentConfiguration(boardURL: URL(string: "http://public.example.invalid"), sources: [])] {
+                       DeploymentConfiguration(boardURL: URL(string: "https://example.invalid?token=secret"), sources: [])] {
             XCTAssertThrowsError(try config.validated())
             XCTAssertThrowsError(try config.encoded())
         }

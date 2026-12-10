@@ -77,7 +77,7 @@ struct HealthyDemoView: View {
                         #endif
                     }
                 }
-                Button("Back to dashboard") { dismiss() }.accessibilityIdentifier("healthy-demo-back")
+                Button("Back to Settings") { dismiss() }.accessibilityIdentifier("healthy-demo-back")
             }.padding(DashboardStyle.pagePadding)
         }
         .background(GeometryReader { geometry in
@@ -110,6 +110,7 @@ struct HealthyDemoView: View {
 struct WidgetCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dashboardVisualDensity) private var visualDensity
     let snapshot: WidgetSnapshot
     let now: Date
     var compact: Bool = false
@@ -117,9 +118,13 @@ struct WidgetCard: View {
     // Static galleries preserve their chosen freshness; runtime and HTTP fixtures keep aging.
     var presentationDate: Date? = nil
     var configurationNotice: String? = nil
+    var showsConfigurationNotice = true
+    var widgetSize: WidgetSize? = nil
+    var density: DashboardConfiguration.Density? = nil
+    private var presentationRules: DashboardPresentationRules { .init(density: density ?? (compact ? .compact : .standard), visualDensity: visualDensity) }
     var body: some View {
         #if os(tvOS)
-        NavigationLink {
+        DashboardCardLink {
             WidgetDetail(snapshot: snapshot, isDemo: isDemo, presentationDate: presentationDate, configurationNotice: configurationNotice)
         } label: {
             content.accessibilityElement(children: .combine)
@@ -138,41 +143,172 @@ struct WidgetCard: View {
         guard case .timeSeries(let items) = snapshot.value else { return "" }
         return String(items.map { $0.points.count }.min() ?? 0)
     }
-    private var content: some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 16) {
-            Text(snapshot.config.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text(widgetSourceLabel(snapshot.config, locale: locale)).font(.caption).foregroundStyle(.secondary)
-            if let configurationNotice {
-                Text(configurationNotice).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+    @ViewBuilder private var content: some View {
+        if widgetSize != nil && !dynamicTypeSize.isAccessibilitySize {
+            boundedContent
+        } else {
+            fullContent
+        }
+    }
+    private var boundedLimit: Int {
+        switch snapshot.value {
+        case .metrics, .timeSeries: 1
+        default: widgetSize == .large ? 3 : widgetSize == .medium ? 2 : 1
+        }
+    }
+    /// Sized cards are summaries, not cropped detail screens. The fit fallback keeps
+    /// status and the first value readable while all original values stay in Detail.
+    private var boundedContent: some View {
+        ViewThatFits(in: .vertical) {
+            boundedSummary(expanded: true).fixedSize(horizontal: false, vertical: true)
+            boundedSummary(expanded: false).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(min(presentationRules.cardPadding, widgetSize == .small ? 16 : 24))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+    private func boundedSummary(expanded: Bool) -> some View {
+        VStack(alignment: .leading, spacing: expanded ? min(presentationRules.contentSpacing, 12) : 4) {
+            Text(snapshot.config.title).font(expanded ? visualDensity.titleFont : .headline).lineLimit(expanded ? 2 : 1)
+                .accessibilityAddTraits(.isHeader)
+            if snapshot.config.provenance == .fixture {
+                Text("DEMO DATA").font(visualDensity.captionFont).foregroundStyle(.secondary)
+            }
+            if let issue = snapshot.issue {
+                Label(shortIssueText(issue), systemImage: "exclamationmark.triangle.fill")
+                    .font(visualDensity.captionFont).foregroundStyle(.orange).lineLimit(1)
+            } else if snapshot.failedResponse != nil || snapshot.isStale(at: now) {
+                Label(snapshot.sampledAt == nil ? "Time unavailable" : "Last known sample", systemImage: "clock")
+                    .font(visualDensity.captionFont).foregroundStyle(.orange).lineLimit(1)
+            } else if showsConfigurationNotice && configurationNotice != nil {
+                Label("Configuration notice", systemImage: "info.circle").font(visualDensity.captionFont).lineLimit(1)
+            }
+            boundedValues(limit: expanded ? boundedLimit : 1, compact: !expanded)
+            if totalValueCount > (expanded ? boundedLimit : 1) {
+                Text("+\(totalValueCount - (expanded ? boundedLimit : 1)) more")
+                    .font(visualDensity.captionFont).foregroundStyle(.secondary)
+            }
+        }
+        .font(expanded ? visualDensity.bodyFont : .caption)
+        .lineLimit(1)
+    }
+    @ViewBuilder private func boundedValues(limit: Int, compact: Bool) -> some View {
+        switch snapshot.value {
+        case .statistics(let values):
+            ForEach(Array(values.prefix(limit))) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.label).foregroundStyle(.secondary)
+                    primaryValue(widgetStatisticText(item.value, locale: locale) + (item.unit == "count" ? "" : " \(item.unit)"), compact: compact)
+                }
+            }
+        case .list(let values):
+            ForEach(Array(values.prefix(limit))) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).bold()
+                    Text(item.state).foregroundStyle(.secondary)
+                }
+            }
+        case .health(let values):
+            ForEach(Array(values.prefix(limit))) { item in
+                WidgetHealthRow(item: item, summary: true, summaryFont: visualDensity.bodyFont, statusFont: visualDensity.captionFont)
+            }
+        case .gauges(let values):
+            ForEach(Array(values.prefix(limit))) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).bold()
+                    if let value = item.value {
+                        primaryValue("\(widgetStatisticText(.number(value), locale: locale)) \(item.unit)", compact: compact)
+                    } else { Text("Unavailable").foregroundStyle(.secondary) }
+                    if let fraction = item.fraction {
+                        ProgressView(value: fraction).accessibilityHidden(true)
+                    }
+                }
+            }
+        case .metrics(let hosts):
+            if let host = hosts.first {
+                Text(host.name).bold()
+                primaryValue("CPU \(MetricFormatting.percent(host.cpu, locale: locale))", compact: compact)
+                Text("RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))").font(visualDensity.captionFont)
+                Group {
+                    Chart(host.history) { point in
+                        if let cpu = point.cpu { LineMark(x: .value("Time", point.date), y: .value("CPU %", cpu)) }
+                    }.chartYScale(domain: 0...100).chartXAxis(.hidden).chartYAxis(.hidden)
+                        .frame(height: widgetSize == .large ? 120 : 40).accessibilityHidden(true)
+                }
+            }
+        case .timeSeries(let items):
+            if let item = items.first {
+                Text(item.title).bold()
+                if let latest = item.points.last {
+                    primaryValue("\(widgetStatisticText(.number(latest.value), locale: locale)) \(item.unit)", compact: compact)
+                    Group {
+                        Chart(item.points) { point in
+                            LineMark(x: .value("Time", point.date), y: .value(item.unit, point.value),
+                                     series: .value("Continuous samples", point.segment))
+                        }.chartXAxis(.hidden).chartYAxis(.hidden)
+                            .frame(height: widgetSize == .large ? 120 : 40).accessibilityHidden(true)
+                    }
+                } else { Text("Waiting for sample").foregroundStyle(.secondary) }
+            }
+        case .unsupported:
+            Label("Unsupported widget", systemImage: "square.dashed").foregroundStyle(.secondary)
+        }
+        if totalValueCount == 0 && snapshot.config.family != .unsupported {
+            Text("No reported values").foregroundStyle(.secondary)
+        }
+    }
+    /// Primary values keep their unit. Density changes typography, never chart presence.
+    private func primaryValue(_ text: String, compact: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text).font(compact ? .title3 : visualDensity.valueFont).fixedSize()
+            Text(text).font(.headline).fixedSize()
+            Text(text).font(.body).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+        }
+        .monospacedDigit()
+        .accessibilityLabel(text)
+    }
+    private func shortIssueText(_ issue: WidgetIssue) -> String {
+        switch issue {
+        case .unavailable: String(localized: "Source unavailable", locale: locale)
+        case .authentication: String(localized: "Authorization required", locale: locale)
+        case .unsupported: String(localized: "Unsupported source", locale: locale)
+        }
+    }
+    private var fullContent: some View {
+        VStack(alignment: .leading, spacing: presentationRules.contentSpacing) {
+            Text(snapshot.config.title).font(widgetSize == nil ? .title2.bold() : .headline).accessibilityAddTraits(.isHeader)
+            Text(widgetSize != nil && snapshot.config.provenance == .fixture ? String(localized: "DEMO DATA", locale: locale) : widgetSourceLabel(snapshot.config, locale: locale)).font(.caption).foregroundStyle(.secondary)
+            if showsConfigurationNotice, let configurationNotice {
+                Text(widgetSize == .small ? String(localized: "Configuration notice • see details", locale: locale) : configurationNotice).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
             if snapshot.failedResponse != nil { Text("Last known sample").font(.caption).foregroundStyle(.orange) }
             if let issue = snapshot.issue {
                 Label(issueText(issue), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                if issue == .authentication {
+                if issue == .authentication && widgetSize == nil {
                     Text("Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if snapshot.failedResponse == nil && snapshot.config.family != .unsupported && snapshot.isStale(at: now) { Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : String(localized: "Stale sample", locale: locale)).font(.caption).foregroundStyle(.orange) }
+            if snapshot.failedResponse == nil && snapshot.config.family != .unsupported && snapshot.isStale(at: now) { Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "Sample time unavailable", locale: locale) : String(localized: "Stale sample", locale: locale)).font(.caption).foregroundStyle(.orange) }
             switch snapshot.value {
             case .statistics(let statistics):
-                ForEach(statistics) { stat in
+                ForEach(Array(statistics.prefix(summaryLimit))) { stat in
                     rowLayout {
                         Text(stat.label).foregroundStyle(.secondary)
                         Spacer()
-                        Text(widgetStatisticText(stat.value, locale: locale)).font(.title3.bold()).monospacedDigit()
-                        Text(stat.unit).font(.caption)
+                        Text(widgetStatisticText(stat.value, locale: locale)).font(widgetSize == .small ? .largeTitle : density == .detailed ? .title2 : compact ? .headline : .title3).monospacedDigit()
+                        if stat.unit != "count" { Text(stat.unit).font(.caption) }
                     }.accessibilityElement(children: .combine)
                 }
             case .list(let items):
-                ForEach(items) { item in
+                ForEach(Array(items.prefix(summaryLimit))) { item in
                     VStack(alignment: .leading, spacing: 5) {
                         rowLayout { Text(item.title).bold(); Spacer(); Text(item.state).foregroundStyle(.secondary) }
                         Text(item.detail).font(.caption).foregroundStyle(.secondary)
                     }.accessibilityElement(children: .combine)
                 }
             case .metrics(let hosts):
-                ForEach(hosts) { host in
+                ForEach(Array(hosts.prefix(summaryLimit))) { host in
                     Text(host.name).bold()
                     Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))")
                     Chart(host.history) { point in
@@ -182,26 +318,51 @@ struct WidgetCard: View {
             case .timeSeries(let items):
                 Text(snapshot.config.provenance == .fixture ? String(localized: "Synthetic example history", locale: locale) : String(localized: "Observed this session", locale: locale)).font(.caption).foregroundStyle(.secondary)
                 if items.isEmpty { Text("Waiting for the next sample").foregroundStyle(.secondary) }
-                ForEach(items) { item in WidgetTimeSeriesRow(item: item) }
+                ForEach(Array(items.prefix(summaryLimit))) { item in WidgetTimeSeriesRow(item: item) }
             case .health(let items):
                 if items.isEmpty { Text("No reported values").foregroundStyle(.secondary) }
-                ForEach(items) { item in WidgetHealthRow(item: item) }
+                ForEach(Array(items.prefix(summaryLimit))) { item in WidgetHealthRow(item: item) }
             case .gauges(let items):
                 if items.isEmpty { Text("No reported values").foregroundStyle(.secondary) }
-                ForEach(items) { item in WidgetGaugeRow(item: item) }
+                ForEach(Array(items.prefix(summaryLimit))) { item in WidgetGaugeRow(item: item) }
             case .unsupported(let description):
                 Label("Unsupported widget", systemImage: "square.dashed").font(.headline)
                 Text(description).foregroundStyle(.secondary)
             }
-            if let date = snapshot.sampledAt {
+            if widgetSize != nil {
+                Spacer(minLength: 0)
+                if totalValueCount > summaryLimit {
+                    Text("+\(totalValueCount - summaryLimit) more").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            if widgetSize != .small, let date = snapshot.sampledAt {
                 Text("Sample: \(MetricFormatting.timestamp(date, locale: locale))").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .padding(compact ? 16 : 24).frame(maxWidth: .infinity, alignment: .leading)
+        .lineLimit(widgetSize == nil ? nil : 2)
+        .padding(presentationRules.cardPadding).frame(maxWidth: .infinity, maxHeight: widgetSize == nil ? nil : .infinity, alignment: .topLeading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
+    private var totalValueCount: Int {
+        switch snapshot.value {
+        case .statistics(let values): values.count
+        case .list(let values): values.count
+        case .metrics(let values): values.count
+        case .timeSeries(let values): values.count
+        case .health(let values): values.count
+        case .gauges(let values): values.count
+        case .unsupported: 0
+        }
+    }
+    private var summaryLimit: Int {
+        guard let widgetSize else { return Int.max }
+        switch snapshot.value {
+        case .metrics, .timeSeries: return widgetSize == .large ? 2 : 1
+        default: return widgetSize == .small ? 1 : widgetSize == .medium ? 3 : 6
+        }
+    }
     private var rowLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        (dynamicTypeSize.isAccessibilitySize || widgetSize == .small) ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
     }
     private func issueText(_ issue: WidgetIssue) -> String {
         switch issue {
@@ -238,7 +399,7 @@ private struct WidgetDetail: View {
                 detailRow {
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "No sample available", locale: locale) : snapshot.isStale(at: presentationDate ?? context.date) ? String(localized: "Stale sample", locale: locale) : String(localized: "Current sample", locale: locale))
+                            Text(snapshot.failedResponse != nil ? "Last known sample" : snapshot.sampledAt == nil ? String(localized: "Sample time unavailable", locale: locale) : snapshot.isStale(at: presentationDate ?? context.date) ? String(localized: "Stale sample", locale: locale) : String(localized: "Current sample", locale: locale))
                             if let date = snapshot.sampledAt {
                                 Text("Sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))")
                             }
@@ -250,6 +411,18 @@ private struct WidgetDetail: View {
             }
             if let configurationNotice {
                 Section("Configuration notes") { detailRow { Text(configurationNotice) } }
+            }
+            if !snapshot.fieldNotices.isEmpty {
+                Section("Field availability") {
+                    ForEach(snapshot.fieldNotices.keys.sorted(), id: \.self) { key in
+                        detailRow {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(key).font(.headline)
+                                Text(snapshot.fieldNotices[key] ?? "Unavailable")
+                            }
+                        }
+                    }
+                }
             }
             Section("Reported values") {
                 switch snapshot.value {
@@ -291,10 +464,10 @@ private struct WidgetDetail: View {
                 }
             }
             if let failure = snapshot.failedResponse {
-                Section("Last received failure response") {
+                Section("Latest refresh failure") {
                     detailRow { Text("Showing the last known sample. A subsequent request did not supply a usable measurement.") }
-                    detailRow { Text(failure.reason ?? "The source reported an authentication or availability failure.") }
-                    detailRow { Text("Response received: \(failure.receivedAt.formatted()) — request time, not measurement time") }
+                    detailRow { Text(failure.reason ?? "The latest refresh failed.") }
+                    detailRow { Text("Failure recorded: \(failure.receivedAt.formatted()) — request time, not measurement time") }
                     if let document = failure.document {
                         if let reason = document.unavailableReason { detailRow { Text(reason) } }
                         if let root = document.root {
@@ -322,7 +495,7 @@ private struct WidgetDetail: View {
             }
             Button("Back") { dismiss() }.accessibilityIdentifier("widget-detail-back")
         }
-        .navigationTitle(snapshot.config.title)
+        .editorTitle(snapshot.config.title)
         .accessibilityIdentifier("widget-detail-\(snapshot.id)")
     }
     private func detailRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -330,7 +503,9 @@ private struct WidgetDetail: View {
     }
 }
 /// Each container opens a native page; large responses do not create a deeply indented TV row.
-private struct SourceValueDetail: View {
+#endif
+
+struct SourceValueDetail: View {
     let title: String
     let value: SourceValue
     @Environment(\.dismiss) private var dismiss
@@ -354,7 +529,7 @@ private struct SourceValueDetail: View {
             }
             Button("Back") { dismiss() }
         }
-        .navigationTitle(title)
+        .editorTitle(title)
         .accessibilityIdentifier("source-data-detail")
     }
     @ViewBuilder private func sourceRow(name: String, value: SourceValue) -> some View {
@@ -384,7 +559,6 @@ private struct WidgetDetailRow<Content: View>: View {
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(focused ? Color.primary : Color.clear, lineWidth: 3) }
     }
 }
-#endif
 
 private func widgetStatisticText(_ value: StatisticValue, locale: Locale) -> String {
         switch value {
@@ -400,6 +574,9 @@ private func widgetStatisticText(_ value: StatisticValue, locale: Locale) -> Str
 /// Text and symbols carry state independently of color, including unreported health.
 private struct WidgetHealthRow: View {
     let item: HealthItem
+    var summary = false
+    var summaryFont: Font = .callout
+    var statusFont: Font = .caption
     @Environment(\.locale) private var locale
     private var label: String {
         switch item.state {
@@ -427,9 +604,9 @@ private struct WidgetHealthRow: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(item.title).font(.headline)
-            Label(label, systemImage: symbol).foregroundStyle(tint)
-            if !item.detail.isEmpty { Text(item.detail).font(.caption).foregroundStyle(.secondary) }
+            Text(item.title).font(summary ? summaryFont : .headline)
+            Label(label, systemImage: symbol).foregroundStyle(tint).font(summary ? statusFont : .body)
+            if !summary && !item.detail.isEmpty { Text(item.detail).font(.caption).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("health-\(item.id)")

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254" role="img" aria-labelledby="title desc">
+  <title id="title">Miradita — canary on three dashboard panels</title>
+  <desc id="desc">An editable vector reconstruction of the supplied logo: a yellow canary perched on a lavender M, against a deep plum rounded square. Curves and gradients are original vector paths; no raster image is embedded.</desc>
+  <defs>
+    <clipPath id="body-silhouette"><use href="#body"/></clipPath>
+    <radialGradient id="plum" cx="48%" cy="42%" r="79%">
+      <stop offset="0" stop-color="#45113f"/>
+      <stop offset="1" stop-color="#3d103b"/>
+    </radialGradient>
+    <linearGradient id="ivory-panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f9f3ff"/>
+      <stop offset="1" stop-color="#f4ecfc"/>
+    </linearGradient>
+    <linearGradient id="lavender-panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0c7fa"/>
+      <stop offset="0.55" stop-color="#e5cefb"/>
+      <stop offset="1" stop-color="#e0c6f7"/>
+    </linearGradient>
+    <linearGradient id="canary" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffe733"/>
+      <stop offset="0.65" stop-color="#ffe33b"/>
+      <stop offset="1" stop-color="#ffdf32"/>
+    </linearGradient>
+    <linearGradient id="breast" x1="0" y1="0" x2="1" y2="0.8">
+      <stop offset="0" stop-color="#fffdf1"/>
+      <stop offset="1" stop-color="#fff7dd"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffeb3f"/>
+      <stop offset="1" stop-color="#ffdf2f"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a88c20"/>
+      <stop offset="0.55" stop-color="#b29626"/>
+      <stop offset="1" stop-color="#9e831c"/>
+    </linearGradient>
+    <linearGradient id="feet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#734306"/>
+      <stop offset="1" stop-color="#512705"/>
+    </linearGradient>
+  </defs>
+
+  <g id="background">
+    <rect width="1254" height="1254" rx="239" fill="url(#plum)"/>
+  </g>
+
+  <g id="dashboard-m">
+    <path id="left-panel" fill="url(#ivory-panel)" d="M157 469 C157 414 203 380 250 405 L394 492 C422 509 437 536 437 568 V977 C437 1021 404 1054 360 1054 H234 C190 1054 157 1021 157 977 Z"/>
+    <path id="middle-panel" fill="url(#lavender-panel)" d="M471 591 C471 561 495 545 521 558 L702 664 C724 677 735 696 735 721 V1004 C735 1038 708 1056 679 1039 L501 933 C481 921 471 903 471 881 Z"/>
+    <path id="right-panel" fill="url(#ivory-panel)" d="M770 632 C770 598 787 574 817 556 L1001 445 C1045 418 1097 450 1097 499 V977 C1097 1021 1065 1054 1021 1054 H847 C803 1054 770 1021 770 977 Z"/>
+  </g>
+
+  <g id="canary-bird">
+    <g id="tail-feathers">
+      <path id="upper-tail" fill="url(#tail)" d="M783 423 C805 364 840 315 874 300 C893 292 908 297 909 311 C912 331 894 360 864 387 C899 359 927 337 945 344 C977 355 954 392 925 420 C891 453 856 478 820 496 Z"/>
+      <path id="tail-fold" fill="#a88b20" d="M906 307 C916 326 905 346 890 362 L864 387 C882 361 898 329 906 307 Z"/>
+      <path id="tail-base" fill="#ffdf31" d="M797 392 C819 410 839 435 849 459 L820 496 L782 426 Z"/>
+    </g>
+
+    <path id="body" fill="url(#canary)" d="M454 310 C462 255 506 213 554 208 C610 202 649 229 677 278 C700 320 739 355 787 415 C818 454 834 489 813 520 C787 561 727 582 666 581 C591 583 528 549 490 495 C466 461 456 422 461 379 C448 361 449 331 454 310 Z"/>
+
+    <path id="cream-breast" clip-path="url(#body-silhouette)" fill="url(#breast)" d="M462 380 C494 407 551 394 595 362 L609 373 C580 420 605 488 651 522 C687 548 738 556 779 533 C747 576 709 592 666 591 C586 590 520 554 485 510 C459 478 448 425 462 380 Z"/>
+
+    <path id="wing" fill="url(#wing)" d="M756 387 C726 365 696 350 677 359 C650 370 645 393 655 420 C667 454 699 485 737 507 C768 525 807 540 822 533 C843 524 823 481 799 437 Z"/>
+    <path id="wing-stripe" fill="url(#breast)" d="M663 389 C693 420 751 442 799 435 L813 462 C765 478 690 451 663 389 Z"/>
+
+    <g id="eye">
+      <ellipse cx="562.5" cy="292.5" rx="25.5" ry="26" fill="#002b45"/>
+      <ellipse cx="558.2" cy="282.8" rx="7.7" ry="8.2" fill="#fffdf8"/>
+    </g>
+
+    <g id="beak">
+      <path id="beak-lower" fill="#9e570f" d="M475 295 L508 315 C505 331 494 347 484 355 L452 335 Z"/>
+      <path id="beak-front" fill="#f3a041" d="M424 325 L475 295 L498 319 L481 348 Z"/>
+      <path id="beak-upper-shadow" fill="#a55c12" d="M475 295 L508 315 L456 324 Z"/>
+      <path id="beak-lower-light" fill="#ed8c29" d="M424 325 L498 319 L481 348 Z"/>
+    </g>
+
+    <path id="perching-feet" fill="url(#feet)" d="M637 582 C640 571 645 559 654 556 C665 552 674 560 668 573 L659 588 C669 593 668 603 657 606 L646 608 L644 635 C643 650 627 651 624 637 L622 618 L620 624 C614 637 600 628 602 615 L597 623 C588 638 573 630 576 614 L579 601 C583 586 595 578 608 574 Z"/>
+  </g>
+</svg>

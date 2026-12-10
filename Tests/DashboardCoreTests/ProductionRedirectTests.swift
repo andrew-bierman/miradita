@@ -6,6 +6,31 @@ import XCTest
 /// Real HTTP redirects exercise the production sessions' delegates. URLProtocol
 /// status stubs cannot establish whether URLSession follows a redirect.
 final class ProductionRedirectTests: XCTestCase, @unchecked Sendable {
+    func testProtectedOperationalRedirectsNeverForwardBasicOrBearer() async throws {
+        for method in SourceAuthorizationReference.Method.allCases {
+            for mode in ["operational", "operational-same"] {
+                let server = try RedirectServer(mode: mode)
+                defer { server.stop() }
+                await fulfillment(of: [server.ready], timeout: 5)
+                let origin = try XCTUnwrap(server.origin)
+                let reference = try SourceAuthorizationReference(origin: origin, method: method)
+                let authorization = SourceAuthorizationService()
+                try await authorization.save(SourceCredential(method: method, username: "fixture", secret: "synthetic-token"), for: reference, remember: false)
+                let source = OperationalSource(id: "fixture", title: "Fixture", presentation: .statistics, endpoint: origin.appendingPathComponent("summary"), fields: [.init(key: "count", label: "Count")], authorization: reference)
+                do { _ = try await OperationalClient(authorization: authorization).fetch(source: source); XCTFail("Protected redirect must fail") }
+                catch { XCTAssertEqual(error as? DashboardError, .http(307)) }
+                let audit = try await server.audit()
+                XCTAssertTrue(audit.sourceHasSyntheticAuth)
+                XCTAssertEqual(audit.sourceRequests, 1)
+                XCTAssertEqual(audit.targetRequests, 0)
+                let unrestricted = URLSession(configuration: .ephemeral)
+                _ = try await unrestricted.data(from: origin.appendingPathComponent("summary"))
+                unrestricted.invalidateAndCancel()
+                let control = try await server.audit()
+                XCTAssertEqual(control.targetRequests, 1, "The redirect target is genuinely reachable")
+            }
+        }
+    }
     func testAuthenticationRedirectDoesNotForwardPasswordBody() async throws {
         let server = try RedirectServer(mode: "auth")
         defer { server.stop() }
@@ -148,13 +173,17 @@ threading.Thread(target=target.serve_forever, daemon=True).start()
 location = 'http://127.0.0.1:%s/capture' % target.server_port
 class Source(Base):
     def do_GET(self):
+        if self.path == '/capture':
+            with lock: audit['targetRequests'] += 1
+            self.send(200, {'count':1})
+            return
         if self.path == '/audit':
             with lock: report = dict(audit)
             self.send(200, report)
             return
         with lock:
             audit['sourceRequests'] += 1
-            audit['sourceHasSyntheticAuth'] = self.headers.get('Authorization') == 'synthetic-token'
+            audit['sourceHasSyntheticAuth'] = self.headers.get('Authorization') in ['synthetic-token', 'Bearer synthetic-token', 'Basic Zml4dHVyZTpzeW50aGV0aWMtdG9rZW4=']
         self.send(302 if mode == 'records' else 307, {}, location)
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
@@ -164,6 +193,7 @@ class Source(Base):
         if mode == 'auth': self.send(307, {}, location)
         else: self.send(200, {'token':'synthetic-token'})
 source = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Source)
+if mode == 'operational-same': location = 'http://127.0.0.1:%s/capture' % source.server_port
 print(source.server_port, flush=True)
 source.serve_forever()
 """#

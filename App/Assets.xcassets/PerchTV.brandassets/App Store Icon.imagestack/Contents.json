@@ -1,17 +1,17 @@
 {
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
   },
-  "layers" : [
+  "layers": [
     {
-      "filename" : "bird.imagestacklayer"
+      "filename": "bird.imagestacklayer"
     },
     {
-      "filename" : "perch.imagestacklayer"
+      "filename": "perch.imagestacklayer"
     },
     {
-      "filename" : "background.imagestacklayer"
+      "filename": "background.imagestacklayer"
     }
   ]
 }

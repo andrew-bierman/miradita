@@ -51,6 +51,6 @@ struct ObservedTimeSeries {
             return .init(id: field.key, title: field.label, unit: field.unit, points: points)
         }
         return WidgetSnapshot(config: snapshot.config, value: .timeSeries(values), sampledAt: snapshot.sampledAt,
-                              issue: snapshot.issue, sourceIsStale: snapshot.sourceIsStale, sourceDocument: snapshot.sourceDocument, failedResponse: snapshot.failedResponse)
+                              issue: snapshot.issue, sourceIsStale: snapshot.sourceIsStale, sourceDocument: snapshot.sourceDocument, failedResponse: snapshot.failedResponse, failureValuePolicy: snapshot.failureValuePolicy, fieldNotices: snapshot.fieldNotices)
     }
 }

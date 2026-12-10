@@ -1,0 +1,32 @@
+import SwiftUI
+
+struct CardFieldLabelEditor: View {
+    let sourceLabel: String
+    let save: (String?) -> Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var label: String
+    @State private var error: String?
+
+    init(sourceLabel: String, currentLabel: String?, save: @escaping (String?) -> Bool) {
+        self.sourceLabel = sourceLabel; self.save = save
+        _label = State(initialValue: currentLabel ?? "")
+    }
+    var body: some View {
+        Form {
+            Section("Only this card") {
+                Text(sourceLabel).foregroundStyle(.secondary)
+                TextField("Card label override", text: $label).accessibilityIdentifier("card-field-label")
+                Text("An empty override follows the source label. Other cards keep their own labels.")
+            }
+            if let error { Text(error).foregroundStyle(.orange) }
+            Button("Use label") { finish(label.isEmpty ? nil : label) }.accessibilityIdentifier("card-field-label-save")
+            Button("Reset to source label") { finish(nil) }.accessibilityIdentifier("card-field-label-reset")
+            Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-field-label-cancel")
+        }
+        .editorTitle(String(localized: "Card label"))
+    }
+    private func finish(_ value: String?) {
+        guard save(value) else { error = String(localized: "Use a label no longer than 120 characters. Your draft is preserved."); return }
+        dismiss()
+    }
+}

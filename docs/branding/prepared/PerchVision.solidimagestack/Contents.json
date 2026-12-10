@@ -1,0 +1,17 @@
+{
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "layers": [
+    {
+      "filename": "bird.solidimagestacklayer"
+    },
+    {
+      "filename": "perch.solidimagestacklayer"
+    },
+    {
+      "filename": "background.solidimagestacklayer"
+    }
+  ]
+}

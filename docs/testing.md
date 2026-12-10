@@ -1,22 +1,56 @@
 # Testing and evidence
 
-Run from the repository root:
+## Verification status
+
+**The exported engineering baseline `b73e023` passed [hosted run 39047436552](https://github.com/andrew-bierman/miradita/actions/runs/39047436552).** It executed 476 XCTest cases: 473 passed, three expected skips and zero failures, plus seven formatter passes. The required production Swift-to-local-Worker HTTP test passed exactly once in 2.108 seconds; Worker handler/bundle/runtime checks and unsigned tvOS Release compilation passed. The skips cover the unsigned Security round trip and opt-in live Homepage/external Kitchen Sink checks; they do not establish acceptance of those paths.
+
+The later documentation-only head `388bac9` passed [run 39049929388](https://github.com/andrew-bierman/miradita/actions/runs/39049929388) with the same counts and coverage, Worker checks and unsigned Release build; its required HTTP test passed once in 2.023s. This is the latest accepted prior CI interval and excludes the subsequent top-padding correction.
+
+Production-only coverage at that baseline: DashboardCore 5,918/6,139 lines (96.4001%) and 3,514/3,888 regions (90.3807%); MetricFormatting 43/44 lines (97.7273%) and 22/23 regions (95.6522%). These package figures exclude SwiftUI App views. The branch denominator is zero, so no branch percentage is claimed. See the [release register](release/release-readiness.md#verification-register) for exact evidence and historical intervals. Later changes, including the top-padding correction below, require their own exported-head checks; this baseline does not qualify them.
+
+The top-padding correction at private source `bf9925d` removes the extra 64-point tvOS top inset while retaining native top anchoring and horizontal/bottom clearance. Four simulator cases passed with no failures or skips. The normal Release physical restored-session/remote flow passed in 131.554s, and a separate 4.032s capture confirmed the top inset changed from 124 to 60 points. The real board overflows and scrolls; no whole-board vertical centering is claimed. Full Demo, the earlier soak and unsigned archive were not rerun on this binary.
+
+Earlier development verification covered three affected native journeys on a signed disposable tvOS simulator: card add/edit/duplicate/removal with draft Cancel/Done and relaunch; the twelve-card healthy gallery across six populated families, a separately labeled unsupported fallback, details and five typed field forms; and nested fields/sections/title with source reimport and relaunch. Settled captures confirm separated field-form headings, readable title/section forms and the preserved native section title after reimport. These tests use Debug with Release capabilities and forced light/dark rendering. They are not a normal Release build or physical TV acceptance. Other native checks retain their own revision-specific receipts rather than forming a single final-build full-suite result.
+
+That historical three-case native interval covered **5,066/10,815 App lines (46.8423%)**. Its embedded target covered 8,267/16,897 lines separately. These are interval-specific measurements, not merged across result bundles or with package coverage. Structural import fixtures without timestamps are not healthy telemetry evidence.
+
+| Gate | Status |
+|---|---|
+| Common U4/U5 customization journeys and bounded settled rendered review | **Passed in synthetic development verification** |
+| Live provider fidelity and enabled accessibility acceptance | **Open; scoped functional/rendered passes do not establish these** |
+| Exported package, HTTP, Worker and unsigned Release compile checks | **Passed through prior documentation head `388bac9`; later top-padding candidate needs its own checks** |
+| Earlier normal Release unsigned archive packaging | **Passed from exact `b73e023` source; excludes the later top-padding change and is not distributable or store validated** |
+| Top-padding correction: simulator and normal Release physical live flow | **Passed at `bf9925d`; exact cases, binary and capture boundaries are in the register** |
+| Earlier normal Release full Demo and account-free simulator journeys | **Passed before the top-padding correction; not rerun on its binary** |
+| Physical 15-minute soak and disposable layout copy | **Passed on the earlier binary with automatic screen saver/sleep disabled** |
+| Default-idle behavior, genuine OS wake/network recovery, resource leaks and spoken VoiceOver | **Unqualified** |
+| Real Homepage settings/layout/provider fidelity and independent live Homepage-Beszel route | **Open** |
+| Ordinary-internet reviewer sandbox | **Not provisioned or accepted** |
+| Distribution identity/signing/export and TestFlight | **Pending; unsigned packaging does not establish upload readiness** |
+
+The release register binds each physical or simulator result to its own revision and configuration. The latest physical live flow does not renew the earlier full Demo, clean account-free simulator, soak or copy results. View was captured inside XCTest; a later successful activation request is not an independently observed post-activation screen.
+
+## Reproducible checks
+
+From the repository root on a suitable macOS/Xcode toolchain:
 
 ```sh
-swift test --scratch-path .build/package-tests --cache-path .build/package-cache
-xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+swift test --enable-code-coverage --scratch-path .build/package-tests --cache-path .build/package-cache
+xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
 ```
 
-These match `.github/workflows/ci.yml`. The second command proves compilation only. Simulator Keychain UI tests require the correctly signed test build; an unsigned compile is not a session test. Select an installed simulator and the relevant UI test in Xcode for interactive regression work. Do not run physical tests concurrently with another device owner.
+Use this checkout's reviewed `tools/build.py` locally where its external-storage policy applies, with fresh explicit SSD log/scratch/cache/result paths. Respect mounted-drive and free-space checks. Hosted CI uses portable commands rather than a developer-volume requirement. Unsigned compilation does not establish signed Keychain/session/UI acceptance.
 
-For every changed path, record source revision, build configuration/digest, device/OS, live versus synthetic data, input method, exact outcomes and limits. Use passed/failed/blocked/not-run; skipped opt-in tests are not passes. Real remote key selection, injected text, secure test handoff and iPhone keyboard are different evidence.
+The [Worker fixture](../services/miradita-worker/README.md) supplies handler tests, dry-run bundle, actual loopback workerd smoke and an opt-in production Swift HTTP test. Set `MIRADITA_LOCAL_WORKER_TEST=1` only for that synthetic fixture. Require `OperationalSourceAuthorizationIntegrationTests.testRealWorkerProtectedImportRecoveryAndIndependentDirectBeszel` to execute and pass; its presence or a skip is not success. Keep private/live opt-ins disabled. The configured CI executes the package once with coverage and requires that named result to pass; adoption and results are verified at the linked baseline.
 
-Use deterministic fixtures for loading, invalid configuration, auth failure, offline/stale and recovery scenarios. Preserve personal settings and test in isolated state. Keep credentials out of arguments, logs, screenshots, accessibility dumps and XCTest attachments; never publish raw result bundles from authenticated runs.
+## Native testing
 
-## Checkpoint
+Use disposable simulator data and a correctly signed native test build. Report exact Debug/Release configuration and selected capability policy; Release defaults in Debug do not make it a normal Release binary. `DashboardCustomizationUITests` exercises card/section/title/field forms and draft/persistence boundaries. `SourceFieldsUITests` and `DashboardOwnershipUITests` require their disposable loopback fixture. `SourceAuthorizationUITests` requires explicit synthetic-only opt-in. Injected synthetic text may appear in XCTest activities; never substitute a real password.
 
-Source `6cc7ee2d2c0fbbd62019b1c101ab7d60b9b7332a`: 242 XCTest cases, 3 skips, 0 failures; seven formatter tests and unsigned Release build passed. [CI 38957798097](https://github.com/andrew-bierman/miradita/actions/runs/38957798097) passed.
+One owner coordinates simulator/device work. Verify real remote focus and selection, nested Back/Cancel, confirmation outcomes, disappearance/return of values, target-layout isolation, unchanged source settings, source-generation reimport and saved identities after relaunch. Test the empty/unsupported/missing/auth/stale/last-good states and recovery. Screenshots need settled rendered inspection; AX audits alone do not establish enabled VoiceOver, Reduce Motion or human-held remote usability.
 
-The implementation owner separately verified a clean physical Release with two real hosts, 60 history points each, detail/back, three refreshes plus 35 seconds across polling with zero card shift, background/foreground and existing-session relaunch (77.871 seconds). This bounded stability receipt does not prove all-day use, complete configuration flows or the newer View/Edit/Settings UI. The latter still requires physical acceptance before user review.
+## Distribution boundary
 
-TestFlight is the first distribution milestone. A signed distribution archive, ordinary-internet reviewer access and owner authorization remain separate gates. See the [canonical acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19).
+TestFlight is first; App Store preparation proceeds in parallel. The publisher is confirmed, connected App Store Connect permissions were observed, and Free and Paid Apps Agreements were Active. Exact production identifier/app-record compatibility and relevant signing/profile metadata remain unchecked; permission labels do not establish usable signing or upload readiness. The earlier unsigned archive excludes the top-padding change. Connected reviewer access and final contact/privacy/support facts form separate release lanes. No upload or submission is claimed. Follow the [release setup checklist](release/release-readiness.md#release-setup) before distribution changes. Future iCloud synchronization has no approved design and is separate from this launch scope.
+
+Keep credentials/private endpoints out of logs, screenshots and exported evidence. Report package, synthetic HTTP/workerd, signed native simulator and physical results separately. The [release register](release/release-readiness.md) records the verified export SHA, CI URL and scoped native/physical results; final signed distribution-build acceptance remains open. The [acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19) remains authoritative for open work, including future iCloud work and full live provider fidelity.

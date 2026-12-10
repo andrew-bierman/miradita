@@ -2,6 +2,18 @@ import XCTest
 @testable import DashboardCore
 
 final class HomepageBeszelAdapterTests: XCTestCase {
+    func testHomepageFormQuerySpacesAndLiteralPlusKeepDistinctBindings() throws {
+        let provider = HomepageBeszelBinding()
+        let binding = OperationalSource.HomepageBinding(group: "Home Lab", service: "C++ hosts")
+        let origin = try XCTUnwrap(URL(string: "https://dashboard.example.invalid"))
+        let endpoint = try HomepageBeszelBinding.endpoint(origin: origin, homepage: binding)
+        XCTAssertTrue(endpoint.absoluteString.contains("C%2B%2B"), "Homepage's form query parser must receive literal plus as %2B")
+        var source = OperationalSource(id: "plus-space", title: "Computers", presentation: .statistics, endpoint: endpoint, fields: provider.fields, homepage: binding, homepageBeszel: provider)
+        source.endpoint = try XCTUnwrap(URL(string: origin.absoluteString + "/api/services/proxy?group=Home+Lab&service=C%2B%2B+hosts&index=0&endpoint=systems"))
+        XCTAssertNoThrow(try source.validated())
+        source.endpoint = try XCTUnwrap(URL(string: origin.absoluteString + "/api/services/proxy?group=Home+Lab&service=C%2B%2B+hosts&index=0&endpoint=systems&index=0"))
+        XCTAssertThrowsError(try source.validated(), "Form decoding must preserve duplicate guards")
+    }
     func testSystemsEndpointIsAcceptedOnlyForTypedProvider() throws {
         let data = Data(#"{"version":1,"sources":[{"id":"homepage-system","title":"Homepage computers","presentation":"statistics","endpoint":"https://dashboard.example.invalid/api/services/proxy?group=Lab&service=Computers&index=0&endpoint=systems","fields":[{"key":"systems","label":"Systems","kind":"count","unit":"","detail":""},{"key":"up","label":"Up","kind":"text","unit":"","detail":""}],"staleAfter":180,"homepage":{"group":"Lab","service":"Computers","index":0},"homepageBeszel":{}}]}"#.utf8)
         let deployment = try DeploymentConfiguration.decode(data)

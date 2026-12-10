@@ -1,0 +1,342 @@
+{
+  "source": "docs/branding/miradita-logo.svg",
+  "compositions": {
+    "square": {
+      "scale": 1.0,
+      "background": "full-bleed"
+    },
+    "tv": {
+      "scale": 0.94,
+      "background": "full-bleed"
+    },
+    "top-shelf": {
+      "scale": 0.94,
+      "background": "full-bleed"
+    },
+    "mac": {
+      "scale": 0.82,
+      "background": "tile"
+    },
+    "watch": {
+      "scale": 0.9,
+      "background": "full-bleed"
+    },
+    "vision": {
+      "scale": 0.9,
+      "background": "full-bleed"
+    }
+  },
+  "catalogs": [
+    {
+      "path": "App/Assets.xcassets/PerchTV.brandassets",
+      "kind": "brandassets",
+      "stacks": [
+        {
+          "name": "App Icon",
+          "size": [
+            400,
+            240
+          ],
+          "scales": [
+            1,
+            2
+          ],
+          "idiom": "tv",
+          "composition": "tv",
+          "layers": [
+            {
+              "name": "bird",
+              "group": "canary-bird"
+            },
+            {
+              "name": "perch",
+              "group": "dashboard-m"
+            },
+            {
+              "name": "background",
+              "group": "background"
+            }
+          ]
+        },
+        {
+          "name": "App Store Icon",
+          "size": [
+            1280,
+            768
+          ],
+          "scales": [
+            1
+          ],
+          "idiom": "tv",
+          "composition": "tv",
+          "layers": [
+            {
+              "name": "bird",
+              "group": "canary-bird"
+            },
+            {
+              "name": "perch",
+              "group": "dashboard-m"
+            },
+            {
+              "name": "background",
+              "group": "background"
+            }
+          ]
+        }
+      ],
+      "imagesets": [
+        {
+          "name": "Top Shelf",
+          "size": [
+            1920,
+            720
+          ],
+          "scales": [
+            1,
+            2
+          ],
+          "role": "top-shelf-image",
+          "composition": "top-shelf"
+        },
+        {
+          "name": "Top Shelf Wide",
+          "size": [
+            2320,
+            720
+          ],
+          "scales": [
+            1,
+            2
+          ],
+          "role": "top-shelf-image-wide",
+          "composition": "top-shelf"
+        }
+      ]
+    },
+    {
+      "path": "App/Assets.xcassets/PerchMobile.appiconset",
+      "kind": "appiconset",
+      "images": [
+        {
+          "filename": "Perch-1024.png",
+          "idiom": "universal",
+          "platform": "ios",
+          "size": "1024x1024",
+          "composition": "square"
+        }
+      ]
+    },
+    {
+      "path": "App/Assets.xcassets/PerchMac.appiconset",
+      "kind": "appiconset",
+      "images": [
+        {
+          "filename": "Perch-16@1x.png",
+          "idiom": "mac",
+          "scale": "1x",
+          "size": "16x16",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-16@2x.png",
+          "idiom": "mac",
+          "scale": "2x",
+          "size": "16x16",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-32@1x.png",
+          "idiom": "mac",
+          "scale": "1x",
+          "size": "32x32",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-32@2x.png",
+          "idiom": "mac",
+          "scale": "2x",
+          "size": "32x32",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-128@1x.png",
+          "idiom": "mac",
+          "scale": "1x",
+          "size": "128x128",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-128@2x.png",
+          "idiom": "mac",
+          "scale": "2x",
+          "size": "128x128",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-256@1x.png",
+          "idiom": "mac",
+          "scale": "1x",
+          "size": "256x256",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-256@2x.png",
+          "idiom": "mac",
+          "scale": "2x",
+          "size": "256x256",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-512@1x.png",
+          "idiom": "mac",
+          "scale": "1x",
+          "size": "512x512",
+          "composition": "mac"
+        },
+        {
+          "filename": "Perch-512@2x.png",
+          "idiom": "mac",
+          "scale": "2x",
+          "size": "512x512",
+          "composition": "mac"
+        }
+      ]
+    },
+    {
+      "path": "WatchApp/Assets.xcassets/PerchWatch.appiconset",
+      "kind": "appiconset",
+      "images": [
+        {
+          "filename": "Miradita-1024.png",
+          "idiom": "universal",
+          "platform": "watchos",
+          "size": "1024x1024",
+          "composition": "watch"
+        }
+      ]
+    },
+    {
+      "path": "docs/branding/prepared/PerchVision.solidimagestack",
+      "kind": "stack",
+      "size": [
+        512,
+        512
+      ],
+      "scales": [
+        2
+      ],
+      "idiom": "vision",
+      "composition": "vision",
+      "layer_extension": "solidimagestacklayer",
+      "scale_field": true,
+      "layers": [
+        {
+          "name": "bird",
+          "group": "canary-bird"
+        },
+        {
+          "name": "perch",
+          "group": "dashboard-m"
+        },
+        {
+          "name": "background",
+          "group": "background"
+        }
+      ]
+    }
+  ],
+  "previews": [
+    {
+      "label": "Mobile / approved square identity",
+      "composition": "square",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "label": "Mac / inset tile, transparent canvas",
+      "composition": "mac",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "label": "Watch / circular mask preview",
+      "composition": "watch",
+      "size": [
+        1024,
+        1024
+      ],
+      "mask": "circle"
+    },
+    {
+      "label": "Vision / circular mask preview",
+      "composition": "vision",
+      "size": [
+        1024,
+        1024
+      ],
+      "mask": "circle"
+    },
+    {
+      "label": "Apple TV / composite 400 x 240",
+      "composition": "tv",
+      "size": [
+        400,
+        240
+      ]
+    },
+    {
+      "label": "Apple TV / bird layer",
+      "composition": "tv",
+      "size": [
+        400,
+        240
+      ],
+      "groups": [
+        "canary-bird"
+      ]
+    },
+    {
+      "label": "Apple TV / dashboard layer",
+      "composition": "tv",
+      "size": [
+        400,
+        240
+      ],
+      "groups": [
+        "dashboard-m"
+      ]
+    },
+    {
+      "label": "Apple TV / opaque background",
+      "composition": "tv",
+      "size": [
+        400,
+        240
+      ],
+      "groups": [
+        "background"
+      ]
+    },
+    {
+      "label": "Top Shelf / 1920 x 720",
+      "composition": "top-shelf",
+      "size": [
+        1920,
+        720
+      ]
+    },
+    {
+      "label": "Top Shelf Wide / 2320 x 720",
+      "composition": "top-shelf",
+      "size": [
+        2320,
+        720
+      ]
+    }
+  ]
+}

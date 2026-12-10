@@ -1,35 +1,40 @@
 # Miradita
 
-Native configurable monitoring dashboard built with SwiftUI and Swift Charts. tvOS is the first release target; TestFlight comes before App Store submission.
+A configurable native monitoring dashboard built with SwiftUI and Swift Charts. Apple TV is the release focus. TestFlight comes first, with App Store preparation in parallel. Other Apple targets remain experimental.
 
-**tvOS development baseline.** This branch includes the reviewed HTTP/DNS, retention and stable-refresh fixes. View, Edit and Settings are being integrated separately. See the [roadmap](docs/ROADMAP.md) and [release checklist](docs/RELEASING.md) for the uploaded build and remaining acceptance.
+**Draft candidate: not release-ready.** Exported engineering checks and unsigned Release packaging passed at `b73e023`; scoped normal Release simulator and physical Apple TV journeys also passed. Distribution signing, TestFlight, connected reviewer access and live provider qualification remain open. See [testing](docs/testing.md), the [tvOS go-live roadmap](docs/ROADMAP.md), the [release checklist](docs/RELEASING.md) and the [release register](docs/release/release-readiness.md) for revision and acceptance boundaries; subsequent PR heads require their own checks.
 
-## 🛠 Build and test
+## Native dashboard controls
 
-Use macOS with Xcode, Swift 6 and the tvOS SDK. Open `BeszelTV.xcodeproj`, select `BeszelTV` and an installed Apple TV simulator. No credentials are needed for fixture tests.
+View keeps the dashboard quiet. Edit exposes arrangement and Settings access. Settings holds connections, imports, manual refresh, disconnect, metrics and administrative information.
 
-```sh
-swift test --scratch-path .build/package-tests --cache-path .build/package-cache
-xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
-```
+The candidate includes:
 
-`project.yml` is the XcodeGen source. Regenerate only with XcodeGen installed and inspect the resulting diff. Device signing, App Store Connect configuration and distribution are separate owner-controlled steps.
+- In-place move/drop/cancel and card sizing/detail controls; device-local named layouts, density, paging and background/accent appearance.
+- Add, edit, duplicate and confirmed removal of cards, with compatible configured-source choices. Computer cards can choose one or all computers; existing host-chart controls remain separate. Removing a card keeps its source connection and retained import inventory.
+- Dashboard-title editing independent of the saved-layout name. Native sections can be added, renamed, reordered and removed while keeping their cards; removing a populated section requires a destination, or explicitly ungroups the final section.
+- Per-card value selection/order and label override/reset for statistics, lists, health, gauges and time series. Follow-all keeps future source additions visible; custom selection controls explicit order. Missing selected identities remain unavailable rather than becoming zero.
+- Visible computer metrics in ordinary Settings. Those existing controls save immediately; card, section, title and nested field edits inside the layout editor remain drafts until the parent Done action. Parent Cancel discards the transaction.
 
-See [setup](docs/setup.md), [testing](docs/testing.md) and [architecture](docs/architecture.md) for contributor workflows. The product name is Miradita; `BeszelTV` remains the current Xcode project/scheme name.
+Dedicated tests cover the common editing journeys; this is not a claim that every provider or platform has passed. Raw provider/source definitions, gauge ranges, activity filters and source-path definitions still require Advanced configuration where their contracts are not expressed by the common controls.
 
-## 🧭 Architecture and scope
+## Sources and ownership
 
-`Sources/DashboardCore` contains provider clients, typed configuration, session lifecycle, persistence contracts, metrics and deterministic fixtures. `App` contains native presentation and Charts. `Tests` covers contracts and state; `UITests` covers simulator/device workflows.
+Direct Beszel sign-in supplies its own hosts and loaded history. Homepage board/proxy connections are independent and can use explicitly assigned origin-scoped HTTP Basic or bearer credentials. Remember uses this device's non-syncing Keychain; configuration stores references rather than secret values. HTTP remains available for self-hosted setups but does not encrypt credentials or data; prefer HTTPS where available.
 
-Beszel uses a direct provider, so omissions in its native charts are not automatically Homepage limitations. Homepage is the first dashboard integration being proved against an explicit source inventory. Homarr is limited offline/import compatibility, not a completed second live backend. Synthetic renderer examples do not establish live integration fidelity.
+Homepage import review retains bounded source inventory separately from the active layout's 32-card limit. Data-only import, available source grouping and reimport-with-native-changes have explicit identity/destination decisions. Unsupported, unselected, null and unavailable data stay accounted for. The inspector and local synthetic API do not establish full provider parity. Live Homepage settings extraction, full deployed-version layout fidelity and independent Homepage-to-Beszel acceptance remain outstanding. Live Homarr is disabled; bounded offline compatibility is separate.
 
-## 🔐 Privacy and contribution
+Named layouts and active selection are device-local. iCloud sync is a future enhancement without an approved design; no sync entitlement or credential synchronization is included. The [Worker fixture](services/miradita-worker/README.md) is local synthetic API infrastructure, not a deployed reviewer service.
 
-Never commit credentials, session tokens, private server URLs, account exports, screenshots of personal data or test result bundles. Store local test material outside version control. Use dedicated test accounts and sanitized outcomes. See [contributing](CONTRIBUTING.md), [security](SECURITY.md), [snapshot scope](docs/snapshot.md) and [third-party notices](THIRD_PARTY_NOTICES.md). No public source license has been selected.
+## Build and contribute
 
-## 🗺 Roadmap
+The verified release toolchain is Xcode 26.5 (17F42), including the tvOS 26.5 SDK and Swift 6; CI selects it explicitly. The app deployment target remains tvOS 17. Older Xcode versions are not currently verified; Xcode 16.4 reaches a compiler type-checking limit in the layout editor. Open `Miradita.xcodeproj` and choose `Miradita`. `project.yml` is the XcodeGen source; preserve neutral bundle identifiers and keep personal signing settings out of source control. See [setup](docs/setup.md), [testing](docs/testing.md), [architecture](docs/architecture.md) and [snapshot scope](docs/snapshot.md).
+
+Never commit credentials, private endpoints, personal screenshots or raw authenticated test bundles. See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md). The product name is **Miradita**; [engineering bundle identifiers preserve installation and Keychain compatibility](docs/release/product-identity.md). No public source license has been selected.
 
 See the [tvOS go-live roadmap](docs/ROADMAP.md) for shipped work and launch priorities, and the [release checklist](docs/RELEASING.md) for build evidence and TestFlight and App Store steps.
+
+The [acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19) tracks remaining work, including [customization](https://github.com/andrew-bierman/miradita/issues/12), [Homepage fidelity](https://github.com/andrew-bierman/miradita/issues/4), [iCloud](https://github.com/andrew-bierman/miradita/issues/20), [saved layouts](https://github.com/andrew-bierman/miradita/issues/21), [E2E](https://github.com/andrew-bierman/miradita/issues/10) and [TestFlight/reviewer access](https://github.com/andrew-bierman/miradita/issues/13). Implemented features do not close their acceptance issues automatically.
 
 ## Provider and presentation contract
 

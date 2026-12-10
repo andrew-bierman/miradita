@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "miradita-reviewer-sandbox",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-10-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false },
+    "traces": { "enabled": false }
+  },
+  "assets": {
+    "directory": "./public",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": false
+  },
+  "vars": {
+    "ENABLE_PUBLIC": "true",
+    "SCENARIO": "healthy",
+    "SYNTHETIC_EMAIL": "synthetic@example.invalid"
+  },
+  "ratelimits": [
+    {
+      "name": "REQUEST_LIMITER",
+      "namespace_id": "2026101701",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ]
+}

@@ -29,7 +29,7 @@ final class ServerAddressTests: XCTestCase {
     }
     #if DEBUG
     func testPreviewArgumentRequiresSingleExplicitPrivateOrigin() throws {
-        let arguments = ["BeszelTV", "--unrelated", "fixture", "--private-beszel-origin", "http://100.64.1.2:8090"]
+        let arguments = ["Miradita", "--unrelated", "fixture", "--private-beszel-origin", "http://100.64.1.2:8090"]
         let server = try XCTUnwrap(ServerAddress.previewAddress(arguments: arguments))
         XCTAssertEqual(server.url.absoluteString, "http://100.64.1.2:8090")
         XCTAssertEqual(server, try ServerAddress(privateNetwork: "http://100.64.1.2:8090"))
@@ -37,7 +37,7 @@ final class ServerAddressTests: XCTestCase {
     }
     func testInvalidPreviewArgumentsNeverSelectAServer() {
         for arguments in [
-            [], ["BeszelTV"], ["--private-beszel-origin"],
+            [], ["Miradita"], ["--private-beszel-origin"],
             ["--private-beszel-origin", ""],
             ["--private-beszel-origin", "--other"],
             ["--private-beszel-origin", "http://8.8.8.8"],

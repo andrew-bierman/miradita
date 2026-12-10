@@ -8,14 +8,26 @@ private final class OperationalActivityStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var body = Data()
     nonisolated(unsafe) static var error: URLError?
     nonisolated(unsafe) static var lastRequest: URLRequest?
+    nonisolated(unsafe) static var hold: (@Sendable () -> Void)?
+    nonisolated(unsafe) static var pending: [OperationalActivityStub] = []
     static func set(_ status: Int = 200, body: Data = Data(), error: URLError? = nil) {
-        lock.lock(); defer { lock.unlock() }; Self.status = status; Self.body = body; Self.error = error; lastRequest = nil
+        lock.lock(); defer { lock.unlock() }; Self.status = status; Self.body = body; Self.error = error; lastRequest = nil; hold = nil; pending = []
+    }
+    static func holdResponses(_ started: @escaping @Sendable () -> Void) { lock.withLock { hold = started } }
+    static func releaseResponses() {
+        let values = lock.withLock { let values = pending; pending = []; hold = nil; return values }
+        for value in values { value.respond() }
     }
     static func request() -> URLRequest? { lock.lock(); defer { lock.unlock() }; return lastRequest }
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        Self.lock.lock(); let status = Self.status; let body = Self.body; let error = Self.error; Self.lastRequest = request; Self.lock.unlock()
+        let held = Self.lock.withLock { Self.lastRequest = request; if Self.hold != nil { Self.pending.append(self) }; return Self.hold }
+        if let held { held(); return }
+        respond()
+    }
+    private func respond() {
+        Self.lock.lock(); let status = Self.status; let body = Self.body; let error = Self.error; Self.lock.unlock()
         if let error { client?.urlProtocol(self, didFailWithError: error); return }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Length": String(body.count)])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body); client?.urlProtocolDidFinishLoading(self)
@@ -23,6 +35,42 @@ private final class OperationalActivityStub: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 final class OperationalActivityTests: XCTestCase {
+    func testWindowActivityClientsShareAuthorizationWithoutSupersedingRequests() async throws {
+        let authorization = SourceAuthorizationService()
+        let reference = try SourceAuthorizationReference(origin: source().endpoint, method: .bearer)
+        try await authorization.save(SourceCredential(method: .bearer, secret: "synthetic"), for: reference, remember: false)
+        func windowClient() -> OperationalClient {
+            let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [OperationalActivityStub.self]
+            return OperationalClient(session: URLSession(configuration: config), authorization: authorization)
+        }
+        let first = windowClient(), second = windowClient()
+        var assigned = source(); assigned.authorization = reference
+        let source = assigned, now = now
+        OperationalActivityStub.set(body: try payload())
+        let started = expectation(description: "Both independent window requests are in flight"); started.expectedFulfillmentCount = 2
+        OperationalActivityStub.holdResponses { started.fulfill() }
+        let a = Task { try await first.fetch(source: source, now: now) }, b = Task { try await second.fetch(source: source, now: now) }
+        await fulfillment(of: [started], timeout: 3)
+        OperationalActivityStub.releaseResponses()
+        let firstSnapshot = try await a.value, secondSnapshot = try await b.value
+        XCTAssertNil(firstSnapshot.issue); XCTAssertNil(secondSnapshot.issue)
+        try await authorization.forget(reference)
+        OperationalActivityStub.set(body: try payload())
+        let afterA = try await first.fetch(source: source, now: now), afterB = try await second.fetch(source: source, now: now)
+        XCTAssertEqual(afterA.issue, .authentication); XCTAssertEqual(afterB.issue, .authentication)
+        XCTAssertNil(OperationalActivityStub.request(), "Neither window may send after the shared credential is forgotten")
+    }
+    func testCredentialRevisionClearsActivityReplayAndLastKnownState() async throws {
+        let authorization = SourceAuthorizationService()
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [OperationalActivityStub.self]
+        let client = OperationalClient(session: URLSession(configuration: config), authorization: authorization)
+        OperationalActivityStub.set(body: try payload(sequence: 99))
+        _ = try await client.fetch(source: source(), now: now)
+        await authorization.invalidate()
+        OperationalActivityStub.set(body: try payload(sequence: 1, state: "idle"))
+        let next = try await client.fetch(source: source(), now: now)
+        XCTAssertEqual(try items(next)[0].state, "Last observed idle", "A different credential scope cannot inherit the earlier watermark or activity")
+    }
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     func source(host: String = "station") -> OperationalSource {
         .init(id: "agents", title: "Agent activity", presentation: .list, endpoint: URL(string: "https://activity.example.invalid/summary")!, fields: [], activity: .init(host: host, provider: .codex))
