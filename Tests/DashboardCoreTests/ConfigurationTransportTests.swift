@@ -90,7 +90,7 @@ final class ConfigurationTransportTests: XCTestCase, @unchecked Sendable {
         let task = Task { await store.load(from: "https://fixture.invalid/config", session: session) }
         await fulfillment(of: [started], timeout: 2)
         task.cancel()
-        await task.value
+        _ = await task.value
         XCTAssertEqual(store.configuration, .standard)
         XCTAssertNil(store.error)
         XCTAssertFalse(store.loading)
@@ -115,7 +115,7 @@ final class ConfigurationTransportTests: XCTestCase, @unchecked Sendable {
         XCTAssertNil(store.error)
         XCTAssertEqual(store.configuration, .showcase)
         first.cancel()
-        await first.value
+        _ = await first.value
         XCTAssertFalse(store.loading)
         XCTAssertNil(store.error)
         XCTAssertEqual(store.configuration, .showcase)
