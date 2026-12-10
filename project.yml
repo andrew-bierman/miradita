@@ -49,6 +49,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        # The tvOS app uses only Apple's exempt platform encryption APIs.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
@@ -72,6 +74,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        # The iPhone and iPad app uses only Apple's exempt platform encryption APIs.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -92,6 +96,8 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Verify the emitted archive with tools/verify_mac_archive.py.
+        ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.utilities
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         UILaunchScreen: {}

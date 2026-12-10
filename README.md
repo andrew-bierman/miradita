@@ -2,7 +2,7 @@
 
 A configurable native monitoring dashboard built with SwiftUI and Swift Charts. Apple TV is the release focus. TestFlight comes first, with App Store preparation in parallel. Other Apple targets remain experimental.
 
-**Draft candidate: not release-ready.** Exported engineering checks and unsigned Release packaging passed at `b73e023`; scoped normal Release simulator and physical Apple TV journeys also passed. Distribution signing, TestFlight, connected reviewer access and live provider qualification remain open. See [testing](docs/testing.md) and the [release register](docs/release/release-readiness.md) for revision and acceptance boundaries; subsequent PR heads require their own checks.
+**Draft candidate: not release-ready.** Exported engineering checks and unsigned Release packaging passed at `b73e023`; scoped normal Release simulator and physical Apple TV journeys also passed. Distribution signing, TestFlight, connected reviewer access and live provider qualification remain open. See [testing](docs/testing.md), the [tvOS go-live roadmap](docs/ROADMAP.md), the [release checklist](docs/RELEASING.md) and the [release register](docs/release/release-readiness.md) for revision and acceptance boundaries; subsequent PR heads require their own checks.
 
 ## Native dashboard controls
 
@@ -32,4 +32,10 @@ The verified release toolchain is Xcode 26.5 (17F42), including the tvOS 26.5 SD
 
 Never commit credentials, private endpoints, personal screenshots or raw authenticated test bundles. See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md). The product name is **Miradita**; [engineering bundle identifiers preserve installation and Keychain compatibility](docs/release/product-identity.md). No public source license has been selected.
 
+See the [tvOS go-live roadmap](docs/ROADMAP.md) for shipped work and launch priorities, and the [release checklist](docs/RELEASING.md) for build evidence and TestFlight and App Store steps.
+
 The [acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19) tracks remaining work, including [customization](https://github.com/andrew-bierman/miradita/issues/12), [Homepage fidelity](https://github.com/andrew-bierman/miradita/issues/4), [iCloud](https://github.com/andrew-bierman/miradita/issues/20), [saved layouts](https://github.com/andrew-bierman/miradita/issues/21), [E2E](https://github.com/andrew-bierman/miradita/issues/10) and [TestFlight/reviewer access](https://github.com/andrew-bierman/miradita/issues/13). Implemented features do not close their acceptance issues automatically.
+
+## Provider and presentation contract
+
+Provider adapters preserve supported relevant source data within explicit resource/pagination/history bounds. Typed descriptors carry known semantics, units and availability, with safe forward-compatible unknowns. Persisted presentation configuration selects fields/charts/density; compact defaults must not determine data fetched or retained. Credentials are excluded from field catalogs and raw display. The source inspector is a fallback, not completion of field discovery/customization. [Canonical checkbox ledger](https://github.com/andrew-bierman/miradita/issues/19).

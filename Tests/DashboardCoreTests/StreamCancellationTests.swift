@@ -41,7 +41,7 @@ final class StreamCancellationTests: XCTestCase, @unchecked Sendable {
         await fulfillment(of: [firstChunk], timeout: 2)
         XCTAssertTrue(store.loading)
         loading.cancel()
-        await loading.value
+        _ = await loading.value
         XCTAssertFalse(store.loading)
         XCTAssertNil(store.error)
         XCTAssertEqual(store.configuration, .showcase)

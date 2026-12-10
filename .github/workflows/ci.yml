@@ -74,8 +74,21 @@ jobs:
         run: |
           coverage_report_path="$(swift test --show-codecov-path --scratch-path .build/package-tests --cache-path .build/package-cache)"
           cp "$coverage_report_path" .build/package-codecov.json
+      - name: Preflight tvOS, iOS, and macOS export-compliance declarations
+        run: |
+          python3 tools/check-export-compliance.py --self-test
+          python3 tools/check-export-compliance.py App/Info.plist
+          python3 tools/check-export-compliance.py App/MiraditaMobile-Info.plist
+          python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
       - name: Unsigned tvOS Release build
         run: xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Verify export compliance in built tvOS app
+        run: |
+          plist=.build/DerivedData/Build/Products/Release-appletvsimulator/Miradita.app/Info.plist
+          if ! value="$(/usr/bin/plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool -o - "$plist")" || [ "$value" != false ]; then
+            echo "::error file=$plist::ITSAppUsesNonExemptEncryption must be Boolean false"
+            exit 1
+          fi
       - name: Preserve synthetic package evidence
         if: always()
         uses: actions/upload-artifact@v4
