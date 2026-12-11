@@ -14,12 +14,13 @@ extension View {
     /// the entire stack or to Settings/detail destinations.
     @ViewBuilder
     func dashboardViewMode(_ mode: Binding<DashboardViewMode>, needsSetup: Bool, openLayout: @escaping () -> Void,
+                           refresh: @escaping () -> Void = {},
                            openSettings: @escaping () -> Void) -> some View {
         #if os(tvOS)
         modifier(NativeDashboardMode(mode: mode, needsSetup: needsSetup,
                                      openSettings: openSettings, openLayout: openLayout))
         #else
-        modifier(StandardDashboardMode(mode: mode, openSettings: openSettings))
+        modifier(StandardDashboardMode(mode: mode, openLayout: openLayout, refresh: refresh, openSettings: openSettings))
         #endif
     }
 }
@@ -117,25 +118,34 @@ private struct NativeDashboardMode: ViewModifier {
 #endif
 
 #if !os(tvOS)
-/// A native discoverable baseline for touch and pointer platforms. Dedicated
-/// adaptive presentations can refine it without changing dashboard persistence.
+/// A native discoverable baseline for touch and pointer platforms. Direct Settings
+/// and Refresh actions sit cleanly in the toolbar, with Edit unlocking layout controls.
 private struct StandardDashboardMode: ViewModifier {
     @Binding var mode: DashboardViewMode
+    let openLayout: () -> Void
+    let refresh: () -> Void
     let openSettings: () -> Void
     func body(content: Content) -> some View {
         content.toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if mode == .view {
-                    Button("Edit") { mode = .edit }
+            if mode == .view {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
+                        .accessibilityIdentifier("dashboard-refresh")
+                    Button("Edit", systemImage: "slider.horizontal.3") { mode = .edit }
                         .accessibilityIdentifier("dashboard-edit-open")
-                } else {
                     Button("Settings", systemImage: "gearshape", action: openSettings)
                         .accessibilityIdentifier("dashboard-settings-open")
                 }
-            }
-            if mode == .edit {
+            } else {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
+                        .accessibilityIdentifier("dashboard-arrange-open")
+                    Button("Settings", systemImage: "gearshape", action: openSettings)
+                        .accessibilityIdentifier("dashboard-settings-open")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { mode = .view }
+                        .bold()
                         .accessibilityIdentifier("dashboard-edit-done")
                 }
             }

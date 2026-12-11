@@ -149,7 +149,8 @@ struct DashboardView: View {
                 #if os(tvOS)
                 // Native TV safe area supplies top clearance. Keep bottom room
                 // for the final card's focus expansion without shifting live rows.
-                .padding([.horizontal, .bottom], DashboardStyle.pagePadding)
+                .padding(.horizontal, DashboardStyle.pagePadding)
+                .padding(.bottom, DashboardStyle.pagePadding + 16)
                 #else
                 .padding(DashboardStyle.pagePadding)
                 #endif
@@ -171,11 +172,18 @@ struct DashboardView: View {
                     .onChange(of: geometry.size.width) { _, width in contentWidth = width }
                     .onChange(of: geometry.size.height) { _, height in contentHeight = height }
             })
-            .background(configuration.configuration.resolvedAppearance.backgroundColor.ignoresSafeArea())
+            .background(DashboardCanvasBackdrop(appearance: configuration.configuration.resolvedAppearance))
             .preferredColorScheme(configuration.configuration.resolvedAppearance.background == .system ? nil : .dark)
+            #if !os(tvOS)
+            .navigationTitle(configuration.configuration.title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.large)
+            #endif
+            .refreshable { refreshAll() }
+            #endif
             .onAppear { dashboardVisible = true }
             .onDisappear { dashboardVisible = false }
-            .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }) { showSettings = true }
+            .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
             .editorPresentation(isPresented: $showLayout) { NavigationStack { DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace) } }
             .editorPresentation(isPresented: $showSettings) {
                 DashboardSettingsView(policy: policy,
@@ -239,20 +247,27 @@ struct DashboardView: View {
             }
             #endif
         }
-        .task(id: "\(sourceConnections.revision)-\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))-\(scenePhase == .active)") {
+        .task(id: "\(sourceConnections.revision)-\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))-\(isPollingActive)") {
             let identity = "\(sourceConnections.revision)-\(deployment.generation)-\(liveSources.map(\.rawValue).joined(separator: ","))"
             if activeSourceIdentity != identity {
                 operational.reset()
                 activeSourceIdentity = identity
             }
-            guard scenePhase == .active else { return }
+            guard isPollingActive else { return }
             await operational.poll(sources: liveSources)
         }
-        .task(id: "\(store.generation)-\(scenePhase == .active)") {
-            guard scenePhase == .active else { return }
+        .task(id: "\(store.generation)-\(isPollingActive)") {
+            guard isPollingActive else { return }
             guard policy.allows(.beszel) else { return }
             await store.poll()
         }
+    }
+    private var isPollingActive: Bool {
+        #if os(macOS)
+        scenePhase != .background
+        #else
+        scenePhase == .active
+        #endif
     }
     private var dashboardCardsInteractive: Bool {
         #if os(tvOS)
@@ -545,15 +560,32 @@ struct DashboardView: View {
                         if let size = card.size, !dynamicTypeSize.isAccessibilitySize {
                             DashboardHostSummary(host: host, size: size, density: card.presentationDensity, stale: host.isStale(at: now) || store.error != nil, isDemo: store.isDemo, title: card.title, notice: viewMode == .edit ? card.notice : nil)
                         } else {
-                        if store.isDemo { Text("DEMO DATA • Sample metrics").font(.caption).foregroundStyle(.secondary) }
                         if let title = card.title { Text(title).font(.headline) }
                         if viewMode == .edit, let notice = card.notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
                         if card.presentationDensity == .compact {
-                            Text(host.name).font(.headline)
-                            Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale))")
-                            Text("\(localizedHostStatus(host.status, locale: locale)) • \(host.isStale(at: now) || store.error != nil ? String(localized: "Stale", locale: locale) : host.status == "up" ? String(localized: "Current", locale: locale) : String(localized: "Last known sample", locale: locale))").font(.caption)
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(alignment: .center, spacing: 10) {
+                                    Text(host.name).font(.headline).lineLimit(1)
+                                    Spacer(minLength: 8)
+                                    if store.isDemo {
+                                        StatusBadgePill(text: String(localized: "DEMO DATA", locale: locale), tint: .secondary)
+                                    }
+                                    StatusBadgePill(
+                                        text: localizedHostStatus(host.status, locale: locale),
+                                        systemImage: host.status == "up" && !(host.isStale(at: now) || store.error != nil) ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
+                                        tint: host.status == "up" && !(host.isStale(at: now) || store.error != nil) ? .green : .orange
+                                    )
+                                }
+                                Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale))")
+                                    .font(.title3.bold()).fontDesign(.rounded).monospacedDigit()
+                                Text("\(localizedHostStatus(host.status, locale: locale)) • \(host.isStale(at: now) || store.error != nil ? String(localized: "Stale", locale: locale) : host.status == "up" ? String(localized: "Current", locale: locale) : String(localized: "Last known sample", locale: locale))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(DashboardStyle.cardPadding)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .dashboardCardSurface()
                         } else {
-                            HostCard(host: host, now: now, interrupted: store.error != nil, detailed: card.presentationDensity == .detailed)
+                            HostCard(host: host, now: now, interrupted: store.error != nil, detailed: card.presentationDensity == .detailed, isDemo: store.isDemo)
                         }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -623,7 +655,7 @@ private struct LoadingDashboardCard: View {
         .padding(fillsSizedCell ? min(rules.cardPadding, widgetSize == .small ? 16 : 24) : DashboardStyle.cardPadding)
         .frame(maxWidth: .infinity, minHeight: fillsSizedCell ? nil : (compact ? 180 : 320),
                maxHeight: fillsSizedCell ? .infinity : nil, alignment: .topLeading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .dashboardCardSurface()
         .accessibilityElement(children: .combine)
     }
 }
@@ -636,57 +668,134 @@ struct HostCard: View {
     let now: Date
     let interrupted: Bool
     var detailed = false
+    var isDemo = false
     var stale: Bool { interrupted || host.isStale(at: now) }
+    private var isHealthy: Bool { host.status == "up" && !stale }
+    private var cpuHistoryPoints: [MetricSeriesPoint] {
+        MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: DashboardStyle.spacing) {
-            VStack(alignment: .leading, spacing: 12) {
-                Label(host.name, systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer")
-                    .font(visualDensity.titleFont.bold()).fixedSize(horizontal: false, vertical: true)
-                Label(localizedHostStatus(host.status, locale: locale), systemImage: host.status == "up" ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .font(.caption).foregroundStyle(host.status == "up" && !stale ? .green : .orange)
+        VStack(alignment: .leading, spacing: DashboardStyle.cardSpacing) {
+            HStack(alignment: .center, spacing: 12) {
+                DashboardIconBadge(
+                    systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
+                    tint: isHealthy ? .accentColor : .orange
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(host.name)
+                        .font(visualDensity.titleFont.bold())
+                        .fixedSize(horizontal: false, vertical: true)
+                    if isDemo {
+                        Text("DEMO DATA")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                StatusBadgePill(
+                    text: localizedHostStatus(host.status, locale: locale),
+                    systemImage: host.status == "up" ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
+                    tint: isHealthy ? .green : .orange
+                )
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) { metrics }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 16) { metrics }
+                HStack(spacing: DashboardStyle.metricSpacing) { metrics }
+                VStack(alignment: .leading, spacing: 14) { metrics }
             }
-            Divider()
+            if cpuHistoryPoints.count >= 2 && !dynamicTypeSize.isAccessibilitySize {
+                Chart(cpuHistoryPoints) { point in
+                    AreaMark(
+                        x: .value("Time", point.date),
+                        y: .value("CPU", point.value),
+                        series: .value("Segment", point.segment)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [
+                                DashboardDesign.utilizationColor(for: host.cpu).opacity(0.26),
+                                DashboardDesign.utilizationColor(for: host.cpu).opacity(0.02)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    LineMark(
+                        x: .value("Time", point.date),
+                        y: .value("CPU", point.value),
+                        series: .value("Segment", point.segment)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(DashboardDesign.utilizationColor(for: host.cpu))
+                }
+                .chartYScale(domain: 0...100)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: DashboardStyle.sparklineHeight)
+                .accessibilityHidden(true)
+            }
+            Divider().opacity(0.55)
             adaptiveLayout {
-                Label(MetricFormatting.network(host.bytesPerSecond, locale: locale), systemImage: "network")
-                Spacer()
+                Label(MetricFormatting.network(host.bytesPerSecond, locale: locale), systemImage: "arrow.up.arrow.down")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
                 Text(stale ? String(localized: "STALE • Last known", locale: locale) : host.status == "up" ? String(localized: "Current sample", locale: locale) : String(localized: "Last known sample", locale: locale))
                     .foregroundStyle(stale ? .orange : .secondary)
             }.font(.caption)
             if let date = host.sampledAt {
-                Text("Sample: \(MetricFormatting.timestamp(date, locale: locale))").font(.caption2).foregroundStyle(.secondary)
-            } else { Text("Sample time unavailable").font(.caption2).foregroundStyle(.orange) }
+                Text("Sample: \(MetricFormatting.timestamp(date, locale: locale))")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .monospacedDigit()
+            } else {
+                Text("Sample time unavailable")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
             if detailed {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("Memory: \(MetricFormatting.value(host.metrics?.memoryUsedBytes, unit: .gibibytes, locale: locale)) • Disk: \(MetricFormatting.value(host.metrics?.diskUsedBytes, unit: .gibibytes, locale: locale))")
                     Text("Uptime: \(MetricFormatting.uptime(host.uptimeSeconds, locale: locale))")
-                }.font(.caption).foregroundStyle(.secondary)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             }
         }
-        .padding(DashboardPresentationRules(density: .standard, visualDensity: visualDensity).cardPadding).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(DashboardPresentationRules(density: .standard, visualDensity: visualDensity).cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCardSurface()
         .accessibilityElement(children: .combine)
     }
     private var adaptiveLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
     }
     @ViewBuilder private var metrics: some View {
-        metric("CPU", value: MetricFormatting.percent(host.cpu, locale: locale))
-        metric("RAM", value: MetricFormatting.percent(host.memory, locale: locale))
-        metric("DISK", value: MetricFormatting.percent(host.disk, locale: locale))
+        metric("CPU", percent: host.cpu, value: MetricFormatting.percent(host.cpu, locale: locale))
+        metric("RAM", percent: host.memory, value: MetricFormatting.percent(host.memory, locale: locale))
+        metric("DISK", percent: host.disk, value: MetricFormatting.percent(host.disk, locale: locale))
     }
-    private func metric(_ label: LocalizedStringKey, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+    private func metric(_ label: LocalizedStringKey, percent: Double?, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
             Text(MetricFormatting.percent(100, locale: locale))
-                .font(visualDensity.valueFont).monospacedDigit().fixedSize(horizontal: true, vertical: true)
+                .font(visualDensity.valueFont.bold())
+                .fontDesign(.rounded)
+                .monospacedDigit()
+                .fixedSize(horizontal: true, vertical: true)
                 .hidden().accessibilityHidden(true)
                 .overlay(alignment: .leading) {
-                    Text(value).font(visualDensity.valueFont).monospacedDigit().fixedSize(horizontal: true, vertical: true)
+                    Text(value)
+                        .font(visualDensity.valueFont.bold())
+                        .fontDesign(.rounded)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: true)
                 }
+            MetricUtilizationBar(percent: percent)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -718,33 +827,78 @@ struct HostHistoryView: View {
                         Text(isDemo ? String(localized: "DEMO HISTORY", locale: locale) : String(localized: "BESZEL HISTORY", locale: locale)).foregroundStyle(.secondary)
                     }
                     TimelineView(.periodic(from: .now, by: 10)) { context in
-                        HostCard(host: host, now: presentationDate ?? context.date, interrupted: error != nil)
+                        HostCard(host: host, now: presentationDate ?? context.date, interrupted: error != nil, isDemo: isDemo)
                     }
                     if let error { Text(error).foregroundStyle(.orange) }
                     if let configurationNotice { Text(configurationNotice).font(.caption).foregroundStyle(.secondary) }
-                    NavigationLink("Detailed metrics") {
+                    NavigationLink {
                         HostMetricsDetail(host: host, visibleMetricIDs: visibleMetricIDs, isDemo: isDemo, interrupted: error != nil, presentationDate: presentationDate)
-                    }.accessibilityIdentifier("detailed-metrics")
-                    Text("CPU & memory • Latest \(host.history.count) samples").font(.title3).accessibilityAddTraits(.isHeader)
-                    if host.history.isEmpty {
-                        Text("No history available for this host.").foregroundStyle(.secondary)
-                    } else {
-                        Chart {
-                            ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })) { point in
-                                LineMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)")).foregroundStyle(by: .value("Metric", "CPU"))
-                                PointMark(x: .value("Time", point.date), y: .value("Percent", point.value)).foregroundStyle(by: .value("Metric", "CPU"))
+                    } label: {
+                        HStack(spacing: 14) {
+                            DashboardIconBadge(systemImage: "gauge.with.dots.needle.67percent", tint: .accentColor)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Detailed metrics").font(.headline)
+                                Text("Per-core CPU, memory, disks, sensors, and history")
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
-                            ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.memory })) { point in
-                                LineMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)")).foregroundStyle(by: .value("Metric", "RAM"))
-                                PointMark(x: .value("Time", point.date), y: .value("Percent", point.value)).foregroundStyle(by: .value("Metric", "RAM"))
-                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                         }
-                        .chartYScale(domain: 0...100)
-                        .chartYAxisLabel("Usage %").frame(height: 280)
-                        .accessibilityLabel("CPU and memory history, \(host.history.count) samples")
+                        .padding(DashboardStyle.cardPadding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .dashboardCardSurface()
                     }
+                    .dashboardCardStyle()
+                    .accessibilityLabel("Detailed metrics")
+                    .accessibilityIdentifier("detailed-metrics")
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("CPU & memory • Latest \(host.history.count) samples")
+                            .font(.title3.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        if host.history.isEmpty {
+                            ContentUnavailableView("No history available", systemImage: "chart.xyaxis.line", description: Text("No history available for this host."))
+                        } else {
+                            Chart {
+                                ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })) { point in
+                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)"))
+                                        .interpolationMethod(.catmullRom)
+                                        .foregroundStyle(by: .value("Metric", "CPU"))
+                                        .opacity(0.14)
+                                    LineMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)"))
+                                        .interpolationMethod(.catmullRom)
+                                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                                        .foregroundStyle(by: .value("Metric", "CPU"))
+                                }
+                                ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.memory })) { point in
+                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)"))
+                                        .interpolationMethod(.catmullRom)
+                                        .foregroundStyle(by: .value("Metric", "RAM"))
+                                        .opacity(0.14)
+                                    LineMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)"))
+                                        .interpolationMethod(.catmullRom)
+                                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                                        .foregroundStyle(by: .value("Metric", "RAM"))
+                                }
+                            }
+                            .chartForegroundStyleScale(["CPU": Color.blue, "RAM": Color.purple])
+                            .chartYScale(domain: 0...100)
+                            .chartYAxisLabel("Usage %")
+                            .frame(height: 280)
+                            .accessibilityLabel("CPU and memory history, \(host.history.count) samples")
+                        }
+                    }
+                    .padding(DashboardStyle.cardPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .dashboardCardSurface()
                 }.padding(DashboardStyle.pagePadding)
-        }.navigationTitle("History")
+        }
+        #if !os(tvOS)
+        .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
+        #endif
+        .navigationTitle("History")
         #if os(tvOS)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -772,64 +926,97 @@ struct ConnectionView: View {
         _serverText = State(initialValue: server?.url.absoluteString ?? "")
     }
     var body: some View {
+        Group {
+        #if os(tvOS)
         ScrollView {
-        VStack(alignment: .leading, spacing: 24) {
-            Text("Connect to Beszel").font(.largeTitle).bold().accessibilityAddTraits(.isHeader)
-            Text("Use your existing Beszel account. Private servers require access to their network.")
-            TextField("Beszel server URL", text: $serverText).autocorrectionDisabled().disabled(working)
-                #if !os(macOS)
-                .textInputAutocapitalization(.never).keyboardType(.URL)
-                #endif
-                .accessibilityIdentifier("beszel-server")
-            Text((try? ServerAddress(serverText))?.url.scheme == "http" ? String(localized: "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.", locale: locale) : String(localized: "Credentials go only to the server shown above. HTTPS is recommended. Other sources connect separately.", locale: locale)).font(.callout).foregroundStyle(.secondary)
-            TextField("Email", text: $email).textContentType(.username)
-                #if !os(macOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.emailAddress)
-                #endif
-                .autocorrectionDisabled().disabled(working)
-                .accessibilityLabel("Beszel account email")
-            SecureField("Password", text: $password).textContentType(.password).disabled(working)
-            Toggle("Remember on this device", isOn: $remember).disabled(working)
-                .accessibilityIdentifier("remember-beszel-session")
-            Text("Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.").font(.caption).foregroundStyle(.secondary)
-            if let sessionError = session.error { Text(sessionError).foregroundStyle(.orange) }
-            if let error { Text(error).foregroundStyle(.orange) }
-            if working { ProgressView("Connecting…") }
-            HStack {
-                Button("Connect") {
-                    working = true
-                    error = nil
-                    loginTask = Task {
-                        defer { password = ""; working = false }
-                        do {
-                            let address: ServerAddress
-                            address = try ServerAddress(serverText)
-                            let previousRevision = session.revision
-                            await session.signIn(server: address, email: email, password: password, remember: remember)
-                            guard !Task.isCancelled else { return }
-                            if session.revision != previousRevision, session.client != nil {
-                                connected(address)
-                                dismiss()
-                            }
-                        } catch {
-                            guard !Task.isCancelled else { return }
-                            self.error = (error as? DashboardError)?.localizedDescription ?? String(localized: "Unable to connect.", locale: locale)
-                        }
-                    }
-                }.disabled(working || email.isEmpty || password.isEmpty)
-                    .accessibilityIdentifier("sign-in-submit")
-                Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; dismiss() }
-                    .accessibilityIdentifier("sign-in-cancel")
-                    #if os(macOS)
-                    .keyboardShortcut(.cancelAction)
-                    #endif
-            }
-        }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900)
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Connect to Beszel").font(.largeTitle).bold().accessibilityAddTraits(.isHeader)
+                Text("Use your existing Beszel account. Private servers require access to their network.")
+                TextField("Beszel server URL", text: $serverText).autocorrectionDisabled().disabled(working)
+                    .textInputAutocapitalization(.never).keyboardType(.URL)
+                    .accessibilityIdentifier("beszel-server")
+                serverTransportNote
+                TextField("Email", text: $email).textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                    .autocorrectionDisabled().disabled(working)
+                    .accessibilityLabel("Beszel account email")
+                SecureField("Password", text: $password).textContentType(.password).disabled(working)
+                Toggle("Remember on this device", isOn: $remember).disabled(working)
+                    .accessibilityIdentifier("remember-beszel-session")
+                Text("Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.").font(.caption).foregroundStyle(.secondary)
+                if let sessionError = session.error { Text(sessionError).foregroundStyle(.orange) }
+                if let error { Text(error).foregroundStyle(.orange) }
+                if working { ProgressView("Connecting…") }
+                HStack {
+                    connectButton
+                    cancelButton
+                }
+            }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900)
         }.frame(maxWidth: .infinity)
+        #else
+        Form {
+            Section {
+                TextField("Beszel server URL", text: $serverText, prompt: Text("https://beszel.example.com"))
+                    .autocorrectionDisabled().disabled(working)
+                    #if !os(macOS)
+                    .textInputAutocapitalization(.never).keyboardType(.URL)
+                    #endif
+                    .accessibilityIdentifier("beszel-server")
+            } header: {
+                Text("Server")
+            } footer: {
+                serverTransportNote
+            }
+            Section("Account") {
+                TextField("Email", text: $email)
+                    .textContentType(.username)
+                    #if !os(macOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                    #endif
+                    .autocorrectionDisabled().disabled(working)
+                    .accessibilityLabel("Beszel account email")
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+                    .disabled(working)
+            }
+            Section {
+                Toggle("Remember on this device", isOn: $remember)
+                    .disabled(working)
+                    .accessibilityIdentifier("remember-beszel-session")
+            } footer: {
+                Text("Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.")
+            }
+            if let sessionError = session.error {
+                Section {
+                    Label(sessionError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            }
+            if let error {
+                Section {
+                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            }
+            Section {
+                if working {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Connecting…")
+                    }
+                } else {
+                    connectButton
+                }
+                cancelButton
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Connect to Beszel")
         #if os(macOS)
-        .frame(minWidth: 580, minHeight: 480)
+        .frame(minWidth: 520, minHeight: 460)
         #endif
+        #endif
+        }
         #if AUTH_ACCEPTANCE
         .task {
             // Paired-device test intake only; never compiled into a distribution build.
@@ -843,6 +1030,43 @@ struct ConnectionView: View {
         }
         #endif
         .onDisappear { loginTask?.cancel(); if working { session.cancelPending() }; password = "" }
+    }
+    private var serverTransportNote: some View {
+        Text((try? ServerAddress(serverText))?.url.scheme == "http" ? String(localized: "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.", locale: locale) : String(localized: "Credentials go only to the server shown above. HTTPS is recommended. Other sources connect separately.", locale: locale))
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+    private var connectButton: some View {
+        Button("Connect") {
+            working = true
+            error = nil
+            loginTask = Task {
+                defer { password = ""; working = false }
+                do {
+                    let address: ServerAddress
+                    address = try ServerAddress(serverText)
+                    let previousRevision = session.revision
+                    await session.signIn(server: address, email: email, password: password, remember: remember)
+                    guard !Task.isCancelled else { return }
+                    if session.revision != previousRevision, session.client != nil {
+                        connected(address)
+                        dismiss()
+                    }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.error = (error as? DashboardError)?.localizedDescription ?? String(localized: "Unable to connect.", locale: locale)
+                }
+            }
+        }
+        .disabled(working || email.isEmpty || password.isEmpty)
+        .accessibilityIdentifier("sign-in-submit")
+    }
+    private var cancelButton: some View {
+        Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; dismiss() }
+            .accessibilityIdentifier("sign-in-cancel")
+            #if os(macOS)
+            .keyboardShortcut(.cancelAction)
+            #endif
     }
 }
 struct AboutPrivacyView: View {
@@ -899,13 +1123,19 @@ enum DashboardStyle {
     static let pagePadding: CGFloat = 64
     static let cardPadding: CGFloat = 32
     static let spacing: CGFloat = 24
+    static let cardSpacing: CGFloat = 20
+    static let metricSpacing: CGFloat = 24
+    static let sparklineHeight: CGFloat = 52
     static let metric = Font.title.weight(.semibold)
     static let minimumCardWidth: CGFloat = 580
     #else
     static var headerLayout: AnyLayout { AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) }
-    static let pagePadding: CGFloat = 24
+    static let pagePadding: CGFloat = 20
     static let cardPadding: CGFloat = 20
-    static let spacing: CGFloat = 20
+    static let spacing: CGFloat = 16
+    static let cardSpacing: CGFloat = 16
+    static let metricSpacing: CGFloat = 16
+    static let sparklineHeight: CGFloat = 44
     static let metric = Font.title.weight(.semibold)
     static let minimumCardWidth: CGFloat = 320
     #endif

@@ -75,7 +75,8 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor func testPrivacyHelpExplainsIndependentConnections() {
         continueAfterFailure = false
         let app = launchStandardBoard()
-        let about = app.buttons["about-privacy"]
+        openSettings(app)
+        let about = app.buttons["settings-about"]
         reveal(about, in: app)
         about.tap()
         XCTAssertTrue(app.staticTexts["Credentials and connections"].waitForExistence(timeout: 5))
@@ -84,6 +85,7 @@ final class DashboardMobileUITests: XCTestCase {
         let close = app.buttons["about-close"]
         reveal(close, in: app)
         close.tap()
+        closeSettings(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
     }
 
@@ -170,7 +172,8 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor func testGalleryDistinguishesUnavailableUnsupportedAndUnauthorizedCards() {
         continueAfterFailure = false
         let app = launchStandardBoard()
-        let gallery = app.buttons["widget-patterns"]
+        openSettings(app)
+        let gallery = app.buttons["settings-developer"]
         reveal(gallery, in: app); gallery.tap()
         XCTAssertTrue(app.navigationBars["Widget patterns"].waitForExistence(timeout: 5))
         let unsupported = app.descendants(matching: .any).matching(identifier: "widget-unknown").firstMatch
@@ -190,6 +193,7 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(unauthorized.staticTexts["Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services."].exists)
         capture("mobile-gallery-source-failures")
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        closeSettings(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
         scrollDashboardToTop(app)
         XCTAssertTrue(app.buttons["host-fixture-0"].exists)
@@ -198,7 +202,8 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor func testUnsafeServerIsRejectedWithoutSavingCredentials() {
         continueAfterFailure = false
         let app = launchStandardBoard()
-        app.buttons["connection"].tap()
+        openSettings(app)
+        app.buttons["settings-connection"].tap()
         let server = app.textFields["beszel-server"]
         XCTAssertTrue(server.waitForExistence(timeout: 5))
         server.tap(); server.typeText("http://public.example.invalid")
@@ -211,12 +216,15 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Use an HTTPS server root")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["LIVE • Beszel"].exists)
         app.buttons["sign-in-cancel"].tap()
+        closeSettings(app)
         app.terminate(); app.launch()
-        app.buttons["connection"].tap()
+        openSettings(app)
+        app.buttons["settings-connection"].tap()
         XCTAssertEqual(app.textFields["Beszel account email"].value as? String, "Email")
         XCTAssertEqual(app.secureTextFields["Password"].value as? String, "Password")
         XCTAssertFalse(app.buttons["sign-in-submit"].isEnabled)
         app.buttons["sign-in-cancel"].tap()
+        closeSettings(app)
     }
 
     @MainActor func testInvalidSourceConfigurationPreservesSavedConfiguration() throws {
@@ -335,17 +343,31 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
     }
 
+    @MainActor private func openSettings(_ app: XCUIApplication) {
+        let button = app.buttons["dashboard-settings-open"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.tap()
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func closeSettings(_ app: XCUIApplication) {
+        let close = app.buttons["settings-close"]
+        if close.waitForExistence(timeout: 3) { close.tap() }
+    }
+
     @MainActor private func openConfiguration(_ app: XCUIApplication) {
-        let button = app.buttons["configure-dashboard"]
+        openSettings(app)
+        let button = app.buttons["settings-advanced"]
         reveal(button, in: app)
         button.tap()
-        XCTAssertTrue(app.staticTexts["Dashboard configuration"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Dashboard setup"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func closeConfiguration(_ app: XCUIApplication) {
         let close = app.buttons["configuration-close"]
         reveal(close, in: app)
         close.tap()
+        closeSettings(app)
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {

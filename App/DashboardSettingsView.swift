@@ -132,15 +132,38 @@ struct DashboardSettingsView<Destination: View>: View {
     private func entry(_ title: LocalizedStringKey, detail: String,
                        icon: String, route: Route) -> some View {
         NavigationLink(value: route) {
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
+                #if os(tvOS)
                 Image(systemName: icon).frame(width: 34)
-                VStack(alignment: .leading, spacing: 6) {
+                #else
+                SettingsIconBadge(systemImage: icon, tint: routeTint(route))
+                #endif
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.headline)
                     Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
-            }.padding(.vertical, 8)
+            }.padding(.vertical, 6)
         }.accessibilityIdentifier("settings-\(route.rawValue)")
     }
+
+    #if !os(tvOS)
+    private func routeTint(_ route: Route) -> Color {
+        switch route {
+        case .connection: .blue
+        case .sources: .teal
+        case .fields: .cyan
+        case .metrics: .green
+        case .layouts: .indigo
+        case .layout: .purple
+        case .demo: .orange
+        case .advanced: .gray
+        case .about: .secondary
+        #if DEBUG
+        case .developer: .pink
+        #endif
+        }
+    }
+    #endif
 }
 
 
@@ -167,6 +190,10 @@ extension View {
         #if os(tvOS)
         fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
             content().modifier(TVEditorBackground())
+        }
+        #elseif os(macOS)
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            content().frame(minWidth: 520, idealWidth: 580, minHeight: 540, idealHeight: 640)
         }
         #else
         sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)

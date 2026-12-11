@@ -73,13 +73,18 @@ struct HealthyDemoView: View {
                         }
                         .focusSection()
                         #else
-                        ForEach(section.cardIDs.compactMap { id in presentation.cardsByID[id] }) { demoCard($0) }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: DashboardStyle.spacing)], spacing: DashboardStyle.spacing) {
+                            ForEach(section.cardIDs.compactMap { id in presentation.cardsByID[id] }) { demoCard($0) }
+                        }
                         #endif
                     }
                 }
                 Button("Back to Settings") { dismiss() }.accessibilityIdentifier("healthy-demo-back")
             }.padding(DashboardStyle.pagePadding)
         }
+        #if !os(tvOS)
+        .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
+        #endif
         .background(GeometryReader { geometry in
             Color.clear.onAppear { width = geometry.size.width }
                 .onChange(of: geometry.size.width) { _, value in width = value }
@@ -96,10 +101,8 @@ struct HealthyDemoView: View {
                 HostHistoryView(host: host, isDemo: true, presentationDate: presentation.now)
                     .accessibilityIdentifier("widget-detail-\(sample.id)")
             } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("DEMO DATA • Sample data").font(.caption).foregroundStyle(.secondary)
-                    HostCard(host: host, now: presentation.now, interrupted: false)
-                }.padding(12).accessibilityElement(children: .combine)
+                HostCard(host: host, now: presentation.now, interrupted: false, isDemo: true)
+                    .accessibilityElement(children: .combine)
             }.dashboardCardStyle().accessibilityIdentifier("widget-\(sample.id)")
         } else {
             WidgetCard(snapshot: sample, now: presentation.now, isDemo: true, presentationDate: presentation.now)
@@ -165,7 +168,7 @@ struct WidgetCard: View {
         }
         .padding(min(presentationRules.cardPadding, widgetSize == .small ? 16 : 24))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .dashboardCardSurface()
     }
     private func boundedSummary(expanded: Bool) -> some View {
         VStack(alignment: .leading, spacing: expanded ? min(presentationRules.contentSpacing, 12) : 4) {
@@ -260,9 +263,9 @@ struct WidgetCard: View {
     /// Primary values keep their unit. Density changes typography, never chart presence.
     private func primaryValue(_ text: String, compact: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
-            Text(text).font(compact ? .title3 : visualDensity.valueFont).fixedSize()
-            Text(text).font(.headline).fixedSize()
-            Text(text).font(.body).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+            Text(text).font((compact ? Font.title3 : visualDensity.valueFont).bold()).fontDesign(.rounded).fixedSize()
+            Text(text).font(.headline.bold()).fontDesign(.rounded).fixedSize()
+            Text(text).font(.body.bold()).fontDesign(.rounded).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
         }
         .monospacedDigit()
         .accessibilityLabel(text)
@@ -296,8 +299,11 @@ struct WidgetCard: View {
                     rowLayout {
                         Text(stat.label).foregroundStyle(.secondary)
                         Spacer()
-                        Text(widgetStatisticText(stat.value, locale: locale)).font(widgetSize == .small ? .largeTitle : density == .detailed ? .title2 : compact ? .headline : .title3).monospacedDigit()
-                        if stat.unit != "count" { Text(stat.unit).font(.caption) }
+                        Text(widgetStatisticText(stat.value, locale: locale))
+                            .font((widgetSize == .small ? Font.largeTitle : density == .detailed ? Font.title2 : compact ? Font.headline : Font.title3).bold())
+                            .fontDesign(.rounded)
+                            .monospacedDigit()
+                        if stat.unit != "count" { Text(stat.unit).font(.caption).foregroundStyle(.secondary) }
                     }.accessibilityElement(children: .combine)
                 }
             case .list(let items):
@@ -341,7 +347,7 @@ struct WidgetCard: View {
         }
         .lineLimit(widgetSize == nil ? nil : 2)
         .padding(presentationRules.cardPadding).frame(maxWidth: .infinity, maxHeight: widgetSize == nil ? nil : .infinity, alignment: .topLeading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .dashboardCardSurface()
     }
     private var totalValueCount: Int {
         switch snapshot.value {
@@ -604,8 +610,11 @@ private struct WidgetHealthRow: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(item.title).font(summary ? summaryFont : .headline)
-            Label(label, systemImage: symbol).foregroundStyle(tint).font(summary ? statusFont : .body)
+            HStack(alignment: .center, spacing: 10) {
+                Text(item.title).font(summary ? summaryFont : .headline)
+                Spacer(minLength: 8)
+                StatusBadgePill(text: label, systemImage: symbol, tint: tint)
+            }
             if !summary && !item.detail.isEmpty { Text(item.detail).font(.caption).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .combine)
@@ -621,13 +630,12 @@ private struct WidgetGaugeRow: View {
             Text(item.title).font(.headline)
             if let value = item.value {
                 Text("\(widgetStatisticText(.number(value), locale: locale)) \(item.unit)")
-                    .font(.title3.bold()).monospacedDigit()
+                    .font(.title3.bold()).fontDesign(.rounded).monospacedDigit()
             } else {
                 Text("Unavailable").foregroundStyle(.secondary)
             }
             if let fraction = item.fraction {
-                ProgressView(value: fraction)
-                    .accessibilityHidden(true)
+                MetricUtilizationBar(percent: fraction * 100, height: 6)
                 Text("Range: \(widgetStatisticText(.number(item.minimum), locale: locale))–\(widgetStatisticText(.number(item.maximum), locale: locale)) \(item.unit)")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -645,12 +653,17 @@ private struct WidgetTimeSeriesRow: View {
             Text(item.title).font(.headline)
             if let latest = item.points.last {
                 Text("\(widgetStatisticText(.number(latest.value), locale: locale)) \(item.unit)")
-                    .font(.title3.bold()).monospacedDigit()
+                    .font(.title3.bold()).fontDesign(.rounded).monospacedDigit()
                 Chart(item.points) { point in
+                    AreaMark(x: .value("Time", point.date), y: .value(item.unit, point.value),
+                             series: .value("Continuous samples", point.segment))
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.24), Color.accentColor.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                     LineMark(x: .value("Time", point.date), y: .value(item.unit, point.value),
                              series: .value("Continuous samples", point.segment))
-                    PointMark(x: .value("Time", point.date), y: .value(item.unit, point.value))
-                        .symbolSize(18)
+                        .interpolationMethod(.catmullRom)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .foregroundStyle(.tint)
                 }
                 .frame(height: 180)
                 .accessibilityHidden(true)
