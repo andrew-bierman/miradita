@@ -25,21 +25,28 @@ final class DashboardMacUITests: XCTestCase {
     @MainActor
     func testPrivacyAndConfigurationNavigation() {
         let app = launchFixtures()
-        let about = app.buttons["about-privacy"]
+        let settings = app.buttons["dashboard-settings-open"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.click()
+        let about = app.buttons["settings-about"]
+        XCTAssertTrue(about.waitForExistence(timeout: 5))
         reveal(about, in: app)
         about.click()
         XCTAssertTrue(app.staticTexts["Credentials and connections"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "It does not stop Homepage requests.")).firstMatch.exists)
+        let homepageNotice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "It does not stop Homepage requests.", "It does not stop Homepage requests.")).firstMatch
+        XCTAssertTrue(homepageNotice.exists)
         let closeAbout = app.buttons["about-close"]
         reveal(closeAbout, in: app)
         closeAbout.click()
-        XCTAssertFalse(app.staticTexts["Credentials and connections"].waitForExistence(timeout: 1))
+        XCTAssertFalse(app.staticTexts["Credentials and connections"].waitForExistence(timeout: 2))
 
-        let configure = app.buttons["configure-dashboard"]
+        let configure = app.buttons["settings-advanced"]
+        XCTAssertTrue(configure.waitForExistence(timeout: 5))
         reveal(configure, in: app)
         configure.click()
-        XCTAssertTrue(app.staticTexts["Dashboard configuration"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["configuration-saved-title"].label.contains("At a glance"))
+        XCTAssertTrue(app.staticTexts["Dashboard setup"].waitForExistence(timeout: 5))
+        let savedTitle = app.staticTexts["configuration-saved-title"]
+        XCTAssertTrue(((savedTitle.value as? String) ?? savedTitle.label).contains("At a glance"))
         let metrics = app.buttons["configure-host-metrics"]
         reveal(metrics, in: app)
         metrics.click()
@@ -47,13 +54,15 @@ final class DashboardMacUITests: XCTestCase {
         let closeMetrics = app.buttons["metric-visibility-close"]
         reveal(closeMetrics, in: app)
         closeMetrics.click()
-        XCTAssertTrue(app.staticTexts["Dashboard configuration"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Dashboard setup"].waitForExistence(timeout: 5))
         capture("mac-configuration")
         let closeConfiguration = app.buttons["configuration-close"]
         reveal(closeConfiguration, in: app)
         closeConfiguration.click()
-        XCTAssertTrue(app.buttons["configure-dashboard"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Dashboard configuration"].exists)
+        let closeSettings = app.buttons["settings-close"]
+        XCTAssertTrue(closeSettings.waitForExistence(timeout: 5))
+        closeSettings.click()
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -73,11 +82,12 @@ final class DashboardMacUITests: XCTestCase {
 
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        let scroll = app.sheets.firstMatch.exists
-            ? app.sheets.firstMatch.scrollViews.firstMatch
-            : app.windows.firstMatch.scrollViews.firstMatch
-        for _ in 0..<12 where !element.isHittable {
-            guard scroll.exists else { break }
+        let container = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.windows.firstMatch
+        for attempt in 0..<12 where !element.isHittable {
+            if attempt == 0 && element.waitForExistence(timeout: 1) && element.isHittable { break }
+            let scroll = container.scrollViews.allElementsBoundByIndex
+                .last { $0.exists && $0.frame.height > 20 && $0.frame.width > 20 }
+            guard let scroll else { break }
             scroll.scroll(byDeltaX: 0, deltaY: -250)
         }
         XCTAssertTrue(element.isHittable, "Expected visible control: \(element.identifier)")

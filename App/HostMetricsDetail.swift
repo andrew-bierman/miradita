@@ -24,6 +24,25 @@ enum HostMetricSection: String, CaseIterable, Identifiable {
         case .system: String(localized: "System", locale: locale)
         }
     }
+    var systemImage: String {
+        switch self {
+        case .cpu: "cpu"
+        case .memory: "memorychip"
+        case .swap: "arrow.left.arrow.right.square"
+        case .storage: "internaldrive"
+        case .network: "network"
+        case .interfaces: "cable.connector"
+        case .diskIO: "opticaldiscdrive"
+        case .load: "gauge.with.dots.needle.67percent"
+        case .temperatures: "thermometer.medium"
+        case .filesystems: "externaldrive"
+        case .gpu: "gpu"
+        case .battery: "battery.100percent"
+        case .fans: "fan"
+        case .wifi: "wifi"
+        case .system: "info.circle"
+        }
+    }
 }
 
 /// Optional capabilities stay in the drilldown rather than crowding the home cards.
@@ -60,21 +79,27 @@ struct HostMetricsDetail: View {
                 if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.").foregroundStyle(.secondary) }
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(section.localizedTitle(locale: locale)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                        Label(section.localizedTitle(locale: locale), systemImage: section.systemImage)
+                            .font(.title3.bold())
+                            .accessibilityAddTraits(.isHeader)
                         sectionContent(section)
                     }
                     .padding(24).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .dashboardCardSurface()
                     #if os(tvOS)
                     .accessibilityElement(children: .combine)
                     .focusable()
                     .focused($focusedSection, equals: section)
-                    .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(focusedSection == section ? Color.primary : Color.clear, lineWidth: 4) }
+                    .overlay { RoundedRectangle(cornerRadius: DashboardDesign.cardCornerRadius).strokeBorder(focusedSection == section ? Color.primary : Color.clear, lineWidth: 4) }
                     #endif
                     .accessibilityIdentifier("metric-section-\(section.rawValue)")
                 }
             }.padding(pagePadding)
-        }.editorTitle(String(localized: "Detailed metrics", locale: locale))
+        }
+        #if !os(tvOS)
+        .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
+        #endif
+        .editorTitle(String(localized: "Detailed metrics", locale: locale))
         #if os(tvOS)
         .sheet(isPresented: $showMetricSelection) { metricSelection }
         #endif
@@ -137,8 +162,13 @@ struct HostMetricsDetail: View {
                 ContentUnavailableView("No reported history", systemImage: "chart.xyaxis.line", description: Text("The agent has not reported \(metric.title) in the loaded samples."))
             } else {
                 Chart(points) { point in
+                    AreaMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.24), Color.accentColor.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                     LineMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
-                    PointMark(x: .value("Time", point.date), y: .value(metric.unit, point.value))
+                        .interpolationMethod(.catmullRom)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        .foregroundStyle(.tint)
                 }
                 .chartYAxisLabel(metric.unit)
                 .chartYScale(domain: chartDomain(metric, points: points))
@@ -156,6 +186,9 @@ struct HostMetricsDetail: View {
                 Text("Gaps mean the value was not reported. History covers the latest loaded one-minute samples.").font(.caption).foregroundStyle(.secondary)
             }
         }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCardSurface()
         #if os(tvOS)
         .focusSection()
         #endif

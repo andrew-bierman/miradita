@@ -4,18 +4,22 @@ import XCTest
 /// Simulates app task cancellation/resumption without changing any system network setting.
 private actor PollGate: DashboardProvider, OperationalProviding {
     private var began: XCTestExpectation?
-    private var pending: CheckedContinuation<Void, Never>?
+    private var pending: [CheckedContinuation<Void, Never>] = []
     private(set) var count = 0
     func arm(_ expectation: XCTestExpectation) { began = expectation }
     private func suspend() async {
         count += 1
         await withCheckedContinuation { continuation in
-            pending = continuation
+            pending.append(continuation)
             began?.fulfill()
             began = nil
         }
     }
-    func finish() { pending?.resume(); pending = nil }
+    func finish() {
+        let continuations = pending
+        pending.removeAll()
+        for continuation in continuations { continuation.resume() }
+    }
     func fetch() async throws -> [HostSnapshot] {
         await suspend()
         return try await FixtureProvider(now: Date(timeIntervalSince1970: 100)).fetch()
@@ -84,5 +88,33 @@ final class PollLifecycleTests: XCTestCase, @unchecked Sendable {
             let calls = await provider.count
             XCTAssertEqual(calls, round, "Each resumed poll starts one fetch; canceled loop must terminate")
         }
+    }
+
+    @MainActor func testOverlappingHostPollRestartPublishesReplacementResults() async {
+        let provider = PollGate()
+        let store = DashboardStore(provider: provider)
+
+        let firstStarted = expectation(description: "first poll began")
+        await provider.arm(firstStarted)
+        let first = Task { await store.poll() }
+        await fulfillment(of: [firstStarted], timeout: 2)
+
+        first.cancel()
+
+        let secondStarted = expectation(description: "replacement poll began before first unwound")
+        await provider.arm(secondStarted)
+        let second = Task { await store.poll() }
+        await fulfillment(of: [secondStarted], timeout: 2)
+
+        await provider.finish()
+        await first.value
+        for _ in 0..<20 where store.hosts.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(store.hosts.count, 2)
+        XCTAssertFalse(store.loading)
+        XCTAssertNil(store.error)
+        second.cancel()
+        await second.value
     }
 }
