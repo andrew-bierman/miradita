@@ -1,12 +1,33 @@
 name: Native checks
+# Public CI runs on all refs. Private macOS jobs require manual dispatch on main.
 on:
-  pull_request:
   push:
-    branches: [main, bootstrap/sanitized-baseline]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  portable:
+    if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check export compliance declarations
+        run: |
+          python3 tools/check-export-compliance.py --self-test
+          python3 tools/check-export-compliance.py App/Info.plist
+          python3 tools/check-export-compliance.py App/MiraditaMobile-Info.plist
+          python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
+
   native:
+    if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}
     runs-on: macos-26
     timeout-minutes: 20
     env:
