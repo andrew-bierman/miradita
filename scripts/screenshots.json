@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "app": {
+    "name": "Miradita",
+    "scheme": "MiraditaMobile",
+    "bundle_id": "local.miradita.BeszelMobile"
+  },
+  "background": {
+    "gradient": [
+      "#062235",
+      "#094056",
+      "#12635F"
+    ]
+  },
+  "targets": {
+    "iphone-6-9": {
+      "label": "iPhone 6.9\" Display",
+      "width": 1320,
+      "height": 2868,
+      "corner_radius": 88,
+      "bezel_width": 16,
+      "device_family": "iphone"
+    },
+    "ipad-13": {
+      "label": "iPad 13\" Display",
+      "width": 2064,
+      "height": 2752,
+      "corner_radius": 64,
+      "bezel_width": 18,
+      "device_family": "ipad"
+    },
+    "macos": {
+      "label": "Mac Desktop",
+      "width": 2880,
+      "height": 1800,
+      "corner_radius": 32,
+      "bezel_width": 12,
+      "device_family": "mac",
+      "scheme": "MiraditaMac",
+      "bundle_id": "local.miradita.BeszelMac"
+    }
+  },
+  "slides": [
+    {
+      "id": "dashboard",
+      "filename": "01-dashboard.png",
+      "title": "Your servers at a glance",
+      "subtitle": "Follow CPU, memory and disk use in one dashboard.",
+      "accent": "#99F6E4"
+    }
+  ]
+}

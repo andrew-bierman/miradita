@@ -39,3 +39,7 @@ The [acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19) tr
 ## Provider and presentation contract
 
 Provider adapters preserve supported relevant source data within explicit resource/pagination/history bounds. Typed descriptors carry known semantics, units and availability, with safe forward-compatible unknowns. Persisted presentation configuration selects fields/charts/density; compact defaults must not determine data fetched or retained. Credentials are excluded from field catalogs and raw display. The source inspector is a fallback, not completion of field discovery/customization. [Canonical checkbox ledger](https://github.com/andrew-bierman/miradita/issues/19).
+
+## App Store screenshots
+
+Run `bash scripts/app_store_screenshots.sh` on a clean Mac test account with English as the system language, Xcode 26.5, the iOS simulator runtime, uv and Screen Recording access. Use an account with no saved Miradita sources or credentials. The script builds Release, creates temporary iPhone 17 Pro Max and iPad Pro 13-inch (M5) simulators, and captures a separate Mac window. The capture checks for the visible demo label, CPU and disk headings before framing. Review the sample data and framed PNGs in `docs/app-store/screenshots` before committing. Keep authenticated evidence private. The tvOS submission uses separate Apple TV assets outside the Cirque device frames.
