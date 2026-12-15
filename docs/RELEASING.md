@@ -46,3 +46,18 @@ xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -
 ```
 
 Use [testing and evidence](testing.md) for record format and the [roadmap](ROADMAP.md#launch-blockers-in-order) for current engineering dependencies.
+
+## Check the selected tvOS archive locally
+
+Andrew selects the archive and confirms the expected non-exempt encryption declaration.
+Set the inputs independently from the approved release record. Use lowercase
+`true` or `false` for the declaration. Run from the repo root with Python 3.10+.
+
+```sh
+python3 tools/verify_tvos_archive.py "$ARCHIVE" --bundle "$BUNDLE_ID" \
+  --version "$VERSION" --build "$BUILD_NUMBER" --encryption "$NON_EXEMPT"
+```
+
+Stop on missing values, a simulator build or any mismatch. Record the candidate SHA,
+version, build and pass or fail privately. The check reads archive and application
+metadata only. Verify signing and provisioning separately before an authorized upload.
