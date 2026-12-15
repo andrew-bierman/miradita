@@ -16,7 +16,7 @@ concurrency:
 jobs:
   portable:
     if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","factory","Linux"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Check export compliance declarations
@@ -28,7 +28,7 @@ jobs:
 
   native:
     if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}
-    runs-on: macos-26
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","factory","macOS"]' || '["macos-26"]') }}
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
