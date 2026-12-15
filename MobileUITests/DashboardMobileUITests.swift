@@ -208,7 +208,7 @@ final class DashboardMobileUITests: XCTestCase {
         reveal(unauthorized, in: app)
         XCTAssertTrue(unauthorized.isHittable)
         XCTAssertTrue(unauthorized.staticTexts["Source authorization required"].exists)
-        XCTAssertTrue(unauthorized.staticTexts["No sample available"].exists)
+        XCTAssertTrue(unauthorized.staticTexts["Sample time unavailable"].exists)
         XCTAssertTrue(unauthorized.staticTexts["Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services."].exists)
         capture("mobile-gallery-source-failures")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -427,7 +427,7 @@ final class DashboardMobileUITests: XCTestCase {
     }
 
     @MainActor private func scrollDashboardToTop(_ app: XCUIApplication) {
-        let header = app.staticTexts["DEMO • Sample data, not live metrics"]
+        let header = app.buttons["host-fixture-0"]
         for _ in 0..<18 where !header.isHittable {
             app.scrollViews.firstMatch.swipeDown()
         }
