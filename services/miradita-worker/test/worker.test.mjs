@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorker, deployment } from '../src/worker.mjs';
@@ -145,4 +146,29 @@ test('public reviewer Homepage setup is origin-rebased and credential-free while
   const auth = await worker.fetch(new Request(origin + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'synthetic@example.invalid', password: env.SYNTHETIC_PASSWORD }) }), publicEnv);
   const { token } = await auth.json();
   assert.equal((await fetch('/api/unknown', token)).status, 404);
+});
+
+test('compact reviewer attachment matches public deployment and protected routes', async () => {
+  const folder = new URL('./reviewer/', import.meta.url);
+  assert.deepEqual(readdirSync(folder).sort(), ['README.txt', 'reviewer-source.json']);
+  const text = readFileSync(new URL('reviewer-source.json', folder), 'utf8').trimEnd();
+  const origin = 'https://reviewer.example.invalid';
+  const attachment = JSON.parse(text);
+  assert.equal(text, JSON.stringify(attachment));
+  assert.doesNotMatch(text, /password|authorization|token|secret|apiKey/i);
+  const worker = createWorker(() => epoch);
+  const bindings = { ...env, ENABLE_PUBLIC: 'true', REQUEST_LIMITER: { limit: async () => ({ success: true }) } };
+  const headers = { authorization: 'Basic ' + Buffer.from('synthetic@example.invalid:' + env.SYNTHETIC_PASSWORD).toString('base64') };
+  for (const base of [origin, 'http://127.0.0.1:8787']) {
+    const document = JSON.parse(text.replaceAll(origin, base));
+    const response = await worker.fetch(new Request(base + '/synthetic/deployment', { headers }), bindings);
+    assert.equal(response.status, 200);
+    assert.deepEqual(document, await response.json());
+    assert.deepEqual(document.sources.map(s => s.id), ['synthetic-overview', 'synthetic-host', 'synthetic-queue']);
+    for (const url of [document.boardURL, ...document.sources.map(s => s.endpoint)]) {
+      assert.equal(new URL(url).origin, base);
+      assert.equal((await worker.fetch(new Request(url), bindings)).status, 401);
+      assert.equal((await worker.fetch(new Request(url, { headers }), bindings)).status, 200);
+    }
+  }
 });
