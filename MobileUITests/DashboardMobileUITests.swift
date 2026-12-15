@@ -223,23 +223,25 @@ final class DashboardMobileUITests: XCTestCase {
         app.buttons["settings-connection"].tap()
         let server = app.textFields["beszel-server"]
         XCTAssertTrue(server.waitForExistence(timeout: 5))
-        server.tap(); server.typeText("http://public.example.invalid")
+        server.tap(); server.typeText("https://public.example.invalid/not-a-root")
         let email = app.textFields["Beszel account email"]
         email.tap(); email.typeText("fixture@example.invalid")
         let password = app.secureTextFields["Password"]
         password.tap(); password.typeText("test-only-not-a-credential")
         let submit = app.buttons["sign-in-submit"]
         reveal(submit, in: app); submit.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Use an HTTPS server root")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Use an HTTP or HTTPS server root")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["LIVE • Beszel"].exists)
         app.buttons["sign-in-cancel"].tap()
         closeSettings(app)
         app.terminate(); app.launch()
         openSettings(app)
         app.buttons["settings-connection"].tap()
+        XCTAssertTrue(app.textFields["beszel-server"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["Beszel account email"].value as? String, "Email")
         XCTAssertEqual(app.secureTextFields["Password"].value as? String, "Password")
-        XCTAssertFalse(app.buttons["sign-in-submit"].isEnabled)
+        reveal(submit, in: app)
+        XCTAssertFalse(submit.isEnabled)
         app.buttons["sign-in-cancel"].tap()
         closeSettings(app)
     }
@@ -423,6 +425,12 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func activeScrollView(in app: XCUIApplication) -> XCUIElement {
         // Scope gestures to the presented configuration sheet, not its dashboard
         // underneath or the separately scrollable JSON text editor.
+        // SwiftUI Forms use collection views on current iOS. Ignore the
+        // background dashboard and any horizontal keyboard suggestion strip.
+        for identifier in ["sign-in-submit", "deployment-advanced", "settings-refresh"] {
+            let form = app.collectionViews.containing(.button, identifier: identifier).firstMatch
+            if form.exists { return form }
+        }
         let sources = app.scrollViews.containing(.textView, identifier: "deployment-json")
         if sources.firstMatch.exists { return sources.firstMatch }
         let metrics = app.scrollViews.containing(.button, identifier: "metric-visibility-close")
