@@ -80,3 +80,23 @@ credentials for that origin, preview and import the overview, server and queue.
 Forget the connection, relaunch and confirm authorization is required again.
 On failure check reachability, origin and account separately before retrying.
 Record only the build, date, network type and outcome. See the [reviewer guide](release/reviewer-guide.md).
+
+## Record the Apple operator’s readback
+
+Copy [the JSON template](release/tvos-receipt.json) outside the checkout. Replace
+the placeholder version, invalid build 0 and date with the selected version,
+positive build number and observation date (YYYY-MM-DD). Use a separate snapshot
+per build and date. Omit names, device IDs, account identifiers and free text.
+
+| Field | Allowed values | Source |
+| --- | --- | --- |
+| internalInstall | pending, passed, failed | Confirm the selected TestFlight build installed on the agreed Apple TV. |
+| internalLaunch | pending, passed, failed | Launch that installed build and verify the dashboard. Leave pending until installed. |
+| betaReview | pending, in-review, approved, rejected, not-required | Check TestFlight separately for the chosen audience. |
+| appReview | pending, in-review, approved, rejected | Check the submitted tvOS version and build in App Store Connect. |
+| manualRelease | pending, held, released | Confirm manual release selection and record publication only after authorization and storefront verification. |
+
+Run `python3 tools/verify_tvos_receipt.py "$RECEIPT"`. A valid snapshot can
+describe a blocked build. Stop on failed installation or launch, unresolved
+required review, a build mismatch or missing authorization. Andrew owns each
+distribution decision. Keep the receipt private and retain the previous snapshot.
