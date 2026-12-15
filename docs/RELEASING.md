@@ -61,3 +61,22 @@ python3 tools/verify_tvos_archive.py "$ARCHIVE" --bundle "$BUNDLE_ID" \
 Stop on missing values, a simulator build or any mismatch. Record the candidate SHA,
 version, build and pass or fail privately. The check reads archive and application
 metadata only. Verify signing and provisioning separately before an authorized upload.
+
+## Reviewer source rehearsal
+
+Run `node --test --test-concurrency=2 test/*.test.mjs` in `services/miradita-worker`.
+Prepare the Worker bundle there with `npm ci && npm run check`. On a Mac, run
+`MIRADITA_LOCAL_WORKER_TEST=1 swift test -j 3 --filter OperationalSourceAuthorizationIntegrationTests`
+at the repository root. Confirm the named test ran with zero skips. The fixture
+under `test/reviewer` uses a reserved origin and must stay out of submissions.
+
+On an ordinary internet connection with VPN disabled, the authorized reviewer
+should extract only README.txt and reviewer-source.json from the approved ZIP.
+Inspect the single-line JSON for the expected public HTTPS origin on the board
+and all three sources. Stop on credentials, unexpected hosts or redirects.
+Paste into Settings → Homepage sources → Advanced source JSON and save. Confirm
+anonymous preview requires authorization. Supply the separate private Basic
+credentials for that origin, preview and import the overview, server and queue.
+Forget the connection, relaunch and confirm authorization is required again.
+On failure check reachability, origin and account separately before retrying.
+Record only the build, date, network type and outcome. See the [reviewer guide](release/reviewer-guide.md).
