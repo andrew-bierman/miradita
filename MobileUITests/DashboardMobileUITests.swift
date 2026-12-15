@@ -65,9 +65,7 @@ final class DashboardMobileUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchStandardBoard()
         openConfiguration(app)
-        let example = app.buttons["configuration-example"]
-        reveal(example, in: app)
-        example.tap()
+        replaceLayout("configuration-example", in: app)
         closeConfiguration(app)
         XCTAssertTrue(app.navigationBars["Home overview"].waitForExistence(timeout: 5))
         let books = app.staticTexts["Audiobooks"].firstMatch
@@ -353,11 +351,21 @@ final class DashboardMobileUITests: XCTestCase {
         return app
     }
 
+    @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
+        let advanced = app.buttons["configuration-advanced"]
+        reveal(advanced, in: app)
+        advanced.tap()
+        let action = app.buttons[identifier]
+        reveal(action, in: app)
+        action.tap()
+        let confirm = app.alerts.buttons["Replace layout"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+    }
+
     @MainActor private func resetBoard(_ app: XCUIApplication) {
         openConfiguration(app)
-        let reset = app.buttons["configuration-reset"]
-        reveal(reset, in: app)
-        reset.tap()
+        replaceLayout("configuration-reset", in: app)
         closeConfiguration(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
     }
