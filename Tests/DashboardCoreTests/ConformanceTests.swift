@@ -51,6 +51,29 @@ final class ConformanceTests: XCTestCase {
         XCTAssertFalse(store.loading)
     }
 
+    @MainActor func testRefreshKeepsLastGoodCardsDuringFailureAndRecovery() async {
+        let provider = GatedProvider()
+        let store = DashboardStore(provider: provider)
+        let initial = Task { await store.refresh() }
+        await provider.waitUntilEntered()
+        await provider.finish(failing: false)
+        await initial.value
+        let ids = store.hosts.map(\.id)
+        XCTAssertFalse(ids.isEmpty)
+
+        for failing in [true, false] {
+            let refresh = Task { await store.refresh() }
+            await provider.waitUntilEntered()
+            XCTAssertTrue(store.loading)
+            XCTAssertEqual(store.hosts.map(\.id), ids)
+            await provider.finish(failing: failing)
+            await refresh.value
+            XCTAssertFalse(store.loading)
+            XCTAssertEqual(store.error != nil, failing)
+            XCTAssertEqual(store.hosts.map(\.id), ids)
+        }
+    }
+
     @MainActor func testCancelledRefreshCannotPublishSuccessOrFailure() async {
         // Some transports still finish after cancellation. Neither outcome may
         // publish a snapshot, error, or successful-refresh timestamp.
@@ -87,7 +110,7 @@ private actor GatedProvider: DashboardProvider {
     }
 
     func waitUntilEntered() async {
-        if count > 0 { return }
+        if gate != nil { return }
         await withCheckedContinuation { entered = $0 }
     }
 

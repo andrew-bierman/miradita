@@ -1,8 +1,14 @@
 # Miradita tvOS release checklist
 
+## December 15 engineering verification
+
+The Mini ran Xcode 26.5 on `38fb5db42d9ac89c541af8d3eb9cf1aeb2bbb394`. The unsigned tvOS Release simulator build passed and the built Info.plist contained Boolean false for `ITSAppUsesNonExemptEncryption`. The package rerun with the refresh regression at `1b0e0f8` passed 475 XCTest cases with three skips and seven Swift Testing cases. The required production-client HTTP case passed once. All 11 Worker tests and the local runtime smoke passed.
+
+Compared with signed source `7386924`, 13 paths changed under App, Sources, the Xcode project and project.yml, including dashboard rendering, refresh and three plists. Keep build 1 evidence separate. Before selecting a successor, obtain independent review and green current checks, confirm actual encryption usage with the Apple operator and inspect the signed archive. No new archive or upload was made.
+
 ## Candidate and release notes
 
-The recorded distribution build is **Miradita tvOS 1.0.0 (1)** from native source `7386924ac7f481c17d41894b3ec93107641ac3a6`. GitHub PR #23 is the engineering integration candidate. On 2026-12-07 its head was `a6c9ddb5bde1a2be5ff53a9a4446fc1e25e33293`, with a conflict against `main` and no native check for that head. Andrew owns candidate selection and any replacement of an existing submission. [PR #23](https://github.com/andrew-bierman/miradita/pull/23) · [Apple checkpoint](https://github.com/andrew-bierman/miradita/issues/19#issuecomment-6234348531)
+The recorded distribution build is **Miradita tvOS 1.0.0 (1)** from native source `7386924ac7f481c17d41894b3ec93107641ac3a6`. PR #23 merged at `e8330ad67eaf16ed92d4df8d85e59b60c01c08e3` (base `4cd12e5c7e38153b246b1e334ae07df36176a373`, head `b3ba0239ab96951446d03fe1383d532be07a2f50`). That base already included the Mac and tvOS compliance changes from #26 and #25. Andrew owns candidate selection and any replacement of an existing submission. [PR #23](https://github.com/andrew-bierman/miradita/pull/23) · [Apple checkpoint](https://github.com/andrew-bierman/miradita/issues/19#issuecomment-6234348531)
 
 Build 1 brings native Apple TV dashboards with a clean View, Edit and Settings flows, configurable cards and layouts, Beszel history, Homepage source setup and import, and an offline demo. Signed simulator receipts cover offline demo, Beszel and Homepage setup, authorization, persistence and Forget. Live provider parity, physical TestFlight installation, broad hardware acceptance and release authorization remain open. Other Apple platforms and additional providers are outside this tvOS release. [Scope and acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19)
 
