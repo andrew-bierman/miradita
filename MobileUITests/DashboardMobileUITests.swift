@@ -42,6 +42,25 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Server unreachable. Check your connection; retrying automatically."].exists)
     }
 
+    @MainActor func testEmptyBoardRecoversToInteractiveHistory() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        let host = app.buttons["host-fixture-0"]
+        selectScene("No hosts", in: app)
+        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 5))
+        XCTAssertFalse(host.exists)
+        backgroundAndActivate(app)
+        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 5))
+        selectScene("Healthy", in: app)
+        reveal(host, in: app)
+        host.tap()
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["CPU & memory • Latest 30 samples"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["No hosts visible"].exists)
+    }
+
     @MainActor func testExampleConfigurationPersistsAndResetPersists() {
         continueAfterFailure = false
         let app = launchStandardBoard()
