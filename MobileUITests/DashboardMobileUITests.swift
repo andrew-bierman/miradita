@@ -435,18 +435,14 @@ final class DashboardMobileUITests: XCTestCase {
     }
 
     @MainActor private func selectScene(_ name: String, in app: XCUIApplication) {
-        let target = app.buttons[name]
-        for _ in 0..<6 where !app.buttons["Healthy"].isHittable && !app.buttons["No hosts"].isHittable {
-            app.scrollViews.firstMatch.swipeDown()
-        }
-        // The inner horizontal scroll view contains the scene controls.
-        let sceneViews = app.scrollViews.containing(.button, identifier: "Healthy").allElementsBoundByIndex
-        guard let scenes = sceneViews.last else { XCTFail("Missing demo scenes"); return }
-        for _ in 0..<6 where !target.isHittable {
-            if name == "Healthy" { scenes.swipeRight() } else { scenes.swipeLeft() }
-        }
-        XCTAssertTrue(target.isHittable)
-        target.tap()
+        openSettings(app)
+        let menu = app.buttons["settings-demo-scene"]
+        reveal(menu, in: app)
+        menu.tap()
+        let scene = app.buttons[name]
+        XCTAssertTrue(scene.waitForExistence(timeout: 5))
+        scene.tap()
+        XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func capture(_ name: String) {
