@@ -37,7 +37,7 @@ if not shutil.which("xcodebuild") or not shutil.which("xcrun"):
     raise SystemExit("Requires macOS with Xcode and an iOS Simulator runtime")
 signal.signal(signal.SIGTERM, interrupt)
 root = Path(__file__).resolve().parents[1]
-cache = Path.home() / "Library/Caches/Miradita-e2e"
+cache = Path(os.environ.get("TMPDIR") or Path.home() / "Library/Caches") / "Miradita-e2e"
 cache.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=cache) as directory:
     scratch = Path(directory)
