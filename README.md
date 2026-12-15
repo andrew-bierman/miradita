@@ -43,3 +43,10 @@ Provider adapters preserve supported relevant source data within explicit resour
 ## App Store screenshots
 
 Run `bash scripts/app_store_screenshots.sh` on a clean Mac test account with English as the system language, Xcode 26.5, the iOS simulator runtime, uv and Screen Recording access. Use an account with no saved Miradita sources or credentials. The script builds Release, creates temporary iPhone 17 Pro Max and iPad Pro 13-inch (M5) simulators, and captures a separate Mac window. The capture checks for the visible demo label, CPU and disk headings before framing. Review the sample data and framed PNGs in `docs/app-store/screenshots` before committing. Keep authenticated evidence private. The tvOS submission uses separate Apple TV assets outside the Cirque device frames.
+
+## iPhone end-to-end tests
+
+Run `scripts/e2e` on macOS with Python 3.10+, Xcode 26 and a compatible iOS
+simulator runtime for iPhone 16 Pro Max. The command creates a fresh simulator,
+runs XCUITest serially, checks the pass count, and removes its simulator and build
+artifacts on exit. Exercises the demo dashboard, recovery from empty and unavailable states, history and metrics, settings validation, and configuration persistence. No live server or credentials are required.
