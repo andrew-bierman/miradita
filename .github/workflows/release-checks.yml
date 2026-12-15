@@ -1,0 +1,35 @@
+name: Release checks
+on:
+  pull_request:
+    paths:
+      - 'tools/*tvos*'
+      - 'tools/tests/*tvos*'
+      - 'services/miradita-worker/**'
+      - 'Tests/DashboardCoreTests/OperationalSourceAuthorizationIntegrationTests.swift'
+      - 'docs/release/tvos-receipt.json'
+      - '.github/workflows/release-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-checks-${{ github.ref }}
+jobs:
+  verify:
+    if: github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, factory]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: nice -n 10 python3 -B -m unittest discover -s tools/tests -p 'test_tvos_*.py'
+      - run: nice -n 10 node --test --test-concurrency=2 services/miradita-worker/test/*.test.mjs
+      - name: Exercise native reviewer import with the local Worker
+        run: |
+          mac-xcode --dir . -- bash -ec '
+            (cd services/miradita-worker && npm ci && npm run check)
+            MIRADITA_LOCAL_WORKER_TEST=1 swift test -j 3 --filter OperationalSourceAuthorizationIntegrationTests
+          '
