@@ -253,7 +253,11 @@ final class DashboardMobileUITests: XCTestCase {
         func openSources() {
             let sources = app.buttons["configuration-sources"]
             reveal(sources, in: app); sources.tap()
-            XCTAssertTrue(app.textViews["deployment-json"].waitForExistence(timeout: 5))
+            let advanced = app.buttons["deployment-advanced"]
+            XCTAssertTrue(advanced.waitForExistence(timeout: 5))
+            reveal(advanced, in: app)
+            advanced.tap()
+            reveal(app.textViews["deployment-json"], in: app)
         }
         func replaceJSON(_ text: String) {
             let editor = app.textViews["deployment-json"]
@@ -288,18 +292,23 @@ final class DashboardMobileUITests: XCTestCase {
         try assertSavedConfiguration()
         replaceJSON(#"{"version":2,"boardURL":"https://example.invalid/rejected-board","sources":[]}"#)
         reveal(save, in: app); save.tap()
-        let error = app.staticTexts["Invalid deployment configuration. Check the version, endpoints and field mappings."]
+        let error = app.staticTexts["deployment-save-error"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "Sources could not be replaced. Their saved definitions are unchanged.")
         XCTAssertTrue(app.textViews["deployment-json"].exists, "Rejected draft must stay open for correction")
         capture("mobile-source-config-rejected")
-        let close = activeScrollView(in: app).buttons["Close"]
+        let close = app.buttons["deployment-close"]
         reveal(close, in: app); close.tap()
         closeConfiguration(app)
         app.terminate(); app.launch()
         openConfiguration(app); openSources()
         try assertSavedConfiguration()
-        let remove = app.buttons["Remove sources"]
+        let remove = app.buttons["deployment-remove"]
         reveal(remove, in: app); remove.tap()
+        let confirm = app.alerts.buttons["Remove sources"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.buttons["configuration-sources"].waitForExistence(timeout: 5))
         closeConfiguration(app)
     }
 
