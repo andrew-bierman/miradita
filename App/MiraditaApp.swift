@@ -194,7 +194,7 @@ struct DashboardView: View {
                     lastHostRefresh: store.lastSuccess,
                     refresh: refreshAll,
                     disconnect: { Task { await session.disconnect() } },
-                    selectScenario: store.isDemo && session.client == nil ? selectDemoScenario : nil,
+                    selectScenario: demoSelection,
                     destination: settingsDestination)
             }
             .editorPresentation(isPresented: $showConnection) {
@@ -634,6 +634,11 @@ struct DashboardView: View {
         let value = CardFieldSelection(binding: card.binding).project(example.value, locale: locale)
         return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
     }
+    private var demoSelection: ((DemoScenario) -> Void)? {
+        guard store.isDemo, session.client == nil else { return nil }
+        return { scene in selectDemoScenario(scene) }
+    }
+
     private func selectDemoScenario(_ next: DemoScenario) {
         guard store.isDemo, session.client == nil, !restoringSession, !session.working else { return }
         scenario = next
