@@ -30,15 +30,15 @@ Use #13 to track packaging and access and #19 to record the selected revision, g
 
 ## macOS verification commands
 
-Check `.github/workflows/ci.yml` at the tested revision for required environment, toolchain and companion steps. With build 1 source `7386924` checked out and Node 24 available, install the locked Worker dependencies and opt in to the synthetic Swift HTTP integration. Confirm the named test result in the package output as specified above. Build 1 uses `Miradita.xcodeproj` and `Miradita`.
+Check `.github/workflows/ci.yml` at the tested revision for required environment, toolchain and companion steps. For the integrated project or build 1 source `7386924`, use Node 24 to bundle the Worker into `.out/worker.js` and opt in to the synthetic Swift HTTP integration. Confirm the named test result in the package output as specified above. Build 1 uses `Miradita.xcodeproj` and `Miradita`.
 
 ```sh
-(cd services/miradita-worker && npm ci)
+(cd services/miradita-worker && npm ci && npm run check)
 MIRADITA_LOCAL_WORKER_TEST=1 swift test --enable-code-coverage --scratch-path .build/package-tests --cache-path .build/package-cache
 xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
 ```
 
-The roadmap baseline `8b590244` uses these commands. Both hosted steps passed on 2026-12-05 at 18:32 UTC. [Main CI](https://github.com/andrew-bierman/miradita/actions/runs/47554003547)
+Only the historical pre-integration baseline `8b590244` uses the following BeszelTV commands. Both hosted steps passed on 2026-12-05 at 18:32 UTC. [Main CI](https://github.com/andrew-bierman/miradita/actions/runs/47554003547)
 
 ```sh
 swift test --scratch-path .build/package-tests --cache-path .build/package-cache
