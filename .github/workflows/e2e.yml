@@ -10,12 +10,12 @@ concurrency:
   group: e2e-${{ github.ref }}
 jobs:
   e2e:
-    if: github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, factory]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Run simulator journeys on Mac mini
-        run: mac-xcode --dir . -- scripts/e2e
+      - name: Run simulator journeys
+        run: python3 scripts/e2e
