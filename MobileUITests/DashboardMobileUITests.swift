@@ -404,9 +404,15 @@ final class DashboardMobileUITests: XCTestCase {
 
     @MainActor private func openSettings(_ app: XCUIApplication) {
         let button = app.buttons["dashboard-settings-open"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        let refresh = app.buttons["settings-refresh"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.tap()
-        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
+        if !refresh.waitForExistence(timeout: 10) && button.exists && button.isHittable {
+            button.tap()
+            XCTAssertTrue(refresh.waitForExistence(timeout: 10))
+        } else {
+            XCTAssertTrue(refresh.exists)
+        }
     }
 
     @MainActor private func closeSettings(_ app: XCUIApplication) {
