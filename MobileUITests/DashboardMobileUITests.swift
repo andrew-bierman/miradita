@@ -209,7 +209,7 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(unauthorized.staticTexts["Sample time unavailable"].exists)
         XCTAssertTrue(unauthorized.staticTexts["Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services."].exists)
         capture("mobile-gallery-source-failures")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars["Widget patterns"].buttons.element(boundBy: 0).tap()
         closeSettings(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
         scrollDashboardToTop(app)
