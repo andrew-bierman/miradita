@@ -17,7 +17,17 @@ final class OperationalSourceAuthorizationIntegrationTests: XCTestCase, @uncheck
         let remembered = SourceAuthorizationService(store: secure)
         try await remembered.save(credential, for: reference, remember: true)
         let client = OperationalClient(authorization: remembered)
-        var deployment = try await client.fetchDeployment(url: origin.appendingPathComponent("synthetic/deployment"), reference: reference)
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let attachment = root.appendingPathComponent("services/miradita-worker/test/reviewer/reviewer-source.json")
+        let json = try String(contentsOf: attachment, encoding: .utf8)
+        let publicConfig = try DeploymentConfiguration.decode(Data(json.utf8))
+        XCTAssertNil(publicConfig.boardAuthorization)
+        XCTAssertTrue(publicConfig.sources.allSatisfy { $0.authorization == nil })
+        let local = json.replacingOccurrences(of: "https://reviewer.example.invalid", with: origin.absoluteString)
+        var deployment = try DeploymentConfiguration.decode(Data(local.utf8))
+        let advertised = try await client.fetchDeployment(url: origin.appendingPathComponent("synthetic/deployment"), reference: reference)
+        XCTAssertEqual(deployment, advertised)
         deployment.boardAuthorization = reference
         for index in deployment.sources.indices { deployment.sources[index].authorization = reference }
         let preview = try await client.fetchConfiguredBoardPreview(deployment: deployment)

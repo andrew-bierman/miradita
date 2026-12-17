@@ -46,3 +46,57 @@ xcodebuild -project BeszelTV.xcodeproj -scheme BeszelTV -configuration Release -
 ```
 
 Use [testing and evidence](testing.md) for record format and the [roadmap](ROADMAP.md#launch-blockers-in-order) for current engineering dependencies.
+
+## Check the selected tvOS archive locally
+
+Andrew selects the archive and confirms the expected non-exempt encryption declaration.
+Set the inputs independently from the approved release record. Use lowercase
+`true` or `false` for the declaration. Run from the repo root with Python 3.10+.
+
+```sh
+python3 tools/verify_tvos_archive.py "$ARCHIVE" --bundle "$BUNDLE_ID" \
+  --version "$VERSION" --build "$BUILD_NUMBER" --encryption "$NON_EXEMPT"
+```
+
+Stop on missing values, a simulator build or any mismatch. Record the candidate SHA,
+version, build and pass or fail privately. The check reads archive and application
+metadata only. Verify signing and provisioning separately before an authorized upload.
+
+## Reviewer source rehearsal
+
+Run `node --test --test-concurrency=2 test/*.test.mjs` in `services/miradita-worker`.
+Prepare the Worker bundle there with `npm ci && npm run check`. On a Mac, run
+`MIRADITA_LOCAL_WORKER_TEST=1 swift test -j 3 --filter OperationalSourceAuthorizationIntegrationTests`
+at the repository root. Confirm the named test ran with zero skips. The fixture
+under `test/reviewer` uses a reserved origin and must stay out of submissions.
+
+On an ordinary internet connection with VPN disabled, the authorized reviewer
+should extract only README.txt and reviewer-source.json from the approved ZIP.
+Inspect the single-line JSON for the expected public HTTPS origin on the board
+and all three sources. Stop on credentials, unexpected hosts or redirects.
+Paste into Settings → Homepage sources → Advanced source JSON and save. Confirm
+anonymous preview requires authorization. Supply the separate private Basic
+credentials for that origin, preview and import the overview, server and queue.
+Forget the connection, relaunch and confirm authorization is required again.
+On failure check reachability, origin and account separately before retrying.
+Record only the build, date, network type and outcome. See the [reviewer guide](release/reviewer-guide.md).
+
+## Record the Apple operator’s readback
+
+Copy [the JSON template](release/tvos-receipt.json) outside the checkout. Replace
+the placeholder version, invalid build 0 and date with the selected version,
+positive build number and observation date (YYYY-MM-DD). Use a separate snapshot
+per build and date. Omit names, device IDs, account identifiers and free text.
+
+| Field | Allowed values | Source |
+| --- | --- | --- |
+| internalInstall | pending, passed, failed | Confirm the selected TestFlight build installed on the agreed Apple TV. |
+| internalLaunch | pending, passed, failed | Launch that installed build and verify the dashboard. Leave pending until installed. |
+| betaReview | pending, in-review, approved, rejected, not-required | Check TestFlight separately for the chosen audience. |
+| appReview | pending, in-review, approved, rejected | Check the submitted tvOS version and build in App Store Connect. |
+| manualRelease | pending, held, released | Confirm manual release selection and record publication only after authorization and storefront verification. |
+
+Run `python3 tools/verify_tvos_receipt.py "$RECEIPT"`. A valid snapshot can
+describe a blocked build. Stop on failed installation or launch, unresolved
+required review, a build mismatch or missing authorization. Andrew owns each
+distribution decision. Keep the receipt private and retain the previous snapshot.
