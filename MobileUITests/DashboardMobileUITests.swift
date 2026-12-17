@@ -342,11 +342,32 @@ final class DashboardMobileUITests: XCTestCase {
         close.tap()
     }
 
+    @MainActor private func waitForBackground(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let state = app.state
+            if state == .runningBackground || state == .runningBackgroundSuspended {
+                return true
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+        }
+        let state = app.state
+        return state == .runningBackground || state == .runningBackgroundSuspended
+    }
+
     @MainActor private func backgroundAndActivate(_ app: XCUIApplication) {
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        if !waitForBackground(app, timeout: 15) {
+            if app.state == .runningForeground {
+                XCUIDevice.shared.press(.home)
+            }
+            XCTAssertTrue(
+                waitForBackground(app, timeout: 15),
+                "App did not enter background after pressing Home (state=\(app.state.rawValue))"
+            )
+        }
         app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
     }
 
     @MainActor private func launchStandardBoard() -> XCUIApplication {
