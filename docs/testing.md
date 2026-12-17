@@ -54,3 +54,14 @@ One owner coordinates simulator/device work. Verify real remote focus and select
 TestFlight is first; App Store preparation proceeds in parallel. The publisher is confirmed, connected App Store Connect permissions were observed, and Free and Paid Apps Agreements were Active. Exact production identifier/app-record compatibility and relevant signing/profile metadata remain unchecked; permission labels do not establish usable signing or upload readiness. The earlier unsigned archive excludes the top-padding change. Connected reviewer access and final contact/privacy/support facts form separate release lanes. No upload or submission is claimed. Follow the [release setup checklist](release/release-readiness.md#release-setup) before distribution changes. Future iCloud synchronization has no approved design and is separate from this launch scope.
 
 Keep credentials/private endpoints out of logs, screenshots and exported evidence. Report package, synthetic HTTP/workerd, signed native simulator and physical results separately. The [release register](release/release-readiness.md) records the verified export SHA, CI URL and scoped native/physical results; final signed distribution-build acceptance remains open. The [acceptance ledger](https://github.com/andrew-bierman/miradita/issues/19) remains authoritative for open work, including future iCloud work and full live provider fidelity.
+
+## App Store screenshots
+
+Run `bash scripts/app_store_screenshots.sh` on a clean Mac test account with English as the system language, Xcode 26.5, the iOS simulator runtime, uv and Screen Recording access. Use an account with no saved Miradita sources or credentials. The script builds Release, creates temporary iPhone 17 Pro Max and iPad Pro 13-inch (M5) simulators, and captures a separate Mac window. The capture checks for the visible demo label, CPU and disk headings before framing. Review the sample data and framed PNGs in `docs/app-store/screenshots` before committing. Keep authenticated evidence private. The tvOS submission uses separate Apple TV assets outside the Cirque device frames.
+
+## iPhone and Apple TV end-to-end tests
+
+Run `scripts/e2e` on macOS with Python 3.10+, Xcode 26 or later, and the iOS and tvOS runtimes for iPhone 16 Pro Max and Apple TV 4K. Each suite gets a new simulator. The command executes serially, rejects skipped or missing tests and removes its simulators and build output. No live server or credentials are needed.
+
+- `scripts/e2e --platform iOS` checks dashboard recovery, history, metrics, settings validation, customization and persistence.
+- `scripts/e2e --platform tvOS` runs the MiraditaCloud plan. It uses remote control input to open Edit and Settings and return to the dashboard. Physical Apple TV acceptance remains a separate release gate.
