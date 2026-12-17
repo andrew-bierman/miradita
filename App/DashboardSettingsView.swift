@@ -96,10 +96,11 @@ struct DashboardSettingsView<Destination: View>: View {
                         Section("Developer testing") {
                             #if os(iOS) && targetEnvironment(simulator)
                             if let selectScenario {
-                                Menu("Demo scene") {
-                                    ForEach(DemoScenario.allCases) { scene in
+                                NavigationLink("Demo scene") {
+                                    List(DemoScenario.allCases) { scene in
                                         Button(scene.rawValue) { selectScenario(scene) }
                                     }
+                                    .navigationTitle("Demo scene")
                                 }
                                 .accessibilityIdentifier("settings-demo-scene")
                             }

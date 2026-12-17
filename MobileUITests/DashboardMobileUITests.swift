@@ -193,16 +193,16 @@ final class DashboardMobileUITests: XCTestCase {
         let gallery = app.buttons["settings-developer"]
         reveal(gallery, in: app); gallery.tap()
         XCTAssertTrue(app.navigationBars["Widget patterns"].waitForExistence(timeout: 5))
-        let unsupported = app.descendants(matching: .any).matching(identifier: "widget-unknown").firstMatch
+        let unsupported = app.otherElements["widget-unknown"]
         reveal(unsupported, in: app)
         XCTAssertTrue(unsupported.isHittable)
         XCTAssertTrue(unsupported.staticTexts["This widget has no native view yet."].exists)
-        let outage = app.descendants(matching: .any).matching(identifier: "widget-outage").firstMatch
+        let outage = app.otherElements["widget-outage"]
         reveal(outage, in: app)
         XCTAssertTrue(outage.isHittable)
         XCTAssertTrue(outage.staticTexts["Source unavailable — use Refresh to retry"].exists)
         XCTAssertTrue(outage.staticTexts["Stale sample"].exists)
-        let unauthorized = app.descendants(matching: .any).matching(identifier: "widget-revoked").firstMatch
+        let unauthorized = app.otherElements["widget-revoked"]
         reveal(unauthorized, in: app)
         XCTAssertTrue(unauthorized.isHittable)
         XCTAssertTrue(unauthorized.staticTexts["Source authorization required"].exists)
@@ -436,9 +436,12 @@ final class DashboardMobileUITests: XCTestCase {
         // underneath or the separately scrollable JSON text editor.
         // SwiftUI Forms use collection views on current iOS. Ignore the
         // background dashboard and any horizontal keyboard suggestion strip.
+        if app.navigationBars["Widget patterns"].exists { return app.scrollViews.firstMatch }
         for identifier in ["sign-in-submit", "deployment-advanced", "settings-refresh"] {
-            let form = app.collectionViews.containing(.button, identifier: identifier).firstMatch
-            if form.exists { return form }
+            if app.buttons[identifier].exists {
+                let form = app.collectionViews.containing(.button, identifier: identifier).firstMatch
+                if form.exists { return form }
+            }
         }
         let sources = app.scrollViews.containing(.textView, identifier: "deployment-json")
         if sources.firstMatch.exists { return sources.firstMatch }
