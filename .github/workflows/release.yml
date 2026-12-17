@@ -1,0 +1,112 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check export compliance declarations
+        run: |
+          python3 tools/check-export-compliance.py --self-test
+          python3 tools/check-export-compliance.py App/Info.plist
+          python3 tools/check-export-compliance.py App/MiraditaMobile-Info.plist
+          python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
+      - name: Build Miradita (tvOS Simulator Release)
+        run: |
+          xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release \
+            -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' \
+            -derivedDataPath .build/DerivedDataTV CODE_SIGNING_ALLOWED=NO build
+      - name: Build MiraditaMobile (iOS Simulator Release)
+        run: |
+          xcodebuild -project Miradita.xcodeproj -scheme MiraditaMobile -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .build/DerivedDataIOS CODE_SIGNING_ALLOWED=NO build
+      - name: Build MiraditaMac (macOS Release)
+        run: |
+          xcodebuild -project Miradita.xcodeproj -scheme MiraditaMac -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath .build/DerivedDataMac CODE_SIGNING_ALLOWED=NO build
+      - name: Package release archives and checksums
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            .build/DerivedDataTV/Build/Products/Release-appletvsimulator/Miradita.app \
+            dist/Miradita-tvOS-simulator.zip
+          ditto -c -k --sequesterRsrc --keepParent \
+            .build/DerivedDataIOS/Build/Products/Release-iphonesimulator/MiraditaMobile.app \
+            dist/MiraditaMobile-iOS-simulator.zip
+          ditto -c -k --sequesterRsrc --keepParent \
+            .build/DerivedDataMac/Build/Products/Release/MiraditaMac.app \
+            dist/MiraditaMac-macOS.zip
+          (cd dist && shasum -a 256 Miradita-tvOS-simulator.zip MiraditaMobile-iOS-simulator.zip MiraditaMac-macOS.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miradita-release-archives
+          path: dist/
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt --title "$TAG" --generate-notes
+          fi
+
+  testflight-upload:
+    needs: build-and-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Upload to App Store Connect / TestFlight (when ASC secrets are set)
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ASC_API_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
+            echo "::notice::App Store Connect secrets (ASC_API_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID) not configured; skipping TestFlight upload."
+            exit 0
+          fi
+          mkdir -p "$HOME/.private_keys" dist/export
+          trap 'rm -f "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
+          printf '%s\n' "$ASC_API_KEY_P8" > "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          xcodebuild -project Miradita.xcodeproj -scheme MiraditaMobile -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath dist/MiraditaMobile.xcarchive archive
+          cat > dist/ExportOptions.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath dist/MiraditaMobile.xcarchive \
+            -exportPath dist/export -exportOptionsPlist dist/ExportOptions.plist \
+            -authenticationKeyPath "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
