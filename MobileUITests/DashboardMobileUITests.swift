@@ -42,13 +42,30 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Server unreachable. Check your connection; retrying automatically."].exists)
     }
 
+    @MainActor func testEmptyBoardRecoversToInteractiveHistory() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        let host = app.buttons["host-fixture-0"]
+        selectScene("No hosts", in: app)
+        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 5))
+        XCTAssertFalse(host.exists)
+        backgroundAndActivate(app)
+        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 5))
+        selectScene("Healthy", in: app)
+        reveal(host, in: app)
+        host.tap()
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["CPU & memory • Latest 30 samples"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["No hosts visible"].exists)
+    }
+
     @MainActor func testExampleConfigurationPersistsAndResetPersists() {
         continueAfterFailure = false
         let app = launchStandardBoard()
         openConfiguration(app)
-        let example = app.buttons["configuration-example"]
-        reveal(example, in: app)
-        example.tap()
+        replaceLayout("configuration-example", in: app)
         closeConfiguration(app)
         XCTAssertTrue(app.navigationBars["Home overview"].waitForExistence(timeout: 5))
         let books = app.staticTexts["Audiobooks"].firstMatch
@@ -176,23 +193,23 @@ final class DashboardMobileUITests: XCTestCase {
         let gallery = app.buttons["settings-developer"]
         reveal(gallery, in: app); gallery.tap()
         XCTAssertTrue(app.navigationBars["Widget patterns"].waitForExistence(timeout: 5))
-        let unsupported = app.descendants(matching: .any).matching(identifier: "widget-unknown").firstMatch
+        let unsupported = app.otherElements["widget-unknown"]
         reveal(unsupported, in: app)
         XCTAssertTrue(unsupported.isHittable)
         XCTAssertTrue(unsupported.staticTexts["This widget has no native view yet."].exists)
-        let outage = app.descendants(matching: .any).matching(identifier: "widget-outage").firstMatch
+        let outage = app.otherElements["widget-outage"]
         reveal(outage, in: app)
         XCTAssertTrue(outage.isHittable)
         XCTAssertTrue(outage.staticTexts["Source unavailable — use Refresh to retry"].exists)
         XCTAssertTrue(outage.staticTexts["Stale sample"].exists)
-        let unauthorized = app.descendants(matching: .any).matching(identifier: "widget-revoked").firstMatch
+        let unauthorized = app.otherElements["widget-revoked"]
         reveal(unauthorized, in: app)
         XCTAssertTrue(unauthorized.isHittable)
         XCTAssertTrue(unauthorized.staticTexts["Source authorization required"].exists)
-        XCTAssertTrue(unauthorized.staticTexts["No sample available"].exists)
+        XCTAssertTrue(unauthorized.staticTexts["Sample time unavailable"].exists)
         XCTAssertTrue(unauthorized.staticTexts["Authorize this integration at its source, then refresh. Beszel sign-in does not authorize other services."].exists)
         capture("mobile-gallery-source-failures")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars["Widget patterns"].buttons.element(boundBy: 0).tap()
         closeSettings(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
         scrollDashboardToTop(app)
@@ -206,23 +223,25 @@ final class DashboardMobileUITests: XCTestCase {
         app.buttons["settings-connection"].tap()
         let server = app.textFields["beszel-server"]
         XCTAssertTrue(server.waitForExistence(timeout: 5))
-        server.tap(); server.typeText("http://public.example.invalid")
+        server.tap(); server.typeText("https://public.example.invalid/not-a-root")
         let email = app.textFields["Beszel account email"]
         email.tap(); email.typeText("fixture@example.invalid")
         let password = app.secureTextFields["Password"]
         password.tap(); password.typeText("test-only-not-a-credential")
         let submit = app.buttons["sign-in-submit"]
         reveal(submit, in: app); submit.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Use an HTTPS server root")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Use an HTTP or HTTPS server root")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["LIVE • Beszel"].exists)
         app.buttons["sign-in-cancel"].tap()
         closeSettings(app)
         app.terminate(); app.launch()
         openSettings(app)
         app.buttons["settings-connection"].tap()
+        XCTAssertTrue(app.textFields["beszel-server"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["Beszel account email"].value as? String, "Email")
         XCTAssertEqual(app.secureTextFields["Password"].value as? String, "Password")
-        XCTAssertFalse(app.buttons["sign-in-submit"].isEnabled)
+        reveal(submit, in: app)
+        XCTAssertFalse(submit.isEnabled)
         app.buttons["sign-in-cancel"].tap()
         closeSettings(app)
     }
@@ -234,7 +253,11 @@ final class DashboardMobileUITests: XCTestCase {
         func openSources() {
             let sources = app.buttons["configuration-sources"]
             reveal(sources, in: app); sources.tap()
-            XCTAssertTrue(app.textViews["deployment-json"].waitForExistence(timeout: 5))
+            let advanced = app.buttons["deployment-advanced"]
+            XCTAssertTrue(advanced.waitForExistence(timeout: 5))
+            reveal(advanced, in: app)
+            advanced.tap()
+            reveal(app.textViews["deployment-json"], in: app)
         }
         func replaceJSON(_ text: String) {
             let editor = app.textViews["deployment-json"]
@@ -269,18 +292,23 @@ final class DashboardMobileUITests: XCTestCase {
         try assertSavedConfiguration()
         replaceJSON(#"{"version":2,"boardURL":"https://example.invalid/rejected-board","sources":[]}"#)
         reveal(save, in: app); save.tap()
-        let error = app.staticTexts["Invalid deployment configuration. Check the version, endpoints and field mappings."]
+        let error = app.staticTexts["deployment-save-error"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "Sources could not be replaced. Their saved definitions are unchanged.")
         XCTAssertTrue(app.textViews["deployment-json"].exists, "Rejected draft must stay open for correction")
         capture("mobile-source-config-rejected")
-        let close = activeScrollView(in: app).buttons["Close"]
+        let close = app.buttons["deployment-close"]
         reveal(close, in: app); close.tap()
         closeConfiguration(app)
         app.terminate(); app.launch()
         openConfiguration(app); openSources()
         try assertSavedConfiguration()
-        let remove = app.buttons["Remove sources"]
+        let remove = app.buttons["deployment-remove"]
         reveal(remove, in: app); remove.tap()
+        let confirm = app.alerts.buttons["Remove sources"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.buttons["configuration-sources"].waitForExistence(timeout: 5))
         closeConfiguration(app)
     }
 
@@ -334,11 +362,21 @@ final class DashboardMobileUITests: XCTestCase {
         return app
     }
 
+    @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
+        let advanced = app.buttons["configuration-advanced"]
+        reveal(advanced, in: app)
+        advanced.tap()
+        let action = app.buttons[identifier]
+        reveal(action, in: app)
+        action.tap()
+        let confirm = app.alerts.buttons["Replace layout"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+    }
+
     @MainActor private func resetBoard(_ app: XCUIApplication) {
         openConfiguration(app)
-        let reset = app.buttons["configuration-reset"]
-        reveal(reset, in: app)
-        reset.tap()
+        replaceLayout("configuration-reset", in: app)
         closeConfiguration(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
     }
@@ -396,6 +434,15 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func activeScrollView(in app: XCUIApplication) -> XCUIElement {
         // Scope gestures to the presented configuration sheet, not its dashboard
         // underneath or the separately scrollable JSON text editor.
+        // SwiftUI Forms use collection views on current iOS. Ignore the
+        // background dashboard and any horizontal keyboard suggestion strip.
+        if app.navigationBars["Widget patterns"].exists { return app.scrollViews.firstMatch }
+        for identifier in ["sign-in-submit", "deployment-advanced", "settings-refresh"] {
+            if app.buttons[identifier].exists {
+                let form = app.collectionViews.containing(.button, identifier: identifier).firstMatch
+                if form.exists { return form }
+            }
+        }
         let sources = app.scrollViews.containing(.textView, identifier: "deployment-json")
         if sources.firstMatch.exists { return sources.firstMatch }
         let metrics = app.scrollViews.containing(.button, identifier: "metric-visibility-close")
@@ -408,7 +455,7 @@ final class DashboardMobileUITests: XCTestCase {
     }
 
     @MainActor private func scrollDashboardToTop(_ app: XCUIApplication) {
-        let header = app.staticTexts["DEMO • Sample data, not live metrics"]
+        let header = app.buttons["host-fixture-0"]
         for _ in 0..<18 where !header.isHittable {
             app.scrollViews.firstMatch.swipeDown()
         }
@@ -416,18 +463,14 @@ final class DashboardMobileUITests: XCTestCase {
     }
 
     @MainActor private func selectScene(_ name: String, in app: XCUIApplication) {
-        let target = app.buttons[name]
-        for _ in 0..<6 where !app.buttons["Healthy"].isHittable && !app.buttons["No hosts"].isHittable {
-            app.scrollViews.firstMatch.swipeDown()
-        }
-        // The inner horizontal scroll view contains the scene controls.
-        let sceneViews = app.scrollViews.containing(.button, identifier: "Healthy").allElementsBoundByIndex
-        guard let scenes = sceneViews.last else { XCTFail("Missing demo scenes"); return }
-        for _ in 0..<6 where !target.isHittable {
-            if name == "Healthy" { scenes.swipeRight() } else { scenes.swipeLeft() }
-        }
-        XCTAssertTrue(target.isHittable)
-        target.tap()
+        openSettings(app)
+        let menu = app.buttons["settings-demo-scene"]
+        reveal(menu, in: app)
+        menu.tap()
+        let scene = app.buttons[name]
+        XCTAssertTrue(scene.waitForExistence(timeout: 5))
+        scene.tap()
+        XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func capture(_ name: String) {

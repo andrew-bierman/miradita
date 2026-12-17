@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Run the Miradita iPhone and Apple TV journeys on disposable simulators with no saved user data."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import tempfile
+
+
+def run_tests(root, scratch, device, platform):
+    if platform == "tvOS":
+        scheme = "MiraditaCloud"
+        plan = json.loads((root / "UITests/MiraditaCloud.xctestplan").read_text())
+        expected = sum(len(target["selectedTests"]) for target in plan["testTargets"])
+        selection = ["-testPlan", "MiraditaCloud"]
+    else:
+        scheme = "MiraditaMobile"
+        source = (root / "MobileUITests/DashboardMobileUITests.swift").read_text()
+        expected = len(re.findall(r"\bfunc (test\w+)\(", source))
+        selection = ["-only-testing:MiraditaMobileUITests/DashboardMobileUITests"]
+    print(f"Running {expected} {platform} tests on {device}", flush=True)
+    result = scratch / "ui.xcresult"
+    subprocess.run([
+        "nice", "-n", "10", "xcodebuild", "test", "-jobs", "3",
+        "-project", "Miradita.xcodeproj", "-scheme", scheme,
+        "-destination", f"platform={platform} Simulator,id={device}",
+        "-derivedDataPath", scratch / "DerivedData", "-resultBundlePath", result,
+        "-parallel-testing-enabled", "NO", "-testLanguage", "en", "-testRegion", "US",
+        *selection,
+        "CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-",
+    ], check=True, cwd=root)
+    summary = json.loads(subprocess.check_output([
+        "xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result,
+    ]))
+    if not expected or summary["passedTests"] != expected or summary["skippedTests"]:
+        raise SystemExit(f"Expected {expected} UI passes, got {summary['passedTests']} with {summary['skippedTests']} skipped")
+
+
+def interrupt(signum, frame):
+    raise SystemExit(128 + signum)
+
+
+devices = {"iOS": "iPhone-16-Pro-Max", "tvOS": "Apple-TV-4K-4K"}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--platform", choices=devices, help="Run only one platform locally")
+args = parser.parse_args()
+if not shutil.which("xcodebuild") or not shutil.which("xcrun"):
+    raise SystemExit("Requires macOS with Xcode and the selected simulator runtimes")
+signal.signal(signal.SIGTERM, interrupt)
+root = Path(__file__).resolve().parents[1]
+cache = Path(os.environ.get("TMPDIR") or Path.home() / "Library/Caches") / "Miradita-e2e"
+cache.mkdir(parents=True, exist_ok=True)
+for platform in ([args.platform] if args.platform else devices):
+    with tempfile.TemporaryDirectory(dir=cache) as directory:
+        scratch = Path(directory)
+        os.environ["TMPDIR"] = directory
+        device = subprocess.check_output([
+            "xcrun", "simctl", "create", "Miradita-E2E", f"com.apple.CoreSimulator.SimDeviceType.{devices[platform]}",
+        ], text=True).strip()
+        try:
+            run_tests(root, scratch, device, platform)
+        finally:
+            subprocess.run(["xcrun", "simctl", "shutdown", device], check=False)
+            subprocess.run(["xcrun", "simctl", "delete", device], check=True)

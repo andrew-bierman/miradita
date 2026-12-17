@@ -19,6 +19,7 @@ struct DashboardSettingsView<Destination: View>: View {
     let lastHostRefresh: Date?
     let refresh: () -> Void
     let disconnect: () -> Void
+    let selectScenario: ((DemoScenario) -> Void)?
     @ViewBuilder let destination: (Route) -> Destination
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDisconnect = false
@@ -93,6 +94,17 @@ struct DashboardSettingsView<Destination: View>: View {
                     #if DEBUG
                     if policy.allows(.scenarioGallery) {
                         Section("Developer testing") {
+                            #if os(iOS) && targetEnvironment(simulator)
+                            if let selectScenario {
+                                NavigationLink("Demo scene") {
+                                    List(DemoScenario.allCases) { scene in
+                                        Button(scene.rawValue) { selectScenario(scene) }
+                                    }
+                                    .navigationTitle("Demo scene")
+                                }
+                                .accessibilityIdentifier("settings-demo-scene")
+                            }
+                            #endif
                             entry("Scenarios & widget patterns", detail: "Isolated synthetic states",
                                   icon: "hammer", route: .developer)
                         }
