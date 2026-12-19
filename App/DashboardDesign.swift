@@ -105,10 +105,11 @@ struct DashboardCanvasBackdrop: View {
     }
 }
 
-/// Native linear utilization gauge beneath CPU / RAM / Disk percentages.
+/// Thin utilization capsule beneath CPU / RAM / Disk percentages; honours `height` on every platform.
 struct MetricUtilizationBar: View {
     let percent: Double?
     var height: CGFloat = 5
+    @Environment(\.colorScheme) private var colorScheme
 
     private var clampedFraction: Double {
         guard let percent, percent.isFinite else { return 0 }
@@ -120,11 +121,19 @@ struct MetricUtilizationBar: View {
     }
 
     var body: some View {
-        ProgressView(value: clampedFraction)
-            .progressViewStyle(.linear)
-            .tint(fillColor)
-            .scaleEffect(x: 1, y: max(0.75, height / 4), anchor: .center)
-            .accessibilityHidden(true)
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08))
+                if percent != nil {
+                    Capsule()
+                        .fill(fillColor)
+                        .frame(width: max(height, proxy.size.width * clampedFraction))
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 

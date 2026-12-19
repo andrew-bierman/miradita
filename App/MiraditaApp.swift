@@ -617,21 +617,13 @@ struct DashboardView: View {
         let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
         return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing), count: count)
         #else
-        let minWidth: CGFloat = switch configuration.configuration.resolvedVisualDensity {
+        // Desktop and touch minimums; the rules' defaults are 10-foot tvOS widths.
+        let minWidth: Double = switch configuration.configuration.resolvedVisualDensity {
         case .compact: 280
         case .standard: 320
         case .comfortable: 380
         }
-        let available = max(1, contentWidth - DashboardStyle.pagePadding * 2)
-        let ceiling = dynamicTypeSize.isAccessibilitySize ? 1 : max(1, min(4, configuration.configuration.columns))
-        var count = 1
-        for candidate in stride(from: ceiling, through: 1, by: -1) {
-            let required = CGFloat(candidate) * minWidth + CGFloat(candidate - 1) * runtimeSpacing
-            if available >= required {
-                count = candidate
-                break
-            }
-        }
+        let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: minWidth)
         return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing, alignment: .top), count: count)
         #endif
     }
