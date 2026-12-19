@@ -2,7 +2,9 @@
 
 Miradita puts your homelab on your TV. It's a native Apple TV dashboard for server metrics from Beszel and Homepage: CPU, memory, disk, health and history charts, laid out the way you want.
 
-Apple TV (tvOS 17+). iPhone, iPad and Mac builds are experimental.
+[App Store](https://apps.apple.com/us/app/miradita/id6824043944) · Apple TV (tvOS 17+). iPhone, iPad and Mac builds are experimental.
+
+![Miradita on Apple TV](docs/app-store/screenshots/apple-tv/01-dashboard.png)
 
 ## What it does
 
