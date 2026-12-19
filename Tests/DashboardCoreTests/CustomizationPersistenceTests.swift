@@ -3,7 +3,7 @@ import XCTest
 @testable import DashboardCore
 
 final class CustomizationPersistenceTests: XCTestCase {
-    @MainActor private func isolated(_ body: (UserDefaults) async throws -> Void) async throws {
+    @MainActor private func isolated(_ body: @MainActor (UserDefaults) async throws -> Void) async throws {
         let suite = "CustomizationPersistenceTests-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
