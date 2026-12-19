@@ -329,4 +329,110 @@ final class NamedLayoutTests: XCTestCase {
         }
     }
 
+    @MainActor func testKitchenSinkLayoutCreationAndEverydayIsolation() throws {
+        try isolated { defaults in
+            let demoPolicy = try CapabilityPolicy(enabled: [.beszel, .healthyDemo])
+            let store = ConfigurationStore(defaults: defaults, arguments: [], policy: demoPolicy)
+            let everydayID = store.activeLayoutID
+            let everydayBoard = DashboardConfiguration(
+                title: "My Everyday Board",
+                columns: 2,
+                cards: [.init(id: "computers", type: "hosts", binding: .init(source: "beszel"))]
+            )
+            XCTAssertTrue(store.apply(try everydayBoard.encoded()))
+
+            XCTAssertTrue(store.createKitchenSinkLayout())
+            let kitchenSinkID = store.activeLayoutID
+            XCTAssertNotEqual(kitchenSinkID, everydayID)
+            XCTAssertEqual(store.layouts.map(\.name), ["Everyday", "Kitchen Sink"])
+            XCTAssertEqual(store.configuration, .showcase)
+
+            var editedKitchenSink = store.configuration
+            editedKitchenSink.title = "Acceptance Sandbox"
+            XCTAssertTrue(store.apply(try editedKitchenSink.encoded(), expectedLayoutID: kitchenSinkID))
+
+            XCTAssertTrue(store.selectLayout(id: everydayID))
+            XCTAssertEqual(store.configuration, everydayBoard)
+
+            let restored = ConfigurationStore(defaults: defaults, arguments: [], policy: demoPolicy)
+            XCTAssertEqual(restored.activeLayoutID, everydayID)
+            XCTAssertEqual(restored.configuration, everydayBoard)
+            XCTAssertEqual(restored.layouts.first { $0.id == kitchenSinkID }?.configuration, editedKitchenSink)
+        }
+
+        try isolated { defaults in
+            let restrictedPolicy = try CapabilityPolicy(enabled: [.beszel])
+            let store = ConfigurationStore(defaults: defaults, arguments: [], policy: restrictedPolicy)
+            let before = defaults.dictionaryRepresentation() as NSDictionary
+            XCTAssertFalse(store.createKitchenSinkLayout())
+            XCTAssertNotNil(store.error)
+            XCTAssertEqual(store.layouts.count, 1)
+            XCTAssertEqual(defaults.dictionaryRepresentation() as NSDictionary, before)
+        }
+    }
+
+    @MainActor func testDeletingNonActiveLayoutKeepsActiveSelectionAndConfiguration() throws {
+        try isolated { defaults in
+            let store = ConfigurationStore(defaults: defaults, arguments: [])
+            let everydayID = store.activeLayoutID
+            let everydayBoard = DashboardConfiguration(
+                title: "Calm Home",
+                cards: [.init(id: "computers", type: "hosts", binding: .init(source: "beszel"))]
+            )
+            XCTAssertTrue(store.apply(try everydayBoard.encoded()))
+            XCTAssertTrue(store.createLayout(name: "Disposable"))
+            let disposableID = store.activeLayoutID
+            XCTAssertTrue(store.selectLayout(id: everydayID))
+
+            XCTAssertTrue(store.deleteLayout(id: disposableID))
+            XCTAssertEqual(store.activeLayoutID, everydayID)
+            XCTAssertEqual(store.configuration, everydayBoard)
+            XCTAssertEqual(store.layouts.map(\.id), [everydayID])
+
+            let restored = ConfigurationStore(defaults: defaults, arguments: [])
+            XCTAssertEqual(restored.activeLayoutID, everydayID)
+            XCTAssertEqual(restored.configuration, everydayBoard)
+        }
+    }
+
+    @MainActor func testDuplicateLayoutIsolatesSectionsDensityAndAppearance() throws {
+        try isolated { defaults in
+            let store = ConfigurationStore(defaults: defaults, arguments: [])
+            let originalID = store.activeLayoutID
+            let originalBoard = DashboardConfiguration(
+                title: "Everyday",
+                columns: 2,
+                cards: [
+                    .init(id: "computers", type: "hosts", binding: .init(source: "beszel")),
+                    .init(id: "books", type: "statistics", binding: .init(source: "demo:audiobookshelf"))
+                ],
+                sections: [
+                    .init(id: "infra", title: "Infrastructure", cardIDs: ["computers"]),
+                    .init(id: "media", title: "Media", cardIDs: ["books"])
+                ],
+                visualDensity: .compact,
+                screenPaging: false,
+                appearance: .init(background: .slate, accent: .teal)
+            )
+            XCTAssertTrue(store.apply(try originalBoard.encoded()))
+            XCTAssertTrue(store.duplicateLayout(id: originalID, name: "Kitchen Sink"))
+            let copyID = store.activeLayoutID
+
+            var mutated = store.configuration
+            mutated.columns = 4
+            mutated.sections = [.init(id: "all", title: "All", cardIDs: ["books", "computers"])]
+            mutated.visualDensity = .comfortable
+            mutated.screenPaging = true
+            mutated.appearance = .init(background: .midnight, accent: .purple)
+            XCTAssertTrue(store.apply(try mutated.encoded(), expectedLayoutID: copyID))
+
+            XCTAssertTrue(store.selectLayout(id: originalID))
+            XCTAssertEqual(store.configuration, originalBoard)
+
+            let restored = ConfigurationStore(defaults: defaults, arguments: [])
+            XCTAssertEqual(restored.layouts.first { $0.id == originalID }?.configuration, originalBoard)
+            XCTAssertEqual(restored.layouts.first { $0.id == copyID }?.configuration, mutated)
+        }
+    }
+
 }
