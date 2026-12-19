@@ -4,6 +4,13 @@ import Darwin
 import SwiftUI
 import Charts
 
+#if os(macOS)
+private extension Notification.Name {
+    static let miraditaRefreshCommand = Notification.Name("local.miradita.command.refresh")
+    static let miraditaSettingsCommand = Notification.Name("local.miradita.command.settings")
+}
+#endif
+
 @main struct MiraditaApp: App {
     @State private var sourceConnections = SourceConnectionCoordinator()
     @State private var deployment = DeploymentStore()
@@ -30,11 +37,28 @@ import Charts
                 }
                 #endif
                 #if os(macOS)
-                .frame(minWidth: 640, minHeight: 520)
+                .frame(minWidth: 720, minHeight: 540)
                 #endif
         }
         #if os(macOS)
-        .defaultSize(width: 1100, height: 780)
+        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1120, height: 760)
+        .defaultPosition(.center)
+        .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {
+                    NotificationCenter.default.post(name: .miraditaSettingsCommand, object: nil)
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
+            CommandMenu("Dashboard") {
+                Button("Refresh Now") {
+                    NotificationCenter.default.post(name: .miraditaRefreshCommand, object: nil)
+                }
+                .keyboardShortcut("r", modifiers: .command)
+            }
+        }
         #endif
     }
 }
@@ -79,130 +103,51 @@ struct DashboardView: View {
         _operational = State(initialValue: OperationalStore(provider: OperationalClient(authorization: sourceConnections.authorization)))
     }
     @State private var screenPage = 0
+    #if os(macOS)
+    private enum MacSidebarItem: Hashable {
+        case dashboard
+        case host(String)
+    }
+    @State private var selectedSidebarItem: MacSidebarItem? = .dashboard
+    @Environment(\.controlActiveState) private var controlActiveState
+    #endif
+    #if os(iOS)
+    private enum MobileTab: Hashable {
+        case dashboard
+        case computers
+    }
+    @State private var selectedMobileTab: MobileTab = .dashboard
+    #endif
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
-                    if let error = session.error {
-                        Label(error, systemImage: "exclamationmark.lock.fill").foregroundStyle(.orange)
-                            .accessibilityIdentifier("session-error")
-                        Button("Connection settings") { showSettings = true }
-                            .accessibilityIdentifier("session-settings")
-                    }
-                    if let error = configuration.error {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange).accessibilityIdentifier("dashboard-configuration-error")
-                    }
-                    if let error = deployment.error {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange).accessibilityIdentifier("dashboard-deployment-error")
-                    }
-                    if let previewError { Text(previewError).foregroundStyle(.orange) }
-                    if hasHostCards, let error = store.error {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                        if !store.hosts.isEmpty { Text("Showing last known values — connection interrupted").foregroundStyle(.orange) }
-                        if store.needsSignIn { Button("Sign in again") { showConnection = true } }
-                    }
-                    if hasHostCards && !store.loading && store.error == nil && store.hosts.isEmpty {
-                        ContentUnavailableView("No hosts visible", systemImage: "desktopcomputer", description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale)))
-                    }
-                    TimelineView(.periodic(from: .now, by: 10)) { context in
-                        #if os(tvOS)
-                        if configuration.configuration.usesScreenPaging && !dynamicTypeSize.isAccessibilitySize {
-                            televisionPages(now: context.date)
-                        } else {
-                        ForEach(configuration.configuration.orderedSections) { section in
-                            VStack(alignment: .leading, spacing: 20) {
-                                if configuration.configuration.sections != nil { Text(section.title).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
-                                let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
-                                #if os(tvOS)
-                                televisionGrid(cards: cards, now: context.date)
-                                #else
-                                LazyVGrid(columns: runtimeColumns, spacing: DashboardStyle.spacing) {
-                                    ForEach(cards) { card in configuredCard(card, now: context.date) }
-                                }
-                                #endif
-                            }
-                        }
-                        }
-                        #else
-                        ForEach(configuration.configuration.orderedSections) { section in
-                            VStack(alignment: .leading, spacing: 20) {
-                                if configuration.configuration.sections != nil { Text(section.title).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
-                                let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
-                                #if os(tvOS)
-                                televisionGrid(cards: cards, now: context.date)
-                                #else
-                                LazyVGrid(columns: runtimeColumns, spacing: DashboardStyle.spacing) {
-                                    ForEach(cards) { card in configuredCard(card, now: context.date) }
-                                }
-                                #endif
-                            }
-                        }
-                        #endif
-                    }
-                    .tint(configuration.configuration.resolvedAppearance.accentColor)
-                    .environment(\.dashboardCardsInteractive, dashboardCardsInteractive)
-                    .environment(\.dashboardVisualDensity, configuration.configuration.resolvedVisualDensity)
-                }
-                #if os(tvOS)
-                // Native TV safe area supplies top clearance. Keep bottom room
-                // for the final card's focus expansion without shifting live rows.
-                .padding(.horizontal, DashboardStyle.pagePadding)
-                .padding(.bottom, DashboardStyle.pagePadding + 16)
-                #else
-                .padding(DashboardStyle.pagePadding)
-                #endif
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            #if os(tvOS)
-            .modifier(PassiveDashboardInteraction(enabled: viewMode == .view && !voiceOverEnabled, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
-            #endif
-            .overlay(alignment: .bottomTrailing) {
-                if restoringSession || (store.hosts.isEmpty && store.loading) {
-                    ProgressView(restoringSession ? "Restoring saved sign-in…" : "Refreshing…")
-                        .font(.caption).padding(12).background(.regularMaterial, in: Capsule())
-                        .padding(DashboardStyle.pagePadding)
-                        .allowsHitTesting(false).accessibilityIdentifier("dashboard-refresh-status")
-                }
-            }
-            .background(GeometryReader { geometry in
-                Color.clear.onAppear { contentWidth = geometry.size.width; contentHeight = geometry.size.height }
-                    .onChange(of: geometry.size.width) { _, width in contentWidth = width }
-                    .onChange(of: geometry.size.height) { _, height in contentHeight = height }
-            })
-            .background(DashboardCanvasBackdrop(appearance: configuration.configuration.resolvedAppearance))
-            .preferredColorScheme(configuration.configuration.resolvedAppearance.background == .system ? nil : .dark)
-            #if !os(tvOS)
-            .navigationTitle(configuration.configuration.title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.large)
-            #endif
-            .refreshable { refreshAll() }
-            #endif
-            .onAppear { dashboardVisible = true }
-            .onDisappear { dashboardVisible = false }
-            .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
-            .editorPresentation(isPresented: $showLayout) { NavigationStack { DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace) } }
-            .editorPresentation(isPresented: $showSettings) {
-                DashboardSettingsView(policy: policy,
-                    connectionSummary: session.client == nil ? "Not connected" : "Connected",
-                    canForgetSession: session.client != nil || session.canRetryRestore || session.error != nil,
-                    connectionBusy: restoringSession || session.working,
-                    isRefreshing: store.loading || operational.loading,
-                    lastHostRefresh: store.lastSuccess,
-                    refresh: refreshAll,
-                    disconnect: { Task { await session.disconnect() } },
-                    selectScenario: demoSelection,
-                    destination: settingsDestination)
-            }
-            .editorPresentation(isPresented: $showConnection) {
-                ConnectionView(server: selectedServer, session: session) { server in
-                    selectedServer = server
-                    savedServerOrigin = server.url.absoluteString
-                    synchronizeSession()
-                }
+        rootNavigation
+        #if os(macOS)
+        // Menu commands are app-wide notifications; only the key window acts on them.
+        .onReceive(NotificationCenter.default.publisher(for: .miraditaRefreshCommand)) { _ in
+            if controlActiveState == .key { refreshAll() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .miraditaSettingsCommand)) { _ in
+            if controlActiveState == .key { showSettings = true }
+        }
+        #endif
+        .editorPresentation(isPresented: $showLayout) { NavigationStack { DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace) } }
+        .editorPresentation(isPresented: $showSettings) {
+            DashboardSettingsView(policy: policy,
+                connectionSummary: session.client == nil ? "Not connected" : "Connected",
+                canForgetSession: session.client != nil || session.canRetryRestore || session.error != nil,
+                connectionBusy: restoringSession || session.working,
+                isRefreshing: store.loading || operational.loading,
+                lastHostRefresh: store.lastSuccess,
+                refresh: refreshAll,
+                disconnect: { Task { await session.disconnect() } },
+                selectScenario: demoSelection,
+                destination: settingsDestination)
+        }
+        .editorPresentation(isPresented: $showConnection) {
+            ConnectionView(server: selectedServer, session: session) { server in
+                selectedServer = server
+                savedServerOrigin = server.url.absoluteString
+                synchronizeSession()
             }
         }
         #if os(tvOS)
@@ -261,6 +206,289 @@ struct DashboardView: View {
             guard isPollingActive else { return }
             guard policy.allows(.beszel) else { return }
             await store.poll()
+        }
+    }
+
+    @ViewBuilder private var rootNavigation: some View {
+        #if os(macOS)
+        NavigationSplitView {
+            List(selection: $selectedSidebarItem) {
+                Section("Overview") {
+                    Label(configuration.configuration.title, systemImage: "square.grid.2x2")
+                        .tag(MacSidebarItem.dashboard)
+                }
+                if !store.hosts.isEmpty {
+                    Section("Computers") {
+                        ForEach(store.hosts) { host in
+                            let healthy = host.status == "up" && !host.isStale(at: fixtureTime) && store.error == nil
+                            HStack(spacing: 8) {
+                                // Shape as well as colour, so status survives colour blindness and VoiceOver.
+                                Image(systemName: healthy ? "circle.fill" : "exclamationmark.triangle.fill")
+                                    .imageScale(.small)
+                                    .foregroundStyle(healthy ? Color.green : Color.orange)
+                                    .accessibilityLabel(healthy ? Text(localizedHostStatus(host.status, locale: locale)) : Text("Last known measurements"))
+                                Text(host.name)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(MetricFormatting.percent(host.cpu, locale: locale))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .tag(MacSidebarItem.host(host.id))
+                        }
+                    }
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+        } detail: {
+            NavigationStack {
+                Group {
+                    switch selectedSidebarItem ?? .dashboard {
+                    case .dashboard:
+                        dashboardScrollContent
+                    case .host(let hostID):
+                        HostDetailView(store: store, hostID: hostID)
+                    }
+                }
+                .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+            }
+        }
+        #elseif os(iOS)
+        if #available(iOS 18.0, *) {
+            TabView(selection: $selectedMobileTab) {
+                Tab("Dashboard", systemImage: "square.grid.2x2", value: MobileTab.dashboard) {
+                    NavigationStack {
+                        dashboardScrollContent
+                            .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+                    }
+                }
+                Tab("Computers", systemImage: "desktopcomputer", value: MobileTab.computers) {
+                    NavigationStack {
+                        mobileComputersList
+                            .navigationTitle("Computers")
+                            .navigationBarTitleDisplayMode(.large)
+                    }
+                }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+        } else {
+            TabView(selection: $selectedMobileTab) {
+                NavigationStack {
+                    dashboardScrollContent
+                        .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+                }
+                .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
+                .tag(MobileTab.dashboard)
+
+                NavigationStack {
+                    mobileComputersList
+                        .navigationTitle("Computers")
+                        .navigationBarTitleDisplayMode(.large)
+                }
+                .tabItem { Label("Computers", systemImage: "desktopcomputer") }
+                .tag(MobileTab.computers)
+            }
+        }
+        #else
+        NavigationStack {
+            dashboardScrollContent
+                .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    @ViewBuilder private var mobileComputersList: some View {
+        if store.hosts.isEmpty {
+            ContentUnavailableView(
+                "No hosts visible",
+                systemImage: "desktopcomputer",
+                description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale))
+            )
+        } else {
+            List(store.hosts) { host in
+                NavigationLink {
+                    HostDetailView(store: store, hostID: host.id)
+                } label: {
+                    HStack(spacing: 12) {
+                        DashboardIconBadge(
+                            systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
+                            tint: host.status == "up" && store.error == nil ? .accentColor : .orange
+                        )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(host.name).font(.headline)
+                            Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        Spacer(minLength: 8)
+                        StatusBadgePill(
+                            text: localizedHostStatus(host.status, locale: locale),
+                            tint: host.status == "up" && store.error == nil ? .green : .orange
+                        )
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .refreshable { refreshAll() }
+        }
+    }
+    #endif
+
+    private var dashboardScrollContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let error = session.error {
+                    statusNoticeBanner(
+                        message: error,
+                        systemImage: "exclamationmark.lock.fill",
+                        identifier: "session-error",
+                        actionTitle: "Connection settings",
+                        actionIdentifier: "session-settings"
+                    ) {
+                        showSettings = true
+                    }
+                }
+                if let error = configuration.error {
+                    statusNoticeBanner(
+                        message: error,
+                        systemImage: "exclamationmark.triangle.fill",
+                        identifier: "dashboard-configuration-error"
+                    )
+                }
+                if let error = deployment.error {
+                    statusNoticeBanner(
+                        message: error,
+                        systemImage: "exclamationmark.triangle.fill",
+                        identifier: "dashboard-deployment-error"
+                    )
+                }
+                if let previewError {
+                    statusNoticeBanner(
+                        message: previewError,
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                }
+                if hasHostCards, let error = store.error {
+                    statusNoticeBanner(
+                        message: error,
+                        subtitle: store.hosts.isEmpty ? nil : String(localized: "Showing last known values — connection interrupted", locale: locale),
+                        systemImage: "exclamationmark.triangle.fill",
+                        actionTitle: store.needsSignIn ? "Sign in again" : nil
+                    ) {
+                        showConnection = true
+                    }
+                }
+                if hasHostCards && !store.loading && store.error == nil && store.hosts.isEmpty {
+                    ContentUnavailableView("No hosts visible", systemImage: "desktopcomputer", description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale)))
+                }
+                TimelineView(.periodic(from: .now, by: 10)) { context in
+                    #if os(tvOS)
+                    if configuration.configuration.usesScreenPaging && !dynamicTypeSize.isAccessibilitySize {
+                        televisionPages(now: context.date)
+                    } else {
+                    ForEach(configuration.configuration.orderedSections) { section in
+                        VStack(alignment: .leading, spacing: 20) {
+                            if configuration.configuration.sections != nil { Text(section.title).font(.title2.bold()).accessibilityAddTraits(.isHeader) }
+                            let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
+                            televisionGrid(cards: cards, now: context.date)
+                        }
+                    }
+                    }
+                    #else
+                    ForEach(configuration.configuration.orderedSections) { section in
+                        VStack(alignment: .leading, spacing: 14) {
+                            if configuration.configuration.sections != nil { Text(section.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader) }
+                            let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
+                            LazyVGrid(columns: runtimeColumns, spacing: DashboardStyle.spacing) {
+                                ForEach(cards) { card in configuredCard(card, now: context.date) }
+                            }
+                        }
+                    }
+                    #endif
+                }
+                .tint(configuration.configuration.resolvedAppearance.accentColor)
+                .environment(\.dashboardCardsInteractive, dashboardCardsInteractive)
+                .environment(\.dashboardVisualDensity, configuration.configuration.resolvedVisualDensity)
+            }
+            #if os(tvOS)
+            // Native TV safe area supplies top clearance. Keep bottom room
+            // for the final card's focus expansion without shifting live rows.
+            .padding(.horizontal, DashboardStyle.pagePadding)
+            .padding(.bottom, DashboardStyle.pagePadding + 16)
+            #else
+            .padding(DashboardStyle.pagePadding)
+            #endif
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(tvOS)
+        .modifier(PassiveDashboardInteraction(enabled: viewMode == .view && !voiceOverEnabled, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
+        #endif
+        .overlay(alignment: .bottomTrailing) {
+            if restoringSession || (store.hosts.isEmpty && store.loading) {
+                ProgressView(restoringSession ? "Restoring saved sign-in…" : "Refreshing…")
+                    .font(.caption).padding(12).background(.regularMaterial, in: Capsule())
+                    .padding(DashboardStyle.pagePadding)
+                    .allowsHitTesting(false).accessibilityIdentifier("dashboard-refresh-status")
+            }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            contentWidth = size.width
+            contentHeight = size.height
+        }
+        .background(DashboardCanvasBackdrop(appearance: configuration.configuration.resolvedAppearance))
+        .preferredColorScheme(configuration.configuration.resolvedAppearance.background == .system ? nil : .dark)
+        #if !os(tvOS)
+        .navigationTitle(configuration.configuration.title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.large)
+        #endif
+        .refreshable { refreshAll() }
+        #endif
+        .onAppear { dashboardVisible = true }
+        .onDisappear { dashboardVisible = false }
+    }
+
+    @ViewBuilder private func statusNoticeBanner(
+        message: String,
+        subtitle: String? = nil,
+        systemImage: String,
+        identifier: String? = nil,
+        actionTitle: LocalizedStringKey? = nil,
+        actionIdentifier: String? = nil,
+        action: (() -> Void)? = nil
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier(identifier ?? "")
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.callout.weight(.medium))
+                    .accessibilityIdentifier(actionIdentifier ?? "")
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
         }
     }
     private var isPollingActive: Bool {
@@ -385,8 +613,19 @@ struct DashboardView: View {
     }
     private var runtimeSpacing: CGFloat { runtimeRules.gridSpacing }
     private var runtimeColumns: [GridItem] {
+        #if os(tvOS)
         let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
         return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing), count: count)
+        #else
+        // Desktop and touch minimums; the rules' defaults are 10-foot tvOS widths.
+        let minWidth: Double = switch configuration.configuration.resolvedVisualDensity {
+        case .compact: 280
+        case .standard: 320
+        case .comfortable: 380
+        }
+        let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: minWidth)
+        return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing, alignment: .top), count: count)
+        #endif
     }
     #if os(tvOS)
     private struct TelevisionCell: Identifiable {
@@ -690,18 +929,18 @@ struct HostCard: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: DashboardStyle.cardSpacing) {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
                 DashboardIconBadge(
                     systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
                     tint: isHealthy ? .accentColor : .orange
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(host.name)
-                        .font(visualDensity.titleFont.bold())
+                        .font(visualDensity.titleFont.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     if isDemo {
                         Text("DEMO DATA")
-                            .font(.caption.weight(.medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -714,7 +953,7 @@ struct HostCard: View {
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: DashboardStyle.metricSpacing) { metrics }
-                VStack(alignment: .leading, spacing: 14) { metrics }
+                VStack(alignment: .leading, spacing: 12) { metrics }
             }
             if cpuHistoryPoints.count >= 2 && !dynamicTypeSize.isAccessibilitySize {
                 Chart(cpuHistoryPoints) { point in
@@ -727,8 +966,8 @@ struct HostCard: View {
                     .foregroundStyle(
                         LinearGradient(
                             colors: [
-                                DashboardDesign.utilizationColor(for: host.cpu).opacity(0.26),
-                                DashboardDesign.utilizationColor(for: host.cpu).opacity(0.02)
+                                DashboardDesign.utilizationColor(for: host.cpu).opacity(0.20),
+                                DashboardDesign.utilizationColor(for: host.cpu).opacity(0.01)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -740,7 +979,7 @@ struct HostCard: View {
                         series: .value("Segment", point.segment)
                     )
                     .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
                     .foregroundStyle(DashboardDesign.utilizationColor(for: host.cpu))
                 }
                 .chartYScale(domain: 0...100)
@@ -749,27 +988,27 @@ struct HostCard: View {
                 .frame(height: DashboardStyle.sparklineHeight)
                 .accessibilityHidden(true)
             }
-            Divider().opacity(0.55)
+            Divider()
             adaptiveLayout {
                 Label(MetricFormatting.network(host.bytesPerSecond, locale: locale), systemImage: "arrow.up.arrow.down")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
-                Text(stale ? String(localized: "STALE • Last known", locale: locale) : host.status == "up" ? String(localized: "Current sample", locale: locale) : String(localized: "Last known sample", locale: locale))
-                    .foregroundStyle(stale ? .orange : .secondary)
+                HStack(spacing: 6) {
+                    Text(stale ? String(localized: "STALE • Last known", locale: locale) : host.status == "up" ? String(localized: "Current sample", locale: locale) : String(localized: "Last known sample", locale: locale))
+                        .foregroundStyle(stale ? .orange : .secondary)
+                    if let date = host.sampledAt {
+                        Text("• \(MetricFormatting.timestamp(date, locale: locale))")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    } else {
+                        Text("• Sample time unavailable")
+                            .foregroundStyle(.orange)
+                    }
+                }
             }.font(.caption)
-            if let date = host.sampledAt {
-                Text("Sample: \(MetricFormatting.timestamp(date, locale: locale))")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .monospacedDigit()
-            } else {
-                Text("Sample time unavailable")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            }
             if detailed {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Memory: \(MetricFormatting.value(host.metrics?.memoryUsedBytes, unit: .gibibytes, locale: locale)) • Disk: \(MetricFormatting.value(host.metrics?.diskUsedBytes, unit: .gibibytes, locale: locale))")
                     Text("Uptime: \(MetricFormatting.uptime(host.uptimeSeconds, locale: locale))")
                 }
@@ -778,13 +1017,14 @@ struct HostCard: View {
                 .monospacedDigit()
             }
         }
-        .padding(DashboardPresentationRules(density: .standard, visualDensity: visualDensity).cardPadding)
+        // Compact base keeps the tighter native card while the density setting still applies (12/16/20).
+        .padding(DashboardPresentationRules(density: .compact, visualDensity: visualDensity).cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .dashboardCardSurface()
         .accessibilityElement(children: .combine)
     }
     private var adaptiveLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
     }
     @ViewBuilder private var metrics: some View {
         metric("CPU", percent: host.cpu, value: MetricFormatting.percent(host.cpu, locale: locale))
@@ -792,19 +1032,20 @@ struct HostCard: View {
         metric("DISK", percent: host.disk, value: MetricFormatting.percent(host.disk, locale: locale))
     }
     private func metric(_ label: LocalizedStringKey, percent: Double?, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
+            // Reserve the widest value so live samples never reflow the row.
             Text(MetricFormatting.percent(100, locale: locale))
-                .font(visualDensity.valueFont.bold())
+                .font(visualDensity.valueFont.weight(.semibold))
                 .fontDesign(.rounded)
                 .monospacedDigit()
                 .fixedSize(horizontal: true, vertical: true)
                 .hidden().accessibilityHidden(true)
                 .overlay(alignment: .leading) {
                     Text(value)
-                        .font(visualDensity.valueFont.bold())
+                        .font(visualDensity.valueFont.weight(.semibold))
                         .fontDesign(.rounded)
                         .monospacedDigit()
                         .fixedSize(horizontal: true, vertical: true)
@@ -835,11 +1076,17 @@ struct HostHistoryView: View {
     var configurationNotice: String? = nil
     var body: some View {
         ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 20) {
+                    #if os(tvOS)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(host.name).font(.largeTitle).bold().accessibilityAddTraits(.isHeader)
                         Text(isDemo ? String(localized: "DEMO HISTORY", locale: locale) : String(localized: "BESZEL HISTORY", locale: locale)).foregroundStyle(.secondary)
                     }
+                    #else
+                    Text(isDemo ? String(localized: "DEMO HISTORY", locale: locale) : String(localized: "BESZEL HISTORY", locale: locale))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    #endif
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         HostCard(host: host, now: presentationDate ?? context.date, interrupted: error != nil, isDemo: isDemo)
                     }
@@ -848,7 +1095,7 @@ struct HostHistoryView: View {
                     NavigationLink {
                         HostMetricsDetail(host: host, visibleMetricIDs: visibleMetricIDs, isDemo: isDemo, interrupted: error != nil, presentationDate: presentationDate)
                     } label: {
-                        HStack(spacing: 14) {
+                        HStack(spacing: 12) {
                             DashboardIconBadge(systemImage: "gauge.with.dots.needle.67percent", tint: .accentColor)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Detailed metrics").font(.headline)
@@ -858,7 +1105,7 @@ struct HostHistoryView: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
                         }
                         .padding(DashboardStyle.cardPadding)
@@ -868,9 +1115,9 @@ struct HostHistoryView: View {
                     .dashboardCardStyle()
                     .accessibilityLabel("Detailed metrics")
                     .accessibilityIdentifier("detailed-metrics")
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 14) {
                         Text("CPU & memory • Latest \(host.history.count) samples")
-                            .font(.title3.bold())
+                            .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                         if host.history.isEmpty {
                             ContentUnavailableView("No history available", systemImage: "chart.xyaxis.line", description: Text("No history available for this host."))
@@ -911,8 +1158,10 @@ struct HostHistoryView: View {
         }
         #if !os(tvOS)
         .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
-        #endif
+        .navigationTitle(host.name)
+        #else
         .navigationTitle("History")
+        #endif
         #if os(tvOS)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -1012,20 +1261,25 @@ struct ConnectionView: View {
                     Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
             }
-            Section {
-                if working {
+            if working {
+                Section {
                     HStack(spacing: 12) {
                         ProgressView()
                         Text("Connecting…")
                     }
-                } else {
-                    connectButton
                 }
-                cancelButton
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Connect to Beszel")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                cancelButton
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                connectButton
+            }
+        }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 460)
         #endif
@@ -1086,6 +1340,7 @@ struct ConnectionView: View {
 struct AboutPrivacyView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
+        #if os(tvOS)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("About & privacy").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
@@ -1096,22 +1351,46 @@ struct AboutPrivacyView: View {
                 section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
                 section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
                 Button("Close") { dismiss() }.accessibilityIdentifier("about-close")
+            }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900, alignment: .leading)
+        }
+        #else
+        Form {
+            Section {
+                LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
+            }
+            section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
+            section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
+            section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
+            section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
+        }
+        .formStyle(.grouped)
+        .navigationTitle("About & privacy")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") { dismiss() }
+                    .accessibilityIdentifier("about-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
                     #endif
-            }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900, alignment: .leading)
+            }
         }
         #if os(macOS)
-        .frame(minWidth: 580, minHeight: 480)
+        .frame(minWidth: 540, minHeight: 460)
+        #endif
         #endif
     }
     private func section(_ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+        #if os(tvOS)
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
-        #if os(tvOS)
         .focusable()
+        #else
+        Section(title) {
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         #endif
     }
 }
@@ -1143,13 +1422,13 @@ enum DashboardStyle {
     static let metric = Font.title.weight(.semibold)
     static let minimumCardWidth: CGFloat = 580
     #else
-    static var headerLayout: AnyLayout { AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) }
+    static var headerLayout: AnyLayout { AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) }
     static let pagePadding: CGFloat = 20
-    static let cardPadding: CGFloat = 20
+    static let cardPadding: CGFloat = 16
     static let spacing: CGFloat = 16
-    static let cardSpacing: CGFloat = 16
-    static let metricSpacing: CGFloat = 16
-    static let sparklineHeight: CGFloat = 44
+    static let cardSpacing: CGFloat = 14
+    static let metricSpacing: CGFloat = 14
+    static let sparklineHeight: CGFloat = 40
     static let metric = Font.title.weight(.semibold)
     static let minimumCardWidth: CGFloat = 320
     #endif

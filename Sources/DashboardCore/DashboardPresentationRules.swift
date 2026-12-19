@@ -41,9 +41,11 @@ public struct DashboardPresentationRules: Equatable, Sendable {
 
     /// Saved columns remain a ceiling, never an instruction to shrink past the
     /// readable minimum. A narrow viewport still gets one scrollable column.
+    /// `minimumCardWidth` overrides the 10-foot default for desktop and touch layouts.
     public func columnCount(availableWidth: Double, requestedColumns: Int,
-                            isAccessibilitySize: Bool = false) -> Int {
+                            isAccessibilitySize: Bool = false, minimumCardWidth: Double? = nil) -> Int {
         guard !isAccessibilitySize, availableWidth.isFinite, availableWidth > 0 else { return 1 }
+        let minimumCardWidth = minimumCardWidth ?? self.minimumCardWidth
         let ceiling = min(4, max(1, requestedColumns))
         for count in stride(from: ceiling, through: 1, by: -1) {
             let required = Double(count) * minimumCardWidth + Double(count - 1) * gridSpacing

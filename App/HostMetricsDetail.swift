@@ -62,44 +62,44 @@ struct HostMetricsDetail: View {
     }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
+                #if os(tvOS)
                 Text(host.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                #endif
                 Text(isDemo ? String(localized: "DEMO DETAILS • Sample data", locale: locale) : String(localized: "BESZEL DETAILS • Live source", locale: locale)).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("detail-data-source")
-                Text("Only values reported by this agent are available. Missing capabilities are not zero.").foregroundStyle(.secondary)
+                Text("Only values reported by this agent are available. Missing capabilities are not zero.").font(.callout).foregroundStyle(.secondary)
                 TimelineView(.periodic(from: .now, by: 10)) { context in
                     if interrupted || host.status != "up" || host.isStale(at: presentationDate ?? context.date) {
                         Label("Last known measurements", systemImage: "clock.badge.exclamationmark")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
                     }
                 }
                 if let date = host.history.last?.date {
                     Text("Detailed sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))").font(.caption).foregroundStyle(.secondary)
-                } else { Text("Detailed sample time unavailable").foregroundStyle(.secondary) }
+                } else { Text("Detailed sample time unavailable").font(.caption).foregroundStyle(.secondary) }
                 history
                 if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.").foregroundStyle(.secondary) }
+                #if os(tvOS)
                 ForEach(sections) { section in
-                    VStack(alignment: .leading, spacing: 14) {
-                        Label(section.localizedTitle(locale: locale), systemImage: section.systemImage)
-                            .font(.title3.bold())
-                            .accessibilityAddTraits(.isHeader)
-                        sectionContent(section)
-                    }
-                    .padding(24).frame(maxWidth: .infinity, alignment: .leading)
-                    .dashboardCardSurface()
-                    #if os(tvOS)
-                    .accessibilityElement(children: .combine)
-                    .focusable()
-                    .focused($focusedSection, equals: section)
-                    .overlay { RoundedRectangle(cornerRadius: DashboardDesign.cardCornerRadius).strokeBorder(focusedSection == section ? Color.primary : Color.clear, lineWidth: 4) }
-                    #endif
-                    .accessibilityIdentifier("metric-section-\(section.rawValue)")
+                    metricSectionCard(section)
                 }
+                #else
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)], spacing: 16) {
+                    ForEach(sections) { section in
+                        metricSectionCard(section)
+                    }
+                }
+                #endif
             }.padding(pagePadding)
         }
         #if !os(tvOS)
         .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
-        #endif
+        .navigationTitle(host.name)
+        #else
         .editorTitle(String(localized: "Detailed metrics", locale: locale))
+        #endif
         #if os(tvOS)
         .sheet(isPresented: $showMetricSelection) { metricSelection }
         #endif
@@ -107,11 +107,36 @@ struct HostMetricsDetail: View {
             if !ids.contains(selectedSeries) { selectedSeries = ids.first ?? "cpu" }
         }
     }
+    private func metricSectionCard(_ section: HostMetricSection) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(section.localizedTitle(locale: locale), systemImage: section.systemImage)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            sectionContent(section)
+        }
+        .padding(sectionPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardCardSurface()
+        #if os(tvOS)
+        .accessibilityElement(children: .combine)
+        .focusable()
+        .focused($focusedSection, equals: section)
+        .overlay { RoundedRectangle(cornerRadius: DashboardDesign.cardCornerRadius).strokeBorder(focusedSection == section ? Color.primary : Color.clear, lineWidth: 4) }
+        #endif
+        .accessibilityIdentifier("metric-section-\(section.rawValue)")
+    }
+    private var sectionPadding: CGFloat {
+        #if os(tvOS)
+        24
+        #else
+        16
+        #endif
+    }
     private var pagePadding: CGFloat {
         #if os(tvOS)
         64
         #else
-        24
+        20
         #endif
     }
     #if os(tvOS)
@@ -247,8 +272,8 @@ struct HostMetricsDetail: View {
             valueRow("Total read", bytes(metrics?.diskTotalReadBytes)); valueRow("Total written", bytes(metrics?.diskTotalWriteBytes))
         case .load:
             let values = metrics?.loadAverage ?? host.loadAverage
-            ForEach(Array([LocalizedStringKey("1 minute"), LocalizedStringKey("5 minutes"), LocalizedStringKey("15 minutes")].enumerated()), id: \.offset) { index, label in
-                valueRow(label, number(values.flatMap { $0.indices.contains(index) ? $0[index] : nil }))
+            ForEach(Self.loadAverageWindows) { window in
+                valueRow(window.label, number(values.flatMap { $0.indices.contains(window.id) ? $0[window.id] : nil }))
             }
         case .temperatures:
             let temperatures = metrics?.temperaturesCelsius ?? [:]
@@ -323,6 +348,15 @@ struct HostMetricsDetail: View {
         }
     }
 
+    private struct LoadAverageWindow: Identifiable {
+        let id: Int
+        let label: LocalizedStringKey
+    }
+    private static let loadAverageWindows: [LoadAverageWindow] = [
+        LoadAverageWindow(id: 0, label: "1 minute"),
+        LoadAverageWindow(id: 1, label: "5 minutes"),
+        LoadAverageWindow(id: 2, label: "15 minutes")
+    ]
     private typealias Series = HostMetricChartDescriptor
     private var series: [Series] {
         // Keep the legacy always-visible CPU choice so the detail selection is never empty.

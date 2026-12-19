@@ -24,6 +24,17 @@ final class DashboardPresentationRulesTests: XCTestCase {
         }
     }
 
+    func testMinimumCardWidthOverrideGivesDesktopAndTouchMultipleColumns() {
+        let rules = DashboardPresentationRules(density: .standard)
+        // A 1080-point Mac content area fits two 10-foot columns but three 320-point ones.
+        XCTAssertEqual(rules.columnCount(availableWidth: 1080, requestedColumns: 4), 2)
+        XCTAssertEqual(rules.columnCount(availableWidth: 1080, requestedColumns: 4, minimumCardWidth: 320), 3)
+        let threshold = 2 * 320 + rules.gridSpacing
+        XCTAssertEqual(rules.columnCount(availableWidth: threshold, requestedColumns: 4, minimumCardWidth: 320), 2)
+        XCTAssertEqual(rules.columnCount(availableWidth: threshold - 0.5, requestedColumns: 4, minimumCardWidth: 320), 1)
+        XCTAssertEqual(rules.columnCount(availableWidth: 4000, requestedColumns: 4, isAccessibilitySize: true, minimumCardWidth: 320), 1)
+    }
+
     func testNarrowAccessibilityAndUnmeasuredViewportsRemainUsable() {
         for density in DashboardConfiguration.Density.allCases {
             let rules = DashboardPresentationRules(density: density)

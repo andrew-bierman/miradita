@@ -8,7 +8,7 @@ enum DashboardDesign {
         #if os(tvOS)
         22
         #else
-        20
+        16
         #endif
     }
 
@@ -16,7 +16,7 @@ enum DashboardDesign {
         #if os(tvOS)
         14
         #else
-        10
+        8
         #endif
     }
 
@@ -35,25 +35,25 @@ enum DashboardDesign {
             #if os(tvOS)
             return .clear
             #elseif os(macOS)
-            return colorScheme == .dark ? Color(white: 0.08) : Color(red: 0.953, green: 0.957, blue: 0.969)
+            return Color(nsColor: .windowBackgroundColor)
             #else
-            return colorScheme == .dark ? .black : Color(red: 0.949, green: 0.949, blue: 0.969)
+            return Color(uiColor: .systemGroupedBackground)
             #endif
         case .midnight:
-            return Color(red: 0.03, green: 0.04, blue: 0.06)
+            return Color(red: 0.04, green: 0.04, blue: 0.05)
         case .slate:
-            return Color(red: 0.08, green: 0.11, blue: 0.16)
+            return Color(red: 0.09, green: 0.11, blue: 0.14)
         }
     }
 }
 
-/// Elevated Apple-style card container with crisp hairline border and subtle depth.
+/// Elevated Apple-style card container with crisp semantic fill and hairline border.
 struct DashboardCardSurfaceModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     var cornerRadius: CGFloat = DashboardDesign.cardCornerRadius
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         #if os(tvOS)
         content
             .background(.regularMaterial, in: shape)
@@ -69,35 +69,21 @@ struct DashboardCardSurfaceModifier: ViewModifier {
                     lineWidth: 1
                 )
             }
+        #elseif os(macOS)
+        content
+            .background(Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay {
+                shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5)
+            }
         #else
         content
-            .background(cardFill, in: shape)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
             .overlay {
                 shape.strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06),
-                    lineWidth: colorScheme == .dark ? 0.75 : 0.5
+                    Color(uiColor: .separator).opacity(colorScheme == .dark ? 0.45 : 0.3),
+                    lineWidth: 0.5
                 )
             }
-            .shadow(
-                color: colorScheme == .dark ? .clear : Color.black.opacity(0.055),
-                radius: 12,
-                x: 0,
-                y: 4
-            )
-        #endif
-    }
-
-    private var cardFill: AnyShapeStyle {
-        #if os(macOS)
-        if colorScheme == .dark {
-            return AnyShapeStyle(Color(white: 0.135))
-        }
-        return AnyShapeStyle(Color.white)
-        #else
-        if colorScheme == .dark {
-            return AnyShapeStyle(Color(red: 0.11, green: 0.11, blue: 0.12))
-        }
-        return AnyShapeStyle(Color.white)
         #endif
     }
 }
@@ -108,31 +94,18 @@ extension View {
     }
 }
 
-/// Subtle ambient backdrop for custom dark appearances and tvOS polish.
+/// Clean semantic backdrop for dashboard surfaces.
 struct DashboardCanvasBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
     let appearance: DashboardAppearance
 
     var body: some View {
-        ZStack {
-            DashboardDesign.canvasBackground(for: appearance.background, colorScheme: colorScheme)
-            if appearance.background != .system {
-                RadialGradient(
-                    colors: [
-                        (appearance.accentColor ?? .blue).opacity(0.14),
-                        .clear
-                    ],
-                    center: .topLeading,
-                    startRadius: 40,
-                    endRadius: 680
-                )
-            }
-        }
-        .ignoresSafeArea()
+        DashboardDesign.canvasBackground(for: appearance.background, colorScheme: colorScheme)
+            .ignoresSafeArea()
     }
 }
 
-/// Thin Apple-style utilization capsule gauge beneath CPU / RAM / Disk percentages.
+/// Thin utilization capsule beneath CPU / RAM / Disk percentages; honours `height` on every platform.
 struct MetricUtilizationBar: View {
     let percent: Double?
     var height: CGFloat = 5
@@ -149,13 +122,12 @@ struct MetricUtilizationBar: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let trackColor = colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(trackColor)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08))
                 if percent != nil {
                     Capsule()
-                        .fill(fillColor.gradient)
+                        .fill(fillColor)
                         .frame(width: max(height, proxy.size.width * clampedFraction))
                 }
             }
@@ -173,23 +145,23 @@ struct StatusBadgePill: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             if let systemImage {
                 Image(systemName: systemImage)
                     .imageScale(.small)
                     .accessibilityHidden(true)
             }
             Text(text)
-                .font(.caption.weight(.semibold))
+                .font(.caption2.weight(.semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(foregroundTint)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.13), in: Capsule())
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
     }
 
-    /// Keeps contrast comfortably above WCAG AA in light mode on white surfaces.
+    /// System green/orange/red on a light tinted pill fall below WCAG AA; darken them in light mode.
     private var foregroundTint: Color {
         if colorScheme == .light {
             if tint == .green { return Color(red: 0.08, green: 0.48, blue: 0.22) }
@@ -208,20 +180,20 @@ struct DashboardIconBadge: View {
 
     private var dimension: CGFloat {
         #if os(tvOS)
-        48
+        44
         #else
-        36
+        32
         #endif
     }
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(dimension > 40 ? .title3.weight(.semibold) : .body.weight(.semibold))
+            .font(dimension > 40 ? .title3.weight(.semibold) : .subheadline.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: dimension, height: dimension)
             .background(
                 tint.opacity(colorScheme == .dark ? 0.20 : 0.12),
-                in: RoundedRectangle(cornerRadius: DashboardDesign.badgeCornerRadius)
+                in: RoundedRectangle(cornerRadius: DashboardDesign.badgeCornerRadius, style: .continuous)
             )
             .accessibilityHidden(true)
     }
