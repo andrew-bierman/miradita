@@ -166,7 +166,7 @@ struct WidgetCard: View {
             boundedSummary(expanded: true).fixedSize(horizontal: false, vertical: true)
             boundedSummary(expanded: false).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(min(presentationRules.cardPadding, widgetSize == .small ? 16 : 24))
+        .padding(min(presentationRules.cardPadding, widgetSize == .small ? 14 : 18))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dashboardCardSurface()
     }
@@ -512,6 +512,12 @@ private struct WidgetDetail: View {
 #endif
 
 struct SourceValueDetail: View {
+    private struct IndexedSourceItem: Identifiable {
+        let id: String
+        let name: String
+        let value: SourceValue
+    }
+
     let title: String
     let value: SourceValue
     @Environment(\.dismiss) private var dismiss
@@ -521,13 +527,13 @@ struct SourceValueDetail: View {
                 switch value {
                 case .object(let fields):
                     if fields.isEmpty { WidgetDetailRow(content: Text("Empty object")) }
-                    ForEach(fields.indices, id: \.self) { index in
-                        sourceRow(name: fields[index].name, value: fields[index].value)
+                    ForEach(fields.enumerated().map { IndexedSourceItem(id: "\($0.offset)-\($0.element.name)", name: $0.element.name, value: $0.element.value) }) { item in
+                        sourceRow(name: item.name, value: item.value)
                     }
                 case .array(let values):
                     if values.isEmpty { WidgetDetailRow(content: Text("Empty array")) }
-                    ForEach(values.indices, id: \.self) { index in
-                        sourceRow(name: "[\(index)]", value: values[index])
+                    ForEach(values.enumerated().map { IndexedSourceItem(id: "\($0.offset)", name: "[\($0.offset)]", value: $0.element) }) { item in
+                        sourceRow(name: item.name, value: item.value)
                     }
                 default:
                     WidgetDetailRow(content: Text(value.displayText))

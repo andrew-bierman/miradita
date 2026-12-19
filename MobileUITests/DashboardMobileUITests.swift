@@ -458,7 +458,7 @@ final class DashboardMobileUITests: XCTestCase {
         // SwiftUI Forms use collection views on current iOS. Ignore the
         // background dashboard and any horizontal keyboard suggestion strip.
         if app.navigationBars["Widget patterns"].exists { return app.scrollViews.firstMatch }
-        for identifier in ["sign-in-submit", "deployment-advanced", "settings-refresh"] {
+        for identifier in ["sign-in-submit", "deployment-advanced", "settings-refresh", "configuration-sources", "configuration-advanced"] {
             if app.buttons[identifier].exists {
                 let form = app.collectionViews.containing(.button, identifier: identifier).firstMatch
                 if form.exists { return form }

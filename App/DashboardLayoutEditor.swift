@@ -36,7 +36,8 @@ struct DashboardLayoutEditor<CardContent: View>: View {
             if let draft {
                 let rules = DashboardPresentationRules(density: .compact, visualDensity: draft.current.resolvedVisualDensity)
                 let columns = rules.columnCount(availableWidth: geometry.size.width - 128, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    #if os(tvOS)
                     HStack(spacing: 24) {
                         Button("Cancel", action: cancel).accessibilityIdentifier("layout-cancel")
                         VStack(alignment: .leading) {
@@ -53,6 +54,12 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                             .accessibilityValue("\(draft.current.columns) columns")
                         Button("Done", action: save).disabled(draft.isMoving).accessibilityIdentifier("layout-save")
                     }
+                    #else
+                    Text(editorGuidance(draft: draft, columns: columns, geometry: geometry.size, rules: rules))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 20)
+                    #endif
                     if let error { Text(error).foregroundStyle(.orange).accessibilityIdentifier("layout-error") }
                     ScrollViewReader { scroll in
                         ScrollView {
@@ -107,16 +114,43 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                             if let id = focusedCard { scroll.scrollTo(id, anchor: .center) }
                         }
                     }
-                }.padding(32)
+                }
+                #if os(tvOS)
+                .padding(32)
+                #else
+                .padding(.top, 12)
+                #endif
                 .onAppear { displayedColumns = columns }
                 .onChange(of: columns) { _, value in displayedColumns = value }
             }
         }
         .background((draft?.current.resolvedAppearance.backgroundColor ?? .clear).ignoresSafeArea())
         .preferredColorScheme(draft?.current.resolvedAppearance.background == .system ? nil : .dark)
-        .navigationTitle("Edit layout")
+        .navigationTitle(store.layouts.first { $0.id == originalLayoutID }?.name ?? "Edit layout")
         #if os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
+        #else
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", action: cancel)
+                    .accessibilityIdentifier("layout-cancel")
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Add card", systemImage: "plus", action: addCard)
+                    .disabled(draft?.isMoving ?? true || (draft?.current.cards.count ?? 0) >= 32)
+                    .accessibilityIdentifier("layout-add-card")
+                Button("Grid options", systemImage: "slider.horizontal.3", action: openGridOptions)
+                    .disabled(draft?.isMoving ?? true)
+                    .accessibilityIdentifier("layout-grid-options")
+                    .accessibilityValue("\(draft?.current.columns ?? 2) columns")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done", action: save)
+                    .bold()
+                    .disabled(draft?.isMoving ?? true)
+                    .accessibilityIdentifier("layout-save")
+            }
+        }
         #endif
         .onAppear(perform: load)
         .confirmationDialog(actionCard.map(cardTitle) ?? "Widget", isPresented: $showingActions, titleVisibility: .visible) {
