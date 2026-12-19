@@ -53,6 +53,21 @@ public struct DashboardPresentationRules: Equatable, Sendable {
         }
         return 1
     }
+
+    /// Inset used by fixed-size summary cards and their loading placeholders.
+    public func boundedCardPadding(for widgetSize: WidgetSize) -> Double {
+        min(cardPadding, widgetSize == .small ? 14 : 18)
+    }
+
+    /// Vertical stack spacing used by fixed-size summary cards and their loading placeholders.
+    public func boundedContentSpacing(for widgetSize: WidgetSize, expanded: Bool = true) -> Double {
+        (!expanded || widgetSize == .small) ? 4 : min(contentSpacing, 12)
+    }
+
+    /// Title line limit used by fixed-size summary cards and their loading placeholders.
+    public func boundedTitleLineLimit(for widgetSize: WidgetSize, expanded: Bool = true) -> Int {
+        (!expanded || widgetSize == .small) ? 1 : 2
+    }
 }
 
 /// In-app widget geometry, independent of information density.
