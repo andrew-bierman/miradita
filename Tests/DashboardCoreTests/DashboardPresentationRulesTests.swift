@@ -76,4 +76,21 @@ final class DashboardPresentationRulesTests: XCTestCase {
         XCTAssertEqual(result.map(\.row), [0, 1, 2])
         XCTAssertEqual(result.map(\.column), [0, 0, 0])
     }
+
+    func testBoundedHeaderRulesMatchBetweenLoadingAndSummaryCards() {
+        let compact = DashboardPresentationRules(density: .compact, visualDensity: .standard)
+        XCTAssertEqual(compact.boundedCardPadding(for: .small), 14)
+        XCTAssertEqual(compact.boundedCardPadding(for: .medium), 16)
+        XCTAssertEqual(compact.boundedContentSpacing(for: .small), 4)
+        XCTAssertEqual(compact.boundedTitleLineLimit(for: .small), 1)
+        XCTAssertEqual(compact.boundedContentSpacing(for: .medium), 8)
+        XCTAssertEqual(compact.boundedTitleLineLimit(for: .medium), 2)
+
+        let detailed = DashboardPresentationRules(density: .detailed, visualDensity: .comfortable)
+        XCTAssertEqual(detailed.boundedCardPadding(for: .small), 14)
+        XCTAssertEqual(detailed.boundedCardPadding(for: .large), 18)
+        XCTAssertEqual(detailed.boundedContentSpacing(for: .large, expanded: true), 12)
+        XCTAssertEqual(detailed.boundedContentSpacing(for: .large, expanded: false), 4)
+        XCTAssertEqual(detailed.boundedTitleLineLimit(for: .large, expanded: false), 1)
+    }
 }
