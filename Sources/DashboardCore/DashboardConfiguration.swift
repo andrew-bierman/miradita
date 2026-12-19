@@ -356,6 +356,15 @@ public enum ConfigurationError: LocalizedError {
         }
     }
 
+    /// Creates a separate Kitchen Sink layout with showcase cards without modifying existing layouts.
+    @discardableResult public func createKitchenSinkLayout(name: String = "Kitchen Sink") -> Bool {
+        guard policy.allows(.healthyDemo) else {
+            error = ConfigurationError.featureUnavailable("Kitchen Sink layout is unavailable in this build. Existing native configurations are preserved.").localizedDescription
+            return false
+        }
+        return createLayout(name: name, configuration: .showcase)
+    }
+
     @discardableResult public func duplicateLayout(id: String, name: String) -> Bool {
         guard let original = layouts.first(where: { $0.id == id }) else { error = LayoutCollectionError.missing.localizedDescription; return false }
         return mutateLayouts {
