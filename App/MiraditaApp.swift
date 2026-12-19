@@ -270,7 +270,7 @@ struct DashboardView: View {
                     }
                 }
             }
-            .tabViewStyle(.sidebarAdaptable)
+            .modifier(SidebarAdaptableTabBarModifier())
         } else {
             TabView(selection: $selectedMobileTab) {
                 NavigationStack {
@@ -1495,6 +1495,22 @@ struct TelevisionCardLayout: Layout {
             let visualColumn = direction == .rightToLeft ? columns - 1 - column : column
             subview.place(at: CGPoint(x: bounds.minX + CGFloat(visualColumn) * (cellWidth + spacing), y: y),
                           anchor: .topLeading, proposal: ProposedViewSize(width: cellWidth, height: nil))
+        }
+    }
+}
+#endif
+
+#if os(iOS)
+@available(iOS 18.0, *)
+private struct SidebarAdaptableTabBarModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content
+                .tabViewStyle(.sidebarAdaptable)
+                .defaultTabBarPlacement(.sidebar)
+        } else {
+            content
+                .tabViewStyle(.sidebarAdaptable)
         }
     }
 }
