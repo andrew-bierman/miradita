@@ -42,6 +42,7 @@ jobs:
           python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
 
       - name: Prepare TestFlight credentials and build number
+        id: creds
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -55,11 +56,22 @@ jobs:
           missing=0
           for var in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_BASE64; do
             if [ -z "${!var}" ]; then
-              echo "::error::Missing required secret: $var"
+              if [ "${{ github.event_name }}" = "push" ]; then
+                echo "::notice::App Store Connect secret $var not configured; skipping TestFlight upload."
+              else
+                echo "::error::Missing required secret: $var"
+              fi
               missing=1
             fi
           done
-          if [ "$missing" = 1 ]; then exit 1; fi
+          if [ "$missing" = 1 ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event_name }}" = "push" ]; then
+              exit 0
+            fi
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
           umask 077
           KEY_PATH="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
@@ -73,6 +85,11 @@ jobs:
           fi
           echo "APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$BUILD_NUM" >> "$GITHUB_ENV"
+
+          if [ -n "$APPLE_DIST_CERT_P12_BASE64" ] && [ -z "$APPLE_DIST_CERT_PASSWORD" ]; then
+            echo "::error::APPLE_DIST_CERT_PASSWORD is required when APPLE_DIST_CERT_P12_BASE64 is set."
+            exit 1
+          fi
 
           if [ -n "$APPLE_DIST_CERT_P12_BASE64" ] && [ -n "$APPLE_DIST_CERT_PASSWORD" ]; then
             echo "USE_MANUAL_SIGNING=true" >> "$GITHUB_ENV"
@@ -94,7 +111,7 @@ jobs:
           fi
 
       - name: Install App Store profiles and prepare manual export settings
-        if: ${{ env.USE_MANUAL_SIGNING == 'true' }}
+        if: ${{ steps.creds.outputs.configured == 'true' && env.USE_MANUAL_SIGNING == 'true' }}
         env:
           PLATFORM: ${{ inputs.platform || 'all' }}
           APPLE_TVOS_APP_PROFILE_BASE64: ${{ secrets.APPLE_TVOS_APP_PROFILE_BASE64 }}
@@ -108,7 +125,7 @@ jobs:
           swift --version
 
       - name: Archive & upload tvOS build to TestFlight
-        if: ${{ github.event_name == 'push' || inputs.platform == 'tvos' || inputs.platform == 'all' }}
+        if: ${{ steps.creds.outputs.configured == 'true' && (github.event_name == 'push' || inputs.platform == 'tvos' || inputs.platform == 'all') }}
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -162,7 +179,7 @@ jobs:
           fi
 
       - name: Archive & upload iOS build to TestFlight
-        if: ${{ github.event_name == 'push' || inputs.platform == 'ios' || inputs.platform == 'all' }}
+        if: ${{ steps.creds.outputs.configured == 'true' && (github.event_name == 'push' || inputs.platform == 'ios' || inputs.platform == 'all') }}
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -216,7 +233,7 @@ jobs:
           fi
 
       - name: Archive & upload macOS build to TestFlight
-        if: ${{ github.event_name == 'push' || inputs.platform == 'macos' || inputs.platform == 'all' }}
+        if: ${{ steps.creds.outputs.configured == 'true' && (github.event_name == 'push' || inputs.platform == 'macos' || inputs.platform == 'all') }}
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
