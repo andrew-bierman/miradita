@@ -220,13 +220,16 @@ struct WidgetCard: View {
             boundedSummary(expanded: true).fixedSize(horizontal: false, vertical: true)
             boundedSummary(expanded: false).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(min(presentationRules.cardPadding, widgetSize == .small ? 14 : 18))
+        .padding(presentationRules.boundedCardPadding(for: widgetSize ?? .small))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dashboardCardSurface()
     }
     private func boundedSummary(expanded: Bool) -> some View {
-        VStack(alignment: .leading, spacing: expanded ? min(presentationRules.contentSpacing, 12) : 4) {
-            Text(snapshot.config.title).font(expanded ? visualDensity.titleFont : .headline).lineLimit(expanded ? 2 : 1)
+        let usesCompactHeader = !expanded || widgetSize == .small
+        return VStack(alignment: .leading, spacing: presentationRules.boundedContentSpacing(for: widgetSize ?? .small, expanded: expanded)) {
+            Text(snapshot.config.title)
+                .font(usesCompactHeader ? .headline : visualDensity.titleFont)
+                .lineLimit(presentationRules.boundedTitleLineLimit(for: widgetSize ?? .small, expanded: expanded))
                 .accessibilityAddTraits(.isHeader)
             if snapshot.config.provenance == .fixture {
                 Text("DEMO DATA").font(visualDensity.captionFont).foregroundStyle(.secondary)
