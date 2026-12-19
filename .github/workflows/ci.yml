@@ -2,9 +2,7 @@ name: Native checks
 # Public CI runs on all refs. Private macOS jobs require manual dispatch on main.
 on:
   push:
-    paths-ignore: ['**.md', 'docs/**']
   pull_request:
-    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 permissions:

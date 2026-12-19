@@ -105,10 +105,11 @@ struct DashboardCanvasBackdrop: View {
     }
 }
 
-/// Native linear utilization gauge beneath CPU / RAM / Disk percentages.
+/// Thin utilization capsule beneath CPU / RAM / Disk percentages; honours `height` on every platform.
 struct MetricUtilizationBar: View {
     let percent: Double?
     var height: CGFloat = 5
+    @Environment(\.colorScheme) private var colorScheme
 
     private var clampedFraction: Double {
         guard let percent, percent.isFinite else { return 0 }
@@ -120,11 +121,19 @@ struct MetricUtilizationBar: View {
     }
 
     var body: some View {
-        ProgressView(value: clampedFraction)
-            .progressViewStyle(.linear)
-            .tint(fillColor)
-            .scaleEffect(x: 1, y: max(0.75, height / 4), anchor: .center)
-            .accessibilityHidden(true)
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08))
+                if percent != nil {
+                    Capsule()
+                        .fill(fillColor)
+                        .frame(width: max(height, proxy.size.width * clampedFraction))
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 
@@ -146,10 +155,20 @@ struct StatusBadgePill: View {
                 .font(.caption2.weight(.semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(tint)
+        .foregroundStyle(foregroundTint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
+    }
+
+    /// System green/orange/red on a light tinted pill fall below WCAG AA; darken them in light mode.
+    private var foregroundTint: Color {
+        if colorScheme == .light {
+            if tint == .green { return Color(red: 0.08, green: 0.48, blue: 0.22) }
+            if tint == .orange { return Color(red: 0.72, green: 0.34, blue: 0.0) }
+            if tint == .red { return Color(red: 0.74, green: 0.12, blue: 0.12) }
+        }
+        return tint
     }
 }
 
