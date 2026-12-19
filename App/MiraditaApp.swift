@@ -144,10 +144,12 @@ struct DashboardView: View {
                 destination: settingsDestination)
         }
         .editorPresentation(isPresented: $showConnection) {
-            ConnectionView(server: selectedServer, session: session) { server in
-                selectedServer = server
-                savedServerOrigin = server.url.absoluteString
-                synchronizeSession()
+            NavigationStack {
+                ConnectionView(server: selectedServer, session: session) { server in
+                    selectedServer = server
+                    savedServerOrigin = server.url.absoluteString
+                    synchronizeSession()
+                }
             }
         }
         #if os(tvOS)
