@@ -146,10 +146,20 @@ struct StatusBadgePill: View {
                 .font(.caption2.weight(.semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(tint)
+        .foregroundStyle(foregroundTint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
+    }
+
+    /// System green/orange/red on a light tinted pill fall below WCAG AA; darken them in light mode.
+    private var foregroundTint: Color {
+        if colorScheme == .light {
+            if tint == .green { return Color(red: 0.08, green: 0.48, blue: 0.22) }
+            if tint == .orange { return Color(red: 0.72, green: 0.34, blue: 0.0) }
+            if tint == .red { return Color(red: 0.74, green: 0.12, blue: 0.12) }
+        }
+        return tint
     }
 }
 

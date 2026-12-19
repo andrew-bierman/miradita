@@ -109,6 +109,7 @@ struct DashboardView: View {
         case host(String)
     }
     @State private var selectedSidebarItem: MacSidebarItem? = .dashboard
+    @Environment(\.controlActiveState) private var controlActiveState
     #endif
     #if os(iOS)
     private enum MobileTab: Hashable {
@@ -121,11 +122,12 @@ struct DashboardView: View {
     var body: some View {
         rootNavigation
         #if os(macOS)
+        // Menu commands are app-wide notifications; only the key window acts on them.
         .onReceive(NotificationCenter.default.publisher(for: .miraditaRefreshCommand)) { _ in
-            refreshAll()
+            if controlActiveState == .key { refreshAll() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .miraditaSettingsCommand)) { _ in
-            showSettings = true
+            if controlActiveState == .key { showSettings = true }
         }
         #endif
         .editorPresentation(isPresented: $showLayout) { NavigationStack { DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace) } }
@@ -218,11 +220,13 @@ struct DashboardView: View {
                 if !store.hosts.isEmpty {
                     Section("Computers") {
                         ForEach(store.hosts) { host in
+                            let healthy = host.status == "up" && !host.isStale(at: fixtureTime) && store.error == nil
                             HStack(spacing: 8) {
-                                Circle()
-                                    .fill(host.status == "up" && !host.isStale(at: fixtureTime) && store.error == nil ? Color.green : Color.orange)
-                                    .frame(width: 8, height: 8)
-                                    .accessibilityHidden(true)
+                                // Shape as well as colour, so status survives colour blindness and VoiceOver.
+                                Image(systemName: healthy ? "circle.fill" : "exclamationmark.triangle.fill")
+                                    .imageScale(.small)
+                                    .foregroundStyle(healthy ? Color.green : Color.orange)
+                                    .accessibilityLabel(healthy ? Text(localizedHostStatus(host.status, locale: locale)) : Text("Last known measurements"))
                                 Text(host.name)
                                     .lineLimit(1)
                                 Spacer(minLength: 4)
@@ -233,16 +237,6 @@ struct DashboardView: View {
                             .tag(MacSidebarItem.host(host.id))
                         }
                     }
-                }
-                Section("Manage") {
-                    Button("Edit Layout", systemImage: "rectangle.grid.2x2") {
-                        showLayout = true
-                    }
-                    .buttonStyle(.plain)
-                    Button("Settings…", systemImage: "gearshape") {
-                        showSettings = true
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
@@ -1031,7 +1025,8 @@ struct HostCard: View {
                 .monospacedDigit()
             }
         }
-        .padding(DashboardStyle.cardPadding)
+        // Compact base keeps the tighter native card while the density setting still applies (12/16/20).
+        .padding(DashboardPresentationRules(density: .compact, visualDensity: visualDensity).cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .dashboardCardSurface()
         .accessibilityElement(children: .combine)
@@ -1049,12 +1044,20 @@ struct HostCard: View {
             Text(label)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
-            Text(value)
-                .font(.title2.weight(.semibold))
+            // Reserve the widest value so live samples never reflow the row.
+            Text(MetricFormatting.percent(100, locale: locale))
+                .font(visualDensity.valueFont.weight(.semibold))
                 .fontDesign(.rounded)
                 .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: true, vertical: true)
+                .hidden().accessibilityHidden(true)
+                .overlay(alignment: .leading) {
+                    Text(value)
+                        .font(visualDensity.valueFont.weight(.semibold))
+                        .fontDesign(.rounded)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: true)
+                }
             MetricUtilizationBar(percent: percent)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
