@@ -896,16 +896,19 @@ private struct LoadingDashboardCard: View {
     var density: DashboardConfiguration.Density = .standard
     private var fillsSizedCell: Bool { widgetSize != nil }
     private var rules: DashboardPresentationRules { .init(density: density, visualDensity: visualDensity) }
+    private var sizedTitleFont: Font { widgetSize == .small ? .headline : visualDensity.titleFont }
     var body: some View {
-        VStack(alignment: .leading, spacing: fillsSizedCell ? min(rules.contentSpacing, 12) : 24) {
-            Text(title).font(fillsSizedCell ? visualDensity.titleFont : .title2.bold())
-                .lineLimit(fillsSizedCell ? 2 : nil)
+        VStack(alignment: .leading, spacing: widgetSize.map { CGFloat(rules.boundedContentSpacing(for: $0)) } ?? 24) {
+            Text(title)
+                .font(fillsSizedCell ? sizedTitleFont : .title2.bold())
+                .lineLimit(widgetSize.map { rules.boundedTitleLineLimit(for: $0) })
+                .accessibilityAddTraits(.isHeader)
             ForEach(0..<(compact ? 2 : 3), id: \.self) { _ in
                 RoundedRectangle(cornerRadius: 4).fill(.quaternary).frame(height: 28)
             }
             Text("Waiting for first sample").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(fillsSizedCell ? min(rules.cardPadding, widgetSize == .small ? 16 : 24) : DashboardStyle.cardPadding)
+        .padding(widgetSize.map { CGFloat(rules.boundedCardPadding(for: $0)) } ?? DashboardStyle.cardPadding)
         .frame(maxWidth: .infinity, minHeight: fillsSizedCell ? nil : (compact ? 180 : 320),
                maxHeight: fillsSizedCell ? .infinity : nil, alignment: .topLeading)
         .dashboardCardSurface()
