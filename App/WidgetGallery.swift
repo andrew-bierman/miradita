@@ -54,13 +54,14 @@ private struct DemoPresentation {
         }
         hostsByID = hosts
         hostChartsByID = Dictionary(uniqueKeysWithValues: samples.flatMap(\.hostCharts).map { ($0.id, $0) })
-        densitiesByID = samples.reduce(into: [:]) { result, section in
+        let densities: [String: DashboardConfiguration.Density] = samples.reduce(into: [:]) { result, section in
             for (id, density) in section.cardDensities { result[id] = density }
             for chart in section.hostCharts { result[chart.id] = chart.density }
         }
+        densitiesByID = densities
         let widgetCards = samples.flatMap(\.cards).map {
             DashboardConfiguration.Card(id: $0.id, type: $0.config.family.rawValue, title: $0.config.title,
-                binding: .init(source: $0.id), density: densitiesByID[$0.id] ?? .standard, capability: "healthyDemo")
+                binding: .init(source: $0.id), density: densities[$0.id] ?? .standard, capability: "healthyDemo")
         }
         let chartCards = samples.flatMap(\.hostCharts).map {
             DashboardConfiguration.Card(id: $0.id, type: "hostChart", title: $0.title,
