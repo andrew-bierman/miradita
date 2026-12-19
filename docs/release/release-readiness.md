@@ -124,7 +124,7 @@ Unsigned compilation does not establish signed session storage, native interacti
 
 **Homepage accepted:** The public normal signed Release simulator test `testBasicSetupImportRememberAndForget` passed in 927.560s XCTest time (993.44s MCP total), one case, zero failures/skips. It covers the separate setup, source authorization/import, queue field persistence and credential lifecycle detailed in the current verification row. The pre-Save pretty-JSON entry failure is retained there. Neither synthetic route establishes universal provider parity.
 
-The public service returns invented data and does not proxy private monitoring systems. Application request logs/tracing are disabled and the Worker does not implement request/password/token logging; Cloudflare may still process provider operational/security telemetry. The [public policy](https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy) describes that distinction. Dedicated credentials remain only in private review material.
+The public service returns invented data and does not proxy private monitoring systems. Application request logs/tracing are disabled and the Worker does not implement request/password/token logging; Cloudflare may still process provider operational/security telemetry. The [canonical privacy policy](https://biermancollective.com/privacy-policy) covers Miradita (Data Not Collected / all Nos). Dedicated credentials remain only in private review material.
 
 ### Live provider qualification
 
@@ -136,7 +136,7 @@ The public service returns invented data and does not proxy private monitoring s
 
 ### Submission material and final acceptance
 
-**Saved:** English (U.S.) listing copy, version/contact, subtitle, Utilities category, content rights, 4+ age rating, support/privacy URLs, free price 0.00 in 175 regions, availability after manual release and selected build 1.0.0 (1). The Apple TV privacy text, privacy URL and No Data Collected responses are published after Andrew’s approval. Public support/privacy/beta feedback use admin@biermancollective.com; mailbox delivery has not been independently verified. Private review contact details are intentionally absent here.
+**Saved:** English (U.S.) listing copy, version/contact, subtitle, Utilities category, content rights, 4+ age rating, support URL (`https://github.com/andrew-bierman/miradita/issues`), privacy policy URL (`https://biermancollective.com/privacy-policy`), free price 0.00 in 175 regions, availability after manual release and selected build 1.0.0 (1). The Apple TV privacy text, privacy URL and **No Data Collected** (all Nos) responses are signed off and cleared. Private review contact details are intentionally absent here.
 
 **Persisted assets and review information:** Andrew enabled Chrome file access. Two native 3840×2160 screenshots were uploaded and remained after reload. Apple rejected the direct JSON file type, so **Miradita-reviewer-setup.zip** was attached instead, containing credential-free **README.txt** and compact single-line **reviewer-source.json**. ZIP SHA256: `cc1514f17d382daeeb8286e5d04149fb6be0648c6de5ea22b83930f37f613ce1`. Private contact/credentials and 2,108-character notes explicitly referencing the ZIP are saved. Actual credential values remain absent from source.
 

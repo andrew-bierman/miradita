@@ -5,7 +5,7 @@ The current candidate is tvOS **1.0.0 (1)**, native source `7386924ac7f481c17d41
 
 ## Current status — October 18, 2026
 
-- The public synthetic service is deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev. Its public HTTPS harness passed 22 checks. Public [support](https://miradita-reviewer-sandbox.abbierman101.workers.dev/support), [privacy](https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy) and [setup guidance](https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer) are available.
+- The public synthetic service is deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev. Its public HTTPS harness passed 22 checks. Canonical [support](https://github.com/andrew-bierman/miradita/issues), [privacy](https://biermancollective.com/privacy-policy) and [setup guidance](https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer) are available.
 - The normal signed Release public Beszel simulator journey passed one case in **253.697 seconds**, zero failures or skips: wrong/correct credentials, two hosts and history, Memory detail, remembered terminate/relaunch, disconnect/forget and relaunch.
 - The ordinary signed Release account-free Demo simulator journey passed in **104.917 seconds**, zero failures or skips, after a five-second passive settle. The earlier return-flow failure remains a timing concern.
 - The public Homepage normal signed Release simulator journey passed one case in **927.560 seconds** of XCTest time (**993.44 seconds** total MCP time), zero failures or skips. Full setup, independent source authorization/import and credential lifecycle passed. This synthetic result does not establish complete provider compatibility.
@@ -68,5 +68,5 @@ App Store review and external Beta App Review are separate queues. Waiting for R
 This candidate targets tvOS; other Apple platforms remain experimental and Android is unsupported.
 iCloud synchronization is a future enhancement, not part of this release.
 Homepage, Beszel and the healthy demo are enabled; experimental Homarr import and developer scenarios are disabled.
-Public support and privacy use admin@biermancollective.com; mailbox delivery has not been independently verified. Keep private App Review contact details in Apple's private fields.
+Public support uses https://github.com/andrew-bierman/miradita/issues and privacy policy is at https://biermancollective.com/privacy-policy (Data Not Collected; privacy sign-off cleared). Keep private App Review contact details in Apple's private fields.
 Feedback should identify the build, screen and observed behavior; never include passwords, tokens or private configuration.
