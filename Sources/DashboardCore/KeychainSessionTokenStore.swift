@@ -32,20 +32,31 @@ private struct SystemSessionKeychain: SessionKeychainAccess {
     func delete(_ query: [String: Any]) -> OSStatus { SecItemDelete(query as CFDictionary) }
 }
 
-/// App-private, non-synchronizing storage. No password is accepted by this API.
+/// App-private storage, defaulting to non-synchronizing (`synchronizable == false`).
+/// Opt-in `synchronizable == true` enables E2E-encrypted iCloud Keychain sync without touching KVS.
 /// A selected-identity pointer is committed only after its credential write succeeds.
 public final class KeychainSessionTokenStore: SessionTokenStore, @unchecked Sendable {
     private let service: String
+    public let synchronizable: Bool
     private let access: any SessionKeychainAccess
     private let lock = NSLock()
     private let selectedAccount = "selected-identity-v1"
 
-    public convenience init() {
-        self.init(service: (Bundle.main.bundleIdentifier ?? "local.beszel.dashboard") + ".session-tokens.v1")
+    public convenience init(synchronizable: Bool = false) {
+        self.init(
+            service: (Bundle.main.bundleIdentifier ?? "local.beszel.dashboard") + ".session-tokens.v1",
+            synchronizable: synchronizable
+        )
     }
     /// Internal injection prevents tests from using the application's real service.
-    convenience init(service: String) { self.init(service: service, access: SystemSessionKeychain()) }
-    init(service: String, access: any SessionKeychainAccess) { self.service = service; self.access = access }
+    convenience init(service: String, synchronizable: Bool = false) {
+        self.init(service: service, synchronizable: synchronizable, access: SystemSessionKeychain())
+    }
+    init(service: String, synchronizable: Bool = false, access: any SessionKeychainAccess) {
+        self.service = service
+        self.synchronizable = synchronizable
+        self.access = access
+    }
 
     public func loadSelected() throws -> SessionCredential? {
         lock.lock(); defer { lock.unlock() }
@@ -95,7 +106,7 @@ public final class KeychainSessionTokenStore: SessionTokenStore, @unchecked Send
     private func serviceQuery() -> [String: Any] {
         var value: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrSynchronizable as String: false]
+            kSecAttrSynchronizable as String: synchronizable]
         #if os(macOS)
         value[kSecUseDataProtectionKeychain as String] = true
         #endif
@@ -114,8 +125,9 @@ public final class KeychainSessionTokenStore: SessionTokenStore, @unchecked Send
     }
     private func write(_ data: Data, account: String) throws {
         let match = query(account: account)
+        let accessible: CFString = synchronizable ? kSecAttrAccessibleWhenUnlocked : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let attributes: [String: Any] = [kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+            kSecAttrAccessible as String: accessible]
         let status = access.add(match.merging(attributes) { _, new in new })
         if status == errSecDuplicateItem {
             try check(access.update(match, attributes: attributes))
