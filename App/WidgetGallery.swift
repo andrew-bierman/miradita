@@ -39,13 +39,40 @@ private struct DemoPresentation {
     let now = Date()
     let samples: [DemoShowcaseSection]
     let cardsByID: [String: WidgetSnapshot]
+    let hostsByID: [String: HostSnapshot]
+    let hostChartsByID: [String: DemoHostChart]
+    let densitiesByID: [String: DashboardConfiguration.Density]
     let composition: DashboardConfiguration
     init() {
         samples = DemoShowcase.sections(now: now)
         cardsByID = Dictionary(uniqueKeysWithValues: samples.flatMap(\.cards).map { ($0.id, $0) })
+        var hosts: [String: HostSnapshot] = [:]
+        for card in samples.flatMap(\.cards) {
+            if case .metrics(let items) = card.value {
+                for host in items { hosts[host.id] = host }
+            }
+        }
+        hostsByID = hosts
+        hostChartsByID = Dictionary(uniqueKeysWithValues: samples.flatMap(\.hostCharts).map { ($0.id, $0) })
+        let densities: [String: DashboardConfiguration.Density] = samples.reduce(into: [:]) { result, section in
+            for (id, density) in section.cardDensities { result[id] = density }
+            for chart in section.hostCharts { result[chart.id] = chart.density }
+        }
+        densitiesByID = densities
+        let widgetCards = samples.flatMap(\.cards).map {
+            DashboardConfiguration.Card(id: $0.id, type: $0.config.family.rawValue, title: $0.config.title,
+                binding: .init(source: $0.id), density: densities[$0.id] ?? .standard, capability: "healthyDemo")
+        }
+        let chartCards = samples.flatMap(\.hostCharts).map {
+            DashboardConfiguration.Card(id: $0.id, type: "hostChart", title: $0.title,
+                binding: .init(source: "beszel", hostId: $0.hostID), density: $0.density,
+                capability: "healthyDemo", chart: $0.selection, size: $0.size)
+        }
         composition = DashboardConfiguration(title: "Healthy demo", columns: 2,
-            cards: samples.flatMap(\.cards).map { .init(id: $0.id, type: $0.config.family.rawValue, title: $0.config.title, binding: .init(source: $0.id), capability: "healthyDemo") },
-            sections: samples.map { .init(id: $0.id, title: $0.title, cardIDs: $0.cards.map(\.id)) })
+            cards: widgetCards + chartCards,
+            sections: samples.map {
+                .init(id: $0.id, title: $0.title, cardIDs: $0.cards.map(\.id) + $0.hostCharts.map(\.id))
+            })
     }
 }
 struct HealthyDemoView: View {
@@ -53,6 +80,7 @@ struct HealthyDemoView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layoutDirection) private var direction
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     @State private var width: CGFloat = 1600
     var body: some View {
         ScrollView {
@@ -67,14 +95,14 @@ struct HealthyDemoView: View {
                         let columns = typeSize.isAccessibilitySize ? 1 : presentation.composition.columns
                         let cellWidth = max(1, (width - DashboardStyle.pagePadding * 2 - DashboardStyle.spacing * CGFloat(columns - 1)) / CGFloat(columns))
                         TelevisionCardLayout(columns: columns, cellWidth: cellWidth, spacing: DashboardStyle.spacing, direction: direction) {
-                            ForEach(section.cardIDs.compactMap { id in presentation.cardsByID[id] }) { sample in
-                                demoCard(sample).frame(width: cellWidth, alignment: .topLeading)
+                            ForEach(section.cardIDs, id: \.self) { id in
+                                demoItem(id: id).frame(width: cellWidth, alignment: .topLeading)
                             }
                         }
                         .focusSection()
                         #else
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: DashboardStyle.spacing)], spacing: DashboardStyle.spacing) {
-                            ForEach(section.cardIDs.compactMap { id in presentation.cardsByID[id] }) { demoCard($0) }
+                            ForEach(section.cardIDs, id: \.self) { id in demoItem(id: id) }
                         }
                         #endif
                     }
@@ -95,17 +123,43 @@ struct HealthyDemoView: View {
         #endif
         .accessibilityIdentifier("healthy-demo-screen")
     }
+    @ViewBuilder private func demoItem(id: String) -> some View {
+        if let sample = presentation.cardsByID[id] {
+            demoCard(sample)
+        } else if let chart = presentation.hostChartsByID[id], let host = presentation.hostsByID[chart.hostID] {
+            NavigationLink {
+                HostHistoryView(host: host, isDemo: true, presentationDate: presentation.now)
+                    .accessibilityIdentifier("widget-detail-\(chart.id)")
+            } label: {
+                DashboardHostChart(
+                    title: chart.title,
+                    hostName: host.name,
+                    resolution: HostHistoryChartProjection.resolve(selection: chart.selection, history: host.history, locale: locale),
+                    style: chart.selection.style,
+                    size: chart.size,
+                    density: chart.density,
+                    isDemo: true,
+                    stale: false,
+                    now: presentation.now
+                )
+                .accessibilityElement(children: .combine)
+            }
+            .dashboardCardStyle()
+            .accessibilityIdentifier("widget-\(chart.id)")
+        }
+    }
     @ViewBuilder private func demoCard(_ sample: WidgetSnapshot) -> some View {
+        let density = presentation.densitiesByID[sample.id] ?? .standard
         if case .metrics(let hosts) = sample.value, let host = hosts.first {
             NavigationLink {
                 HostHistoryView(host: host, isDemo: true, presentationDate: presentation.now)
                     .accessibilityIdentifier("widget-detail-\(sample.id)")
             } label: {
-                HostCard(host: host, now: presentation.now, interrupted: false, isDemo: true)
+                HostCard(host: host, now: presentation.now, interrupted: false, detailed: density == .detailed, isDemo: true)
                     .accessibilityElement(children: .combine)
             }.dashboardCardStyle().accessibilityIdentifier("widget-\(sample.id)")
         } else {
-            WidgetCard(snapshot: sample, now: presentation.now, isDemo: true, presentationDate: presentation.now)
+            WidgetCard(snapshot: sample, now: presentation.now, compact: density == .compact, isDemo: true, presentationDate: presentation.now, density: density)
         }
     }
 }
