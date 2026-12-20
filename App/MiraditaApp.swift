@@ -152,6 +152,13 @@ struct DashboardView: View {
                 }
             }
         }
+        #if DEBUG
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("--present-connection-sheet") {
+                showConnection = true
+            }
+        }
+        #endif
         #if os(tvOS)
         .modifier(DashboardIdlePolicy(enabled: dashboardVisible && viewMode == .view && !voiceOverEnabled && !needsSetup && !restoringSession && !showSettings && !showConnection && !showLayout))
         .onExitCommand(perform: dashboardVisible && !showSettings && !showConnection && !showLayout ? {

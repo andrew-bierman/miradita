@@ -216,6 +216,23 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(app.buttons["host-fixture-0"].exists)
     }
 
+    @MainActor func testConnectionSheetShowsTitleToolbarAndDismisses() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--present-connection-sheet"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Connect to Beszel"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields["beszel-server"].exists)
+        let cancel = app.buttons["sign-in-cancel"]
+        let connect = app.buttons["sign-in-submit"]
+        XCTAssertTrue(cancel.exists)
+        XCTAssertTrue(connect.exists)
+        XCTAssertFalse(connect.isEnabled)
+        cancel.tap()
+        XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["Connect to Beszel"].exists)
+    }
+
     @MainActor func testUnsafeServerIsRejectedWithoutSavingCredentials() {
         continueAfterFailure = false
         let app = launchStandardBoard()
