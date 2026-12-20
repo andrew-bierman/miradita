@@ -12,7 +12,7 @@ private extension Notification.Name {
 #endif
 
 @main struct MiraditaApp: App {
-    @State private var sourceConnections = SourceConnectionCoordinator()
+    @State private var sourceConnections = SourceConnectionCoordinator(store: KeychainSourceCredentialStore(synchronizable: UserDefaults.standard.bool(forKey: "miradita.icloud.keychain.sync.v1")))
     @State private var deployment = DeploymentStore()
     @State private var configuration = ConfigurationStore()
     #if DEBUG
@@ -82,7 +82,7 @@ struct DashboardView: View {
     @State private var contentHeight: CGFloat = 900
     @State private var fixtureTime = Date()
     @State private var showConnection = false
-    @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore())
+    @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: UserDefaults.standard.bool(forKey: "miradita.icloud.keychain.sync.v1")))
     @State private var restoringSession = true
     @State private var didRestoreSession = false
     @State private var activeSessionRevision: Int?
@@ -541,6 +541,7 @@ struct DashboardView: View {
         case .sources: DeploymentView(store: deployment, connections: sourceConnections)
         case .fields: SourceFieldSettingsView(deployment: deployment, configuration: configuration, snapshots: operational.snapshots)
         case .advanced: ConfigurationView(store: configuration, deployment: deployment, connections: sourceConnections)
+        case .syncHistory: SyncHistorySettingsView(configuration: configuration, deployment: deployment)
         case .about: AboutPrivacyView()
         case .demo: HealthyDemoView()
         #if DEBUG

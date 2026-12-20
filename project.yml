@@ -34,6 +34,7 @@ targets:
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: PerchTV
+        CODE_SIGN_ENTITLEMENTS: App/Miradita.entitlements
       configs:
         CloudDebug:
           PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
@@ -65,6 +66,7 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: PerchMobile
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMobile
+        CODE_SIGN_ENTITLEMENTS: App/MiraditaMobile.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
     info:
       path: App/MiraditaMobile-Info.plist

@@ -1,0 +1,412 @@
+import Foundation
+
+/// Abstraction over `NSUbiquitousKeyValueStore` for deterministic unit testing.
+public protocol KeyValueHistoryStore: Sendable {
+    func data(forKey key: String) -> Data?
+    func set(_ value: Data?, forKey key: String)
+    @discardableResult func synchronize() -> Bool
+}
+
+/// Thread-safe wrapper around Apple's `NSUbiquitousKeyValueStore`.
+public final class UbiquitousKeyValueHistoryStore: KeyValueHistoryStore, @unchecked Sendable {
+    private let store: NSUbiquitousKeyValueStore
+    private let lock = NSLock()
+
+    public init(store: NSUbiquitousKeyValueStore = .default) {
+        self.store = store
+    }
+
+    public func data(forKey key: String) -> Data? {
+        lock.withLock { store.data(forKey: key) }
+    }
+
+    public func set(_ value: Data?, forKey key: String) {
+        lock.withLock {
+            if let value {
+                store.set(value, forKey: key)
+            } else {
+                store.removeObject(forKey: key)
+            }
+        }
+    }
+
+    @discardableResult
+    public func synchronize() -> Bool {
+        lock.withLock { store.synchronize() }
+    }
+}
+
+/// In-memory `KeyValueHistoryStore` for tests and previews.
+public final class InMemoryKeyValueHistoryStore: KeyValueHistoryStore, @unchecked Sendable {
+    private var storage: [String: Data] = [:]
+    private let lock = NSLock()
+
+    public init(initial: [String: Data] = [:]) {
+        self.storage = initial
+    }
+
+    public func data(forKey key: String) -> Data? {
+        lock.withLock { storage[key] }
+    }
+
+    public func set(_ value: Data?, forKey key: String) {
+        lock.withLock {
+            if let value {
+                storage[key] = value
+            } else {
+                storage.removeValue(forKey: key)
+            }
+        }
+    }
+
+    @discardableResult
+    public func synchronize() -> Bool {
+        true
+    }
+}
+
+/// Versioned sync envelope wrapping dashboard layout and source deployment configuration.
+public struct ICloudSyncEnvelope: Codable, Equatable, Identifiable, Sendable {
+    public static let currentSchemaVersion = 1
+
+    public var id: UUID
+    public var schemaVersion: Int
+    public var revision: Int
+    public var updatedAt: Date
+    public var deviceName: String
+    public var dashboard: DashboardConfiguration
+    public var deployment: DeploymentConfiguration
+
+    public init(
+        id: UUID = UUID(),
+        schemaVersion: Int = Self.currentSchemaVersion,
+        revision: Int,
+        updatedAt: Date = .now,
+        deviceName: String,
+        dashboard: DashboardConfiguration,
+        deployment: DeploymentConfiguration
+    ) {
+        self.id = id
+        self.schemaVersion = schemaVersion
+        self.revision = revision
+        self.updatedAt = updatedAt
+        let trimmedDevice = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.deviceName = trimmedDevice.isEmpty ? "This Device" : trimmedDevice
+        self.dashboard = dashboard
+        self.deployment = deployment
+    }
+
+    public func validated() throws -> Self {
+        guard schemaVersion == Self.currentSchemaVersion else {
+            throw ICloudSyncHistoryError.unsupportedSchemaVersion(schemaVersion)
+        }
+        guard revision >= 0 else {
+            throw ICloudSyncHistoryError.invalidEnvelope
+        }
+        _ = try deployment.validated()
+        return self
+    }
+
+    /// Last-write-wins ordering by `(updatedAt, revision)`.
+    public static func isNewer(_ lhs: Self, than rhs: Self) -> Bool {
+        if lhs.updatedAt != rhs.updatedAt {
+            return lhs.updatedAt > rhs.updatedAt
+        }
+        return lhs.revision > rhs.revision
+    }
+
+    public func hasSameConfiguration(as other: Self) -> Bool {
+        dashboard == other.dashboard && deployment == other.deployment
+    }
+}
+
+public enum ICloudSyncHistoryError: Error, LocalizedError, Equatable, Sendable {
+    case unsupportedSchemaVersion(Int)
+    case invalidEnvelope
+    case snapshotNotFound(UUID)
+    case budgetExceeded
+
+    public var errorDescription: String? {
+        switch self {
+        case .unsupportedSchemaVersion(let version):
+            "iCloud sync snapshot uses unsupported schema version \(version)."
+        case .invalidEnvelope:
+            "The iCloud sync snapshot could not be validated."
+        case .snapshotNotFound:
+            "The selected version history snapshot is no longer available."
+        case .budgetExceeded:
+            "The configuration exceeds the iCloud Key-Value Store 1 MB budget."
+        }
+    }
+}
+
+public struct ICloudSyncResolution: Equatable, Sendable {
+    public let active: ICloudSyncEnvelope
+    public let displaced: ICloudSyncEnvelope?
+    public let acceptedCandidate: Bool
+    public let history: [ICloudSyncEnvelope]
+
+    public init(
+        active: ICloudSyncEnvelope,
+        displaced: ICloudSyncEnvelope?,
+        acceptedCandidate: Bool,
+        history: [ICloudSyncEnvelope]
+    ) {
+        self.active = active
+        self.displaced = displaced
+        self.acceptedCandidate = acceptedCandidate
+        self.history = history
+    }
+}
+
+/// Manages the active iCloud KVS envelope and a rolling ring buffer of displaced/previous snapshots.
+public final class ICloudSyncHistoryStore: @unchecked Sendable {
+    public static let currentEnvelopeKey = "miradita.icloud.sync.current.v1"
+    public static let historyKey = "miradita.icloud.sync.history.v1"
+    public static let defaultMaxHistoryCount = 20
+    public static let kvsByteBudget = 900_000
+
+    private let store: any KeyValueHistoryStore
+    private let maxHistoryCount: Int
+    private let byteBudget: Int
+    private let lock = NSLock()
+
+    public init(
+        store: any KeyValueHistoryStore = UbiquitousKeyValueHistoryStore(),
+        maxHistoryCount: Int = defaultMaxHistoryCount,
+        byteBudget: Int = kvsByteBudget
+    ) {
+        self.store = store
+        self.maxHistoryCount = max(1, maxHistoryCount)
+        self.byteBudget = max(1_024, byteBudget)
+    }
+
+    public func loadCurrent() throws -> ICloudSyncEnvelope? {
+        try lock.withLock {
+            try loadCurrentLocked()
+        }
+    }
+
+    public func loadHistory() throws -> [ICloudSyncEnvelope] {
+        try lock.withLock {
+            try loadHistoryLocked()
+        }
+    }
+
+    public func estimatedByteUsage() -> Int {
+        lock.withLock {
+            let currentBytes = store.data(forKey: Self.currentEnvelopeKey)?.count ?? 0
+            let historyBytes = store.data(forKey: Self.historyKey)?.count ?? 0
+            return currentBytes + historyBytes
+        }
+    }
+
+    /// Pushes a local candidate envelope into KVS using last-write-wins by `(updatedAt, revision)`.
+    /// Any displaced version is automatically stashed into the rolling history ring buffer.
+    @discardableResult
+    public func push(_ candidate: ICloudSyncEnvelope) throws -> ICloudSyncResolution {
+        let validCandidate = try candidate.validated()
+        return try lock.withLock {
+            let existing = try loadCurrentLocked()
+            var history = try loadHistoryLocked()
+
+            guard let existing else {
+                let persistedHistory = try persistLocked(current: validCandidate, history: history)
+                return ICloudSyncResolution(
+                    active: validCandidate,
+                    displaced: nil,
+                    acceptedCandidate: true,
+                    history: persistedHistory
+                )
+            }
+
+            if ICloudSyncEnvelope.isNewer(validCandidate, than: existing) {
+                if !validCandidate.hasSameConfiguration(as: existing) {
+                    history = stashing(existing, into: history)
+                }
+                let persistedHistory = try persistLocked(current: validCandidate, history: history)
+                return ICloudSyncResolution(
+                    active: validCandidate,
+                    displaced: existing,
+                    acceptedCandidate: true,
+                    history: persistedHistory
+                )
+            }
+
+            var displaced: ICloudSyncEnvelope?
+            if validCandidate.id != existing.id && !validCandidate.hasSameConfiguration(as: existing) {
+                history = stashing(validCandidate, into: history)
+                displaced = validCandidate
+            }
+            let persistedHistory = try persistLocked(current: existing, history: history)
+            return ICloudSyncResolution(
+                active: existing,
+                displaced: displaced,
+                acceptedCandidate: false,
+                history: persistedHistory
+            )
+        }
+    }
+
+    /// Reconciles an optional local envelope against the current KVS envelope.
+    /// Last-write-wins by `(updatedAt, revision)` and stashes any displaced version.
+    public func pull(local: ICloudSyncEnvelope?) throws -> ICloudSyncResolution? {
+        let validLocal = try local?.validated()
+        return try lock.withLock {
+            let remote = try loadCurrentLocked()
+            var history = try loadHistoryLocked()
+
+            switch (validLocal, remote) {
+            case (nil, nil):
+                return nil
+            case (nil, let remote?):
+                return ICloudSyncResolution(
+                    active: remote,
+                    displaced: nil,
+                    acceptedCandidate: false,
+                    history: history
+                )
+            case (let local?, nil):
+                let persistedHistory = try persistLocked(current: local, history: history)
+                return ICloudSyncResolution(
+                    active: local,
+                    displaced: nil,
+                    acceptedCandidate: true,
+                    history: persistedHistory
+                )
+            case (let local?, let remote?):
+                if ICloudSyncEnvelope.isNewer(local, than: remote) {
+                    if !local.hasSameConfiguration(as: remote) {
+                        history = stashing(remote, into: history)
+                    }
+                    let persistedHistory = try persistLocked(current: local, history: history)
+                    return ICloudSyncResolution(
+                        active: local,
+                        displaced: remote,
+                        acceptedCandidate: true,
+                        history: persistedHistory
+                    )
+                }
+
+                if ICloudSyncEnvelope.isNewer(remote, than: local) {
+                    var displaced: ICloudSyncEnvelope?
+                    if !remote.hasSameConfiguration(as: local) {
+                        history = stashing(local, into: history)
+                        displaced = local
+                    }
+                    let persistedHistory = try persistLocked(current: remote, history: history)
+                    return ICloudSyncResolution(
+                        active: remote,
+                        displaced: displaced,
+                        acceptedCandidate: false,
+                        history: persistedHistory
+                    )
+                }
+
+                // Exact tie on (updatedAt, revision): keep remote as canonical, stash differing local.
+                var displaced: ICloudSyncEnvelope?
+                if local.id != remote.id && !local.hasSameConfiguration(as: remote) {
+                    history = stashing(local, into: history)
+                    displaced = local
+                }
+                let persistedHistory = try persistLocked(current: remote, history: history)
+                return ICloudSyncResolution(
+                    active: remote,
+                    displaced: displaced,
+                    acceptedCandidate: false,
+                    history: persistedHistory
+                )
+            }
+        }
+    }
+
+    /// Restores a snapshot from history as the new active envelope, stashing the current active version.
+    @discardableResult
+    public func restore(
+        snapshotID: UUID,
+        deviceName: String,
+        now: Date = .now
+    ) throws -> ICloudSyncResolution {
+        try lock.withLock {
+            let current = try loadCurrentLocked()
+            var history = try loadHistoryLocked()
+            guard let target = history.first(where: { $0.id == snapshotID }) else {
+                throw ICloudSyncHistoryError.snapshotNotFound(snapshotID)
+            }
+
+            if let current {
+                history = stashing(current, into: history)
+            }
+
+            let nextRevision = max(current?.revision ?? 0, target.revision) + 1
+            let restored = try ICloudSyncEnvelope(
+                revision: nextRevision,
+                updatedAt: now,
+                deviceName: deviceName,
+                dashboard: target.dashboard,
+                deployment: target.deployment
+            ).validated()
+
+            let persistedHistory = try persistLocked(current: restored, history: history)
+            return ICloudSyncResolution(
+                active: restored,
+                displaced: current,
+                acceptedCandidate: true,
+                history: persistedHistory
+            )
+        }
+    }
+
+    private func loadCurrentLocked() throws -> ICloudSyncEnvelope? {
+        guard let data = store.data(forKey: Self.currentEnvelopeKey) else { return nil }
+        do {
+            return try JSONDecoder().decode(ICloudSyncEnvelope.self, from: data).validated()
+        } catch let error as ICloudSyncHistoryError {
+            throw error
+        } catch {
+            throw ICloudSyncHistoryError.invalidEnvelope
+        }
+    }
+
+    private func loadHistoryLocked() throws -> [ICloudSyncEnvelope] {
+        guard let data = store.data(forKey: Self.historyKey) else { return [] }
+        do {
+            let decoded = try JSONDecoder().decode([ICloudSyncEnvelope].self, from: data)
+            return try decoded.map { try $0.validated() }
+        } catch let error as ICloudSyncHistoryError {
+            throw error
+        } catch {
+            throw ICloudSyncHistoryError.invalidEnvelope
+        }
+    }
+
+    private func stashing(_ snapshot: ICloudSyncEnvelope, into history: [ICloudSyncEnvelope]) -> [ICloudSyncEnvelope] {
+        var updated = history.filter { $0.id != snapshot.id }
+        updated.insert(snapshot, at: 0)
+        if updated.count > maxHistoryCount {
+            updated = Array(updated.prefix(maxHistoryCount))
+        }
+        return updated
+    }
+
+    private func persistLocked(current: ICloudSyncEnvelope, history: [ICloudSyncEnvelope]) throws -> [ICloudSyncEnvelope] {
+        let encoder = JSONEncoder()
+        let currentData = try encoder.encode(current)
+        guard currentData.count <= byteBudget else {
+            throw ICloudSyncHistoryError.budgetExceeded
+        }
+
+        var trimmedHistory = Array(history.prefix(maxHistoryCount))
+        var historyData = try encoder.encode(trimmedHistory)
+
+        while currentData.count + historyData.count > byteBudget, !trimmedHistory.isEmpty {
+            trimmedHistory.removeLast()
+            historyData = try encoder.encode(trimmedHistory)
+        }
+
+        store.set(currentData, forKey: Self.currentEnvelopeKey)
+        store.set(historyData, forKey: Self.historyKey)
+        _ = store.synchronize()
+        return trimmedHistory
+    }
+}
