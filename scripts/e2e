@@ -8,10 +8,50 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 
+# Loopback fixture servers the tvOS plan needs, keyed by the runner settings that
+# receive each ready origin. Every server binds 127.0.0.1:0 and serves synthetic data only.
+TV_FIXTURES = {
+    "tools/test-source-fields-server.py": ["SOURCE_FIELDS_FIXTURE_ORIGIN"],
+    "tools/test-beszel-session-server.py": ["MIRADITA_SESSION_FIXTURE_ORIGIN"],
+    "tools/test-flow-state-server.py": ["FLOW_FIXTURE_ORIGIN"],
+}
+TV_SWITCHES = ["MIRADITA_SESSION_FIXTURE", "MIRADITA_DISPOSABLE_SIMULATOR", "MIRADITA_SOURCE_AUTH_UI"]
 
-def run_tests(root, scratch, device, platform):
+
+def start_fixtures(root, servers):
+    """Start each fixture, wait for its JSON ready line and return TEST_RUNNER_ settings."""
+    settings = {"TEST_RUNNER_" + name: "1" for name in TV_SWITCHES}
+    for script, names in TV_FIXTURES.items():
+        command = [sys.executable, "-u", root / script]
+        if "session" in script:
+            command += ["--duration", "7200"]
+        server = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, text=True)
+        servers.append(server)
+        ready = json.loads(server.stdout.readline())
+        print(f"Fixture {ready['fixture']} at {ready['origin']}", flush=True)
+        for name in names:
+            settings["TEST_RUNNER_" + name] = ready["origin"]
+    return settings
+
+
+def report(result):
+    """Print every test outcome so a CI log shows which journeys ran."""
+    tree = json.loads(subprocess.check_output([
+        "xcrun", "xcresulttool", "get", "test-results", "tests", "--path", result,
+    ]))
+    def walk(node):
+        if node.get("nodeType") == "Test Case":
+            print(f"  {node.get('result', '?'):<8} {node.get('nodeIdentifier', node.get('name'))}", flush=True)
+        for child in node.get("children", []):
+            walk(child)
+    for node in tree.get("testNodes", []):
+        walk(node)
+
+
+def run_tests(root, scratch, device, platform, settings):
     if platform == "tvOS":
         scheme = "MiraditaCloud"
         plan = json.loads((root / "UITests/MiraditaCloud.xctestplan").read_text())
@@ -24,7 +64,7 @@ def run_tests(root, scratch, device, platform):
         selection = ["-only-testing:MiraditaMobileUITests/DashboardMobileUITests"]
     print(f"Running {expected} {platform} tests on {device}", flush=True)
     result = scratch / "ui.xcresult"
-    subprocess.run([
+    outcome = subprocess.run([
         "nice", "-n", "10", "xcodebuild", "test", "-jobs", "3",
         "-project", "Miradita.xcodeproj", "-scheme", scheme,
         "-destination", f"platform={platform} Simulator,id={device}",
@@ -32,7 +72,11 @@ def run_tests(root, scratch, device, platform):
         "-parallel-testing-enabled", "NO", "-testLanguage", "en", "-testRegion", "US",
         *selection,
         "CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-",
-    ], check=True, cwd=root)
+    ], cwd=root, env={**os.environ, **settings})
+    if result.exists():
+        report(result)
+    if outcome.returncode:
+        raise SystemExit(f"{platform} UI tests failed with exit {outcome.returncode}")
     summary = json.loads(subprocess.check_output([
         "xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result,
     ]))
@@ -61,8 +105,13 @@ for platform in ([args.platform] if args.platform else devices):
         device = subprocess.check_output([
             "xcrun", "simctl", "create", "Miradita-E2E", f"com.apple.CoreSimulator.SimDeviceType.{devices[platform]}",
         ], text=True).strip()
+        servers = []
         try:
-            run_tests(root, scratch, device, platform)
+            settings = start_fixtures(root, servers) if platform == "tvOS" else {}
+            run_tests(root, scratch, device, platform, settings)
         finally:
+            for server in servers:
+                server.terminate()
+                server.wait(timeout=10)
             subprocess.run(["xcrun", "simctl", "shutdown", device], check=False)
             subprocess.run(["xcrun", "simctl", "delete", device], check=True)

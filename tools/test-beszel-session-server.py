@@ -76,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--duration', type=int, default=600, choices=range(1, 1801), metavar='1..1800')
+    parser.add_argument('--duration', type=int, default=600, choices=range(1, 7201), metavar='1..7200')
     parser.add_argument('--response-delay', type=float, default=0)
     args = parser.parse_args()
     if not 0 <= args.response_delay <= 5: parser.error('response delay must be between 0 and 5 seconds')
