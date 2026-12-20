@@ -210,6 +210,33 @@ struct DashboardView: View {
     }
 
     @ViewBuilder private var rootNavigation: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--screenshot-showcase") {
+            NavigationStack { HealthyDemoView() }
+        } else if ProcessInfo.processInfo.arguments.contains("--screenshot-host"), let first = store.hosts.first {
+            #if os(macOS)
+            NavigationSplitView {
+                List {
+                    ForEach(store.hosts) { host in
+                        Label(host.name, systemImage: "desktopcomputer")
+                    }
+                }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+            } detail: {
+                NavigationStack { HostDetailView(store: store, hostID: first.id) }
+            }
+            #else
+            NavigationStack { HostDetailView(store: store, hostID: first.id) }
+            #endif
+        } else {
+            standardRootNavigation
+        }
+        #else
+        standardRootNavigation
+        #endif
+    }
+
+    @ViewBuilder private var standardRootNavigation: some View {
         #if os(macOS)
         NavigationSplitView {
             List(selection: $selectedSidebarItem) {

@@ -29,6 +29,20 @@
       "bezel_width": 18,
       "device_family": "ipad"
     },
+    "apple-tv": {
+      "label": "Apple TV 4K",
+      "width": 1920,
+      "height": 1080,
+      "corner_radius": 12,
+      "bezel_width": 14,
+      "device_family": "tv",
+      "scheme": "Miradita",
+      "bundle_id": "local.miradita.BeszelTV",
+      "slides": [
+        "dashboard",
+        "showcase"
+      ]
+    },
     "macos": {
       "label": "Mac Desktop",
       "width": 2880,
@@ -46,7 +60,28 @@
       "filename": "01-dashboard.png",
       "title": "Your servers at a glance",
       "subtitle": "Follow CPU, memory and disk use in one dashboard.",
-      "accent": "#99F6E4"
+      "accent": "#99F6E4",
+      "arguments": []
+    },
+    {
+      "id": "showcase",
+      "filename": "02-showcase.png",
+      "title": "Every service in one view",
+      "subtitle": "Track queues, workers, health checks and capacity gauges.",
+      "accent": "#99F6E4",
+      "arguments": [
+        "--screenshot-showcase"
+      ]
+    },
+    {
+      "id": "host",
+      "filename": "03-host.png",
+      "title": "Deep host telemetry",
+      "subtitle": "Inspect CPU, memory, disks, network and containers.",
+      "accent": "#99F6E4",
+      "arguments": [
+        "--screenshot-host"
+      ]
     }
   ]
 }
