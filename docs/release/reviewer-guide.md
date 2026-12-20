@@ -5,14 +5,14 @@ The current candidate is tvOS **1.0.0 (1)**, native source `7386924ac7f481c17d41
 
 ## Current status — October 18, 2026
 
-- The public synthetic service is deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev. Its public HTTPS harness passed 22 checks. Public [support](https://miradita-reviewer-sandbox.abbierman101.workers.dev/support), [privacy](https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy) and [setup guidance](https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer) are available.
+- The public synthetic service is deployed at https://miradita-reviewer-sandbox.abbierman101.workers.dev. Its public HTTPS harness passed 22 checks. Canonical [support](https://github.com/andrew-bierman/miradita/issues), [privacy](https://biermancollective.com/privacy-policy) and [setup guidance](https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer) are available.
 - The normal signed Release public Beszel simulator journey passed one case in **253.697 seconds**, zero failures or skips: wrong/correct credentials, two hosts and history, Memory detail, remembered terminate/relaunch, disconnect/forget and relaunch.
 - The ordinary signed Release account-free Demo simulator journey passed in **104.917 seconds**, zero failures or skips, after a five-second passive settle. The earlier return-flow failure remains a timing concern.
 - The public Homepage normal signed Release simulator journey passed one case in **927.560 seconds** of XCTest time (**993.44 seconds** total MCP time), zero failures or skips. Full setup, independent source authorization/import and credential lifecycle passed. This synthetic result does not establish complete provider compatibility.
 - English (U.S.) listing fields, URLs, contact and build selection are saved. Free pricing at 0.00 across 175 regions and manual release timing are saved; manual release was confirmed before submission. Privacy text and No Data Collected responses are published after Andrew’s approval. After Andrew enabled Chrome file access, two native 3840×2160 screenshots and the credential-free reviewer ZIP were uploaded and persisted after reload. Private review contact/credentials and 2,108-character notes referencing the ZIP are saved.
 - At its last readback, external Beta App Review was submitted and **Waiting for Review**, with **Remove from Review** available. **Miradita Beta** (external) had one tester and one build; build 1 had two attached groups including the internal group with one tester. The external tester showed **No Builds Available** while Apple review was pending. No invitation delivery, installation or tester execution is established.
 
-These current native results are normal Release **simulator** evidence. Historical physical results below and in the [verification register](release-readiness.md#verification-register) belong to their named earlier binaries. No current physical-device or TestFlight execution is claimed. The [release setup checklist](release-readiness.md#release-setup) tracks the remaining acceptance and submission steps.
+These current native results are normal Release **simulator** evidence. Historical physical results below and in the [verification register](release-readiness.md#verification-register) belong to their named earlier binaries. Release qualification uses automated simulator/XCUITest/E2E tests (or shipping blind); manual physical Apple TV QA is not a release gate. The [release setup checklist](release-readiness.md#release-setup) tracks the remaining submission steps.
 
 ## Explore without an account
 
@@ -68,5 +68,5 @@ App Store review and external Beta App Review are separate queues. Waiting for R
 This candidate targets tvOS; other Apple platforms remain experimental and Android is unsupported.
 iCloud synchronization is a future enhancement, not part of this release.
 Homepage, Beszel and the healthy demo are enabled; experimental Homarr import and developer scenarios are disabled.
-Public support and privacy use admin@biermancollective.com; mailbox delivery has not been independently verified. Keep private App Review contact details in Apple's private fields.
+Public support uses https://github.com/andrew-bierman/miradita/issues and privacy policy is at https://biermancollective.com/privacy-policy (Data Not Collected; privacy sign-off cleared). Keep private App Review contact details in Apple's private fields.
 Feedback should identify the build, screen and observed behavior; never include passwords, tokens or private configuration.
