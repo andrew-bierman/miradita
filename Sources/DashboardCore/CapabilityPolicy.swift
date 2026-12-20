@@ -2,7 +2,7 @@ import Foundation
 
 /// Feature availability only; health, authentication and layout preferences remain separate.
 public enum Capability: String, CaseIterable, Hashable, Sendable {
-    case homepage, beszel, healthyDemo, homarrImport, scenarioGallery, agentActivity
+    case homepage, beszel, healthyDemo, homarrImport, scenarioGallery, agentActivity, iCloudSync
 
     public var title: String {
         switch self {
@@ -12,6 +12,7 @@ public enum Capability: String, CaseIterable, Hashable, Sendable {
         case .homarrImport: "Homarr import"
         case .scenarioGallery: "Scenario gallery"
         case .agentActivity: "Agent activity"
+        case .iCloudSync: "iCloud sync"
         }
     }
 }
