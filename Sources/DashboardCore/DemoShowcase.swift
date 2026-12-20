@@ -1,14 +1,112 @@
 import Foundation
 
+public struct DemoHostChart: Identifiable, Sendable {
+    public let id: String
+    public let title: String
+    public let hostID: String
+    public let selection: HostChartSelection
+    public let size: WidgetSize?
+    public let density: DashboardConfiguration.Density
+
+    public init(id: String, title: String, hostID: String, selection: HostChartSelection,
+                size: WidgetSize? = nil, density: DashboardConfiguration.Density = .standard) {
+        self.id = id
+        self.title = title
+        self.hostID = hostID
+        self.selection = selection
+        self.size = size
+        self.density = density
+    }
+}
+
 public struct DemoShowcaseSection: Identifiable, Sendable {
     public let id: String
     public let title: String
     public let subtitle: String
     public let cards: [WidgetSnapshot]
+    public let hostCharts: [DemoHostChart]
+    public let cardDensities: [String: DashboardConfiguration.Density]
+
+    public init(id: String, title: String, subtitle: String, cards: [WidgetSnapshot],
+                hostCharts: [DemoHostChart] = [],
+                cardDensities: [String: DashboardConfiguration.Density] = [:]) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.cards = cards
+        self.hostCharts = hostCharts
+        self.cardDensities = cardDensities
+    }
+}
+
+public enum DemoCoverageStatus: String, Sendable, Equatable {
+    case demonstrated
+    case missing
+    case separateHealthyBoundary
+    case unimplemented
+}
+
+public struct DemoCoverageEntry: Identifiable, Sendable, Equatable {
+    public enum Category: String, Sendable, Equatable {
+        case cardFamily, domainExample, hostDetailSection, chartStyle, density
+    }
+
+    public let id: String
+    public let category: Category
+    public let title: String
+    public let status: DemoCoverageStatus
+    public let note: String
+
+    public init(id: String, category: Category, title: String, status: DemoCoverageStatus, note: String) {
+        self.id = id
+        self.category = category
+        self.title = title
+        self.status = status
+        self.note = note
+    }
 }
 
 /// A self-contained, invented home lab. No network access or saved configuration is involved.
 public enum DemoShowcase {
+    public static func coverageInventory() -> [DemoCoverageEntry] {
+        var entries: [DemoCoverageEntry] = [
+            .init(id: "family:hosts", category: .cardFamily, title: "Hosts (metrics)", status: .demonstrated, note: "Home server and Studio workstation with 30-minute history"),
+            .init(id: "family:hostChart", category: .cardFamily, title: "Host history chart", status: .demonstrated, note: "Dedicated line, area, and bar host metric charts"),
+            .init(id: "family:statistics", category: .cardFamily, title: "Statistics", status: .demonstrated, note: "Job queue, backup status, audiobook library, and media playback"),
+            .init(id: "family:list", category: .cardFamily, title: "Status list", status: .demonstrated, note: "Workers, agent activity, and library transfers"),
+            .init(id: "family:health", category: .cardFamily, title: "Service health", status: .demonstrated, note: "Four healthy sample service checks"),
+            .init(id: "family:gauges", category: .cardFamily, title: "Gauges", status: .demonstrated, note: "Server storage, memory, and CPU capacity gauges"),
+            .init(id: "family:timeSeries", category: .cardFamily, title: "Time series", status: .demonstrated, note: "Queue throughput and dual-series server network traffic"),
+            .init(id: "family:unsupported", category: .cardFamily, title: "Unsupported / error", status: .separateHealthyBoundary, note: "Kept in Widget patterns and DemoScene, separate from healthy default"),
+
+            .init(id: "domain:beszel", category: .domainExample, title: "Beszel hosts & details", status: .demonstrated, note: "Synthetic two-host home lab with all 15 detail sections"),
+            .init(id: "domain:queues-workers", category: .domainExample, title: "Queues & workers", status: .demonstrated, note: "Consistent pending/running/completed counts and throughput"),
+            .init(id: "domain:agent-activity", category: .domainExample, title: "Agent activity", status: .demonstrated, note: "Synthetic curator, backup steward, and health observer"),
+            .init(id: "domain:services-capacity", category: .domainExample, title: "Services & capacity", status: .demonstrated, note: "Healthy service checks, capacity gauges, network, and maintenance"),
+            .init(id: "domain:audiobookshelf", category: .domainExample, title: "Audiobookshelf", status: .demonstrated, note: "Supported statistics fields for libraries, books, podcasts, listening time"),
+            .init(id: "domain:jellyfin", category: .domainExample, title: "Jellyfin", status: .demonstrated, note: "Supported playback sessions statistic"),
+            .init(id: "domain:error-stale-auth", category: .domainExample, title: "Error, stale, and auth states", status: .separateHealthyBoundary, note: "Isolated in WidgetGallery and DemoScenario"),
+
+            .init(id: "chartStyle:line", category: .chartStyle, title: "Line host chart", status: .demonstrated, note: "Server CPU temperature line chart"),
+            .init(id: "chartStyle:area", category: .chartStyle, title: "Area host chart", status: .demonstrated, note: "Server CPU area chart"),
+            .init(id: "chartStyle:bar", category: .chartStyle, title: "Bar host chart", status: .demonstrated, note: "Workstation GPU utilization bar chart"),
+
+            .init(id: "density:compact", category: .density, title: "Compact card density", status: .demonstrated, note: "Applied to activity, maintenance, media, and temperature chart"),
+            .init(id: "density:standard", category: .density, title: "Standard card density", status: .demonstrated, note: "Default density for workstation, queue, services, and CPU chart"),
+            .init(id: "density:detailed", category: .density, title: "Detailed card density", status: .demonstrated, note: "Applied to Home server, audiobook library, and GPU chart")
+        ]
+        for sectionID in HostHistoryChartCatalog.allSectionIDs.sorted() {
+            entries.append(.init(
+                id: "hostDetail:\(sectionID)",
+                category: .hostDetailSection,
+                title: "Host detail section: \(sectionID)",
+                status: .demonstrated,
+                note: "Populated across 30 one-minute synthetic samples"
+            ))
+        }
+        return entries
+    }
+
     public static func sections(now: Date) -> [DemoShowcaseSection] {
         let server = host(index: 0, now: now)
         let workstation = host(index: 1, now: now)
@@ -36,6 +134,17 @@ public enum DemoShowcase {
             .init(id: "computers", title: "Computers", subtitle: "Two sample hosts · 30 minutes of history", cards: [
                 card("demo-server", "Home server", .metrics([server])),
                 card("demo-workstation", "Studio workstation", .metrics([workstation]))
+            ], cardDensities: [
+                "demo-server": .detailed,
+                "demo-workstation": .standard
+            ]),
+            .init(id: "host-history", title: "Detailed host history", subtitle: "Line, area, and bar charts from sample host metrics", cards: [], hostCharts: [
+                .init(id: "demo-chart-cpu", title: "Server CPU trend", hostID: server.id,
+                      selection: .init(seriesID: "cpu", style: .area), size: .medium, density: .standard),
+                .init(id: "demo-chart-temp", title: "Server CPU temperature", hostID: server.id,
+                      selection: .init(seriesID: "temperature:CPU", style: .line), size: .small, density: .compact),
+                .init(id: "demo-chart-gpu", title: "Workstation GPU load", hostID: workstation.id,
+                      selection: .init(seriesID: "gpu:integrated", style: .bar), size: .small, density: .detailed)
             ]),
             .init(id: "work", title: "Work & automation", subtitle: "262 jobs today · two workers processing", cards: [
                 card("demo-queue", "Job queue", .statistics([
@@ -53,6 +162,11 @@ public enum DemoShowcase {
                     .init(id: "agent-c", title: "Health observer", detail: "All four service checks passed", state: "Monitoring")
                 ])),
                 card("demo-series", "Queue throughput", .timeSeries([throughput]))
+            ], cardDensities: [
+                "demo-queue": .standard,
+                "demo-workers": .standard,
+                "demo-activity": .compact,
+                "demo-series": .standard
             ]),
             .init(id: "services", title: "Services & capacity", subtitle: "Healthy sample services · server resource trends", cards: [
                 card("demo-health", "Service health", .health([
@@ -66,7 +180,17 @@ public enum DemoShowcase {
                     .init(id: "memory", title: "Memory used", value: server.memory, unit: "%", minimum: 0, maximum: 100),
                     .init(id: "cpu", title: "CPU busy", value: server.cpu, unit: "%", minimum: 0, maximum: 100)
                 ])),
-                card("demo-network", "Server traffic", .timeSeries(network))
+                card("demo-network", "Server traffic", .timeSeries(network)),
+                card("demo-maintenance", "Backup & maintenance", .statistics([
+                    .init(id: "lastBackup", label: "Last snapshot", value: .text("02:00 UTC"), unit: ""),
+                    .init(id: "verified", label: "Integrity verified", value: .boolean(true), unit: ""),
+                    stat("retentionDays", "Retention window", 30, "days")
+                ]))
+            ], cardDensities: [
+                "demo-health": .standard,
+                "demo-capacity": .standard,
+                "demo-network": .standard,
+                "demo-maintenance": .compact
             ]),
             .init(id: "library", title: "Library & media", subtitle: "Invented catalog · supported statistics fields", cards: [
                 card("demo-books", "Audiobook library", .statistics([
@@ -82,6 +206,10 @@ public enum DemoShowcase {
                     .init(id: "download-podcast", title: "Small Worlds · episode 18", detail: "Podcast · 42 of 84 MiB", state: "50%"),
                     .init(id: "download-media", title: "Night Sky Field Notes", detail: "Library video · 1.2 GiB verified", state: "Complete")
                 ]))
+            ], cardDensities: [
+                "demo-books": .detailed,
+                "demo-media": .compact,
+                "demo-downloads": .standard
             ])
         ]
     }
