@@ -175,6 +175,7 @@
 		5EA1C5E55144276D6972574A /* HostChartSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE583CE1DF4E54BD98A57919 /* HostChartSelection.swift */; };
 		5F429D7B43771542585280ED /* CardFieldLabelEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDE8156F39C8751B2C270C3E /* CardFieldLabelEditor.swift */; };
 		600BD638B36C45C24CE17DCF /* NativeLayoutOverrides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21110479F223F3F2CA3283FA /* NativeLayoutOverrides.swift */; };
+		6037F9BFF5FB57FBCF2D8A44 /* LayoutPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */; };
 		60BF2C55370416B8232ECD79 /* SourceDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4912B7D2F7EBA92B832B6195 /* SourceDocument.swift */; };
 		611EB33303A07D6170120F04 /* FixtureProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 834116BD93724D477EC9F969 /* FixtureProvider.swift */; };
 		619E620EC547EC6F6CE7C9CD /* MiraditaWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780575280FA0707E7D0B0D7E /* MiraditaWatchApp.swift */; };
@@ -200,6 +201,7 @@
 		7875497A8A6718A83933D72B /* SourceFieldCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9CE7BF4288CF822046AA1F /* SourceFieldCatalog.swift */; };
 		79F456CEA93E6CA572512113 /* DashboardAppearanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC26AF9964D6DC243777C955 /* DashboardAppearanceView.swift */; };
 		7C5BEDEA6F0C434EE6F0E105 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A12A3AAF7FFB76FAE2F9103 /* DeploymentStore.swift */; };
+		7C8FDA36102EAD94A950BC58 /* LayoutPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */; };
 		7C921FFC600A0AD195903D00 /* AgentActivitySnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91DE33759FE93CB1859DA4D3 /* AgentActivitySnapshots.swift */; };
 		7DB4894DB3E0B7DEFD773B7F /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311EB593D7210DDA8EE9A6DE /* BeszelSession.swift */; };
 		7E4EC9550FE84DE6EC1D46FD /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664F2A3224AE3AA69E9684CF /* WidgetContract.swift */; };
@@ -335,6 +337,7 @@
 		CB730908B33B3E28371648D0 /* DashboardIdleTimerLease.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0491B44BB083A58E2EDC2AD /* DashboardIdleTimerLease.swift */; };
 		CC065D8E66D216BB6D7147A7 /* SourceLayoutBaseline.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3FDC5E4D86A9688E348216 /* SourceLayoutBaseline.swift */; };
 		CCB17CB7D7ECCE93A951E262 /* SourceConnectionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7BCD0A7B87709463068E938 /* SourceConnectionEditor.swift */; };
+		CCE123522967F975FCEC28BA /* LayoutPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */; };
 		CD26DB180477D54C4210BC5B /* FixtureCustomWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454A4714D78466514270898E /* FixtureCustomWidget.swift */; };
 		CD2AE7F069A9F02AACF85842 /* DashboardWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5487B4A6C2B14B75263757 /* DashboardWidgetViews.swift */; };
 		CDDED1F19A551F14EC680B3C /* WidgetContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664F2A3224AE3AA69E9684CF /* WidgetContract.swift */; };
@@ -357,6 +360,7 @@
 		D7E998FB75BD198F48B8E873 /* DashboardHostGroupSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = B586A72E870D285235E3AF4D /* DashboardHostGroupSummary.swift */; };
 		DACE6633BE0647ECB2E6F867 /* WidgetGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C0FE6D97D713A6F69699F2 /* WidgetGallery.swift */; };
 		DC972B3665173E330A927669 /* DashboardLayoutOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC040BEC101B8AF7F0F67B55 /* DashboardLayoutOwnership.swift */; };
+		DDEADCB1DB78200A857F8C23 /* LayoutPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */; };
 		DE3F1A882C0AC0AC51922DE7 /* DashboardLayoutResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A646C6B5F7B81E95367B2D /* DashboardLayoutResolver.swift */; };
 		DE7900AE46BE82764E09392D /* OperationalSnapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6021EF8E0E3C0666B43E1AC /* OperationalSnapshots.swift */; };
 		DEAF385EA441C9BF4D95246A /* SourceFieldSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01F5D7672E196D6D5CF3E28D /* SourceFieldSettingsView.swift */; };
@@ -370,6 +374,7 @@
 		E3ACBE155FDF5BADCE419D09 /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 716529551F0D11FDA92422D3 /* OperationalClient.swift */; };
 		E4A702AC5159565C52D42E2D /* SourceFieldCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9CE7BF4288CF822046AA1F /* SourceFieldCatalog.swift */; };
 		E5B7FC1B8BF34545E0155E0C /* DashboardImportConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F84E1209B9F93EDA1DB9A9BD /* DashboardImportConfirmation.swift */; };
+		E681096AB91200242B208A59 /* LayoutPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */; };
 		E69138CB82E428E0CE898C3C /* ObservedTimeSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CAFF25D6FACFBAF7622D674 /* ObservedTimeSeries.swift */; };
 		E83ABF8F679F89C009283B2F /* HostMetricsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B14FF3183EF622383D3134 /* HostMetricsDetail.swift */; };
 		E8CC552B997DF2FB3DC60110 /* DashboardLayoutOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC040BEC101B8AF7F0F67B55 /* DashboardLayoutOwnership.swift */; };
@@ -516,6 +521,7 @@
 		9F72598FDB5AA13B8064EE69 /* KeychainSessionTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSessionTokenStore.swift; sourceTree = "<group>"; };
 		A6B14FF3183EF622383D3134 /* HostMetricsDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMetricsDetail.swift; sourceTree = "<group>"; };
 		A7BCD0A7B87709463068E938 /* SourceConnectionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceConnectionEditor.swift; sourceTree = "<group>"; };
+		ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutPresets.swift; sourceTree = "<group>"; };
 		ACD56A7B5F51A5C0FD6EE90B /* BeszelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeszelClient.swift; sourceTree = "<group>"; };
 		AF079AE598B99F1AF76ED4F4 /* DashboardCustomizationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCustomizationUITests.swift; sourceTree = "<group>"; };
 		B1AD57DA3FA9ADB857D36A3D /* DashboardAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardAppearance.swift; sourceTree = "<group>"; };
@@ -731,6 +737,7 @@
 				EF7F2D83D31C1106422EC304 /* ICloudSyncHistory.swift */,
 				9F72598FDB5AA13B8064EE69 /* KeychainSessionTokenStore.swift */,
 				441551B46E4D2CB0B8EB78AD /* KeychainSourceCredentialStore.swift */,
+				ABFD4E7EB32027F16C463A47 /* LayoutPresets.swift */,
 				366A887C52D2BE8895E9C2C1 /* MetricSeries.swift */,
 				76E53F253847F6FA665BADAC /* Models.swift */,
 				29FEA40EF55F8DD0125AFF82 /* NamedDashboardLayout.swift */,
@@ -1093,6 +1100,7 @@
 				B7441C08702585A73454B483 /* ImportedLayoutPresentation.swift in Sources */,
 				4143D3CE0936A1F03967A466 /* KeychainSessionTokenStore.swift in Sources */,
 				18B311B1F3CD7C3CB52F4366 /* KeychainSourceCredentialStore.swift in Sources */,
+				CCE123522967F975FCEC28BA /* LayoutPresets.swift in Sources */,
 				5DB03DDFC0291E4FE7DBF22B /* MetricFormatting.swift in Sources */,
 				BD9072B5ECE9AF42093D5CDC /* MetricSeries.swift in Sources */,
 				02B1C78EE0AF712D7E533AE9 /* MiraditaApp.swift in Sources */,
@@ -1188,6 +1196,7 @@
 				96F0DC1711961688AAEFCF91 /* ImportedLayoutPresentation.swift in Sources */,
 				920F6E50A18F972C469FBE3E /* KeychainSessionTokenStore.swift in Sources */,
 				A8CBF2AE13BE8ED99701C9E1 /* KeychainSourceCredentialStore.swift in Sources */,
+				DDEADCB1DB78200A857F8C23 /* LayoutPresets.swift in Sources */,
 				D33EDC13714E844E254980C3 /* MetricFormatting.swift in Sources */,
 				876417EC2D227A3CF7C5714F /* MetricSeries.swift in Sources */,
 				FA1E38E11C8FD6F86E2C6E43 /* MiraditaApp.swift in Sources */,
@@ -1270,6 +1279,7 @@
 				8BB259C35045D0F0B393C64A /* ICloudSyncHistory.swift in Sources */,
 				8B13ADA5F0D527211979F6A4 /* KeychainSessionTokenStore.swift in Sources */,
 				1FA7F6693E8F4F51FFD24C36 /* KeychainSourceCredentialStore.swift in Sources */,
+				7C8FDA36102EAD94A950BC58 /* LayoutPresets.swift in Sources */,
 				09AB8A78F43EA239DD56B19D /* MetricFormatting.swift in Sources */,
 				2EEA3A7E1B01373A3045DEA9 /* MetricSeries.swift in Sources */,
 				45FFFB61249C624D65045F60 /* MiraditaVisionApp.swift in Sources */,
@@ -1334,6 +1344,7 @@
 				0A3DB6B61432E516FE7BF5F1 /* ICloudSyncHistory.swift in Sources */,
 				87E096791E09AB67043016B3 /* KeychainSessionTokenStore.swift in Sources */,
 				A311077F9D39E51F7B9774D4 /* KeychainSourceCredentialStore.swift in Sources */,
+				6037F9BFF5FB57FBCF2D8A44 /* LayoutPresets.swift in Sources */,
 				09FB5428B4A6F498FDF3E2B9 /* MetricFormatting.swift in Sources */,
 				95240790D98A2F058797C100 /* MetricSeries.swift in Sources */,
 				619E620EC547EC6F6CE7C9CD /* MiraditaWatchApp.swift in Sources */,
@@ -1452,6 +1463,7 @@
 				C3D6882F7C95B6D0BEDEEAFA /* ImportedLayoutPresentation.swift in Sources */,
 				F7BF43A87C1A3A92DBD08B4C /* KeychainSessionTokenStore.swift in Sources */,
 				68F62AC1FC5CAE2CFBB6F349 /* KeychainSourceCredentialStore.swift in Sources */,
+				E681096AB91200242B208A59 /* LayoutPresets.swift in Sources */,
 				53ED255FC19BD723D6BC0EEA /* MetricFormatting.swift in Sources */,
 				AAF768EA3C31E5BBFECB4947 /* MetricSeries.swift in Sources */,
 				0A971E9F0A99AE8FC4EF63AC /* MiraditaApp.swift in Sources */,

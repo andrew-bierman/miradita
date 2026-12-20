@@ -73,8 +73,8 @@ Layouts and remembered connections are stored on your device. Use HTTPS for your
 | Field | Listing value |
 | --- | --- |
 | Marketing URL | https://miradita-reviewer-sandbox.abbierman101.workers.dev/ |
-| Support URL | https://miradita-reviewer-sandbox.abbierman101.workers.dev/support |
-| Privacy Policy URL | https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy |
+| Support URL | https://github.com/andrew-bierman/miradita/issues |
+| Privacy Policy URL | https://biermancollective.com/privacy-policy |
 | Reviewer setup guide | https://miradita-reviewer-sandbox.abbierman101.workers.dev/reviewer |
 | Public support, privacy and beta feedback email | admin@biermancollective.com |
 
@@ -93,8 +93,8 @@ Our public website and synthetic reviewer service run on Cloudflare. Application
 
 If you email support, we receive your address and the information you send to help answer your request. Do not send credentials or private server content. Use Forget in the relevant connection settings to remove remembered credentials locally; server-side access must be managed on that server.
 
-Privacy questions and support: admin@biermancollective.com
-Full policy: https://miradita-reviewer-sandbox.abbierman101.workers.dev/privacy
+Support: https://github.com/andrew-bierman/miradita/issues (or admin@biermancollective.com)
+Full policy: https://biermancollective.com/privacy-policy
 ```
 
 ## Private App Review notes — TEMPLATE
