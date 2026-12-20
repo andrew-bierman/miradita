@@ -72,6 +72,7 @@
 		23BD1CCFEA31B255DCA123FF /* DashboardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00A7A82B034063001FB10C5 /* DashboardUITests.swift */; };
 		23E73C01F471BAE9B5810186 /* DashboardSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C101583B988E7EBE5AAC9DFD /* DashboardSettingsView.swift */; };
 		252F05FACA851D58479FF3DC /* FixtureCustomWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454A4714D78466514270898E /* FixtureCustomWidget.swift */; };
+		260D0AC9F0BE1FB585D106A8 /* SyncHistorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D1A5C0520A4DF7984406B5F /* SyncHistorySettingsView.swift */; };
 		2670177F3BFE0E7A87D6811D /* DashboardDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9C29CBDC3A783945C439B3 /* DashboardDesign.swift */; };
 		26D5E6AB2214BBB05F97B047 /* SourceConnectionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BF5CCE015A931D2AFDB45CA /* SourceConnectionSettingsView.swift */; };
 		2707AA5A90EB2A887E711118 /* DashboardCardSourceChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9A2960C48EFD9C31100EECF /* DashboardCardSourceChoice.swift */; };
@@ -153,6 +154,7 @@
 		523331E6874C49474C43B907 /* HomepageLayoutInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457682AE646382689779ECEC /* HomepageLayoutInventory.swift */; };
 		5250B7691E6D714FC90D0DF0 /* HostMetricVisibilityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4C302DFB156D10F17282F72 /* HostMetricVisibilityView.swift */; };
 		52971420CF13137BFE29AA4F /* SourceFieldPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AB051C9252CE0E90E732F05 /* SourceFieldPicker.swift */; };
+		536A5984F2489345B29719FF /* SyncHistorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D1A5C0520A4DF7984406B5F /* SyncHistorySettingsView.swift */; };
 		536C0CAAA36E202DCA5DF77A /* HomarrBoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCDD53A5E9857C9580978FC7 /* HomarrBoardImporter.swift */; };
 		53ED255FC19BD723D6BC0EEA /* MetricFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63A02BD936F44771595AE79 /* MetricFormatting.swift */; };
 		544F7D5264114680B93431DD /* BeszelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311EB593D7210DDA8EE9A6DE /* BeszelSession.swift */; };
@@ -288,6 +290,7 @@
 		B3938CCDF6B4E16293C12316 /* DeploymentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A12A3AAF7FFB76FAE2F9103 /* DeploymentStore.swift */; };
 		B3EF77C6F2D6D981A3757883 /* HomepageLayoutProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F771C351E8BD282AFF25E8E4 /* HomepageLayoutProjection.swift */; };
 		B44966D7BBCD15A621E58812 /* SavedLayoutsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D81A8FEA29FA9894241D4623 /* SavedLayoutsView.swift */; };
+		B4867AD0B2EC516481BAE6DA /* SyncHistorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D1A5C0520A4DF7984406B5F /* SyncHistorySettingsView.swift */; };
 		B6A59427D1A60B960DB05F84 /* OperationalClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 716529551F0D11FDA92422D3 /* OperationalClient.swift */; };
 		B6BA7F46D20710DD69D1885A /* BoardImportEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC99C97040A923E0DCB7C27 /* BoardImportEvidence.swift */; };
 		B7441C08702585A73454B483 /* ImportedLayoutPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE4604A5CD6C363AB1D4B54C /* ImportedLayoutPresentation.swift */; };
@@ -503,6 +506,7 @@
 		99C0FE6D97D713A6F69699F2 /* WidgetGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetGallery.swift; sourceTree = "<group>"; };
 		9AB051C9252CE0E90E732F05 /* SourceFieldPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceFieldPicker.swift; sourceTree = "<group>"; };
 		9CD702D0232CED0A3F4A81F3 /* DashboardSectionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardSectionEditor.swift; sourceTree = "<group>"; };
+		9D1A5C0520A4DF7984406B5F /* SyncHistorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncHistorySettingsView.swift; sourceTree = "<group>"; };
 		9F72598FDB5AA13B8064EE69 /* KeychainSessionTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSessionTokenStore.swift; sourceTree = "<group>"; };
 		A6B14FF3183EF622383D3134 /* HostMetricsDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMetricsDetail.swift; sourceTree = "<group>"; };
 		A7BCD0A7B87709463068E938 /* SourceConnectionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceConnectionEditor.swift; sourceTree = "<group>"; };
@@ -650,6 +654,7 @@
 				9AB051C9252CE0E90E732F05 /* SourceFieldPicker.swift */,
 				1E746BF4F620EFB59E58FED1 /* SourceFieldsEditor.swift */,
 				01F5D7672E196D6D5CF3E28D /* SourceFieldSettingsView.swift */,
+				9D1A5C0520A4DF7984406B5F /* SyncHistorySettingsView.swift */,
 				99C0FE6D97D713A6F69699F2 /* WidgetGallery.swift */,
 			);
 			path = App;
@@ -1103,6 +1108,7 @@
 				4EDFECECB0D3B2920944D708 /* SourceFieldSettingsView.swift in Sources */,
 				8454603DB59D0AE862E8B948 /* SourceFieldsEditor.swift in Sources */,
 				4247AC6242DE8864896A402F /* SourceLayoutBaseline.swift in Sources */,
+				536A5984F2489345B29719FF /* SyncHistorySettingsView.swift in Sources */,
 				E39C6C1DF4D3FF5E34BFEA82 /* UserDefaultsStorageBudget.swift in Sources */,
 				C250FEEE38AEEB7D594FB0A8 /* WidgetContract.swift in Sources */,
 				4AC280CBDCEDE1E80A56D6D6 /* WidgetGallery.swift in Sources */,
@@ -1196,6 +1202,7 @@
 				DEAF385EA441C9BF4D95246A /* SourceFieldSettingsView.swift in Sources */,
 				FD0D7FDD60602B1D807DD945 /* SourceFieldsEditor.swift in Sources */,
 				80CEB20B12918D387A1097FE /* SourceLayoutBaseline.swift in Sources */,
+				B4867AD0B2EC516481BAE6DA /* SyncHistorySettingsView.swift in Sources */,
 				073A9FE9E359D0F32B4D15D8 /* UserDefaultsStorageBudget.swift in Sources */,
 				20D525D6E32D7E2C02A382CE /* WidgetContract.swift in Sources */,
 				0335FE4097CBA5616C245FAE /* WidgetGallery.swift in Sources */,
@@ -1456,6 +1463,7 @@
 				834787000D479C3147E491E8 /* SourceFieldSettingsView.swift in Sources */,
 				DF819903B00EA8C87A0B6282 /* SourceFieldsEditor.swift in Sources */,
 				89826350930B7D747A294339 /* SourceLayoutBaseline.swift in Sources */,
+				260D0AC9F0BE1FB585D106A8 /* SyncHistorySettingsView.swift in Sources */,
 				9433212B5AC0729947BB9A7B /* UserDefaultsStorageBudget.swift in Sources */,
 				57BFCE781BED8BF595012D0C /* WidgetContract.swift in Sources */,
 				DACE6633BE0647ECB2E6F867 /* WidgetGallery.swift in Sources */,
