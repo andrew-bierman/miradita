@@ -1050,8 +1050,13 @@ struct HostCard: View {
                 .monospacedDigit()
             }
         }
+        #if os(tvOS)
+        // Standard base suits 10-foot viewing; the density setting still applies (20/24/28).
+        .padding(DashboardPresentationRules(density: .standard, visualDensity: visualDensity).cardPadding)
+        #else
         // Compact base keeps the tighter native card while the density setting still applies (12/16/20).
         .padding(DashboardPresentationRules(density: .compact, visualDensity: visualDensity).cardPadding)
+        #endif
         .frame(maxWidth: .infinity, alignment: .leading)
         .dashboardCardSurface()
         .accessibilityElement(children: .combine)
