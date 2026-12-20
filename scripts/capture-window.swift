@@ -4,7 +4,7 @@ import AppKit
 let config = NSWorkspace.OpenConfiguration()
 config.activates = false
 config.createsNewApplicationInstance = true
-config.arguments = ["-ApplePersistenceIgnoreState", "YES"]
+config.arguments = ["-ApplePersistenceIgnoreState", "YES"] + Array(CommandLine.arguments.dropFirst(3))
 let url = URL(fileURLWithPath: CommandLine.arguments[1])
 let app: NSRunningApplication = try await withCheckedThrowingContinuation { continuation in
     NSWorkspace.shared.openApplication(at: url, configuration: config) { app, error in
