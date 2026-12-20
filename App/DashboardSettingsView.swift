@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DashboardSettingsRoute: String, Hashable {
-    case connection, layout, layouts, sources, fields, metrics, advanced, demo, about
+    case connection, layout, layouts, sources, fields, metrics, syncHistory, advanced, demo, about
     #if DEBUG
     case developer
     #endif
@@ -85,6 +85,10 @@ struct DashboardSettingsView<Destination: View>: View {
                                   icon: "play.rectangle", route: .demo)
                         }
                     }
+                    Section("iCloud") {
+                        entry("Version History & Sync", detail: "iCloud snapshots, restore, and Keychain sync",
+                              icon: "icloud.and.arrow.up", route: .syncHistory)
+                    }
                     Section("Advanced") {
                         entry("Import & configuration", detail: "Preview a board before replacing your layout",
                               icon: "square.and.arrow.down", route: .advanced)
@@ -167,6 +171,7 @@ struct DashboardSettingsView<Destination: View>: View {
         case .metrics: .green
         case .layouts: .indigo
         case .layout: .purple
+        case .syncHistory: .blue
         case .demo: .orange
         case .advanced: .gray
         case .about: .secondary
