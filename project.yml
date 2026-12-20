@@ -19,7 +19,7 @@ settings:
     # See docs/release/product-identity.md; product and display names use Miradita.
     SWIFT_VERSION: '6.0'
     SWIFT_EMIT_LOC_STRINGS: YES
-    MARKETING_VERSION: '1.0.0'
+    MARKETING_VERSION: '1.0.2'
     CURRENT_PROJECT_VERSION: '1'
     PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelTV
     CODE_SIGNING_ALLOWED: NO
