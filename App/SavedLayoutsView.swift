@@ -4,7 +4,7 @@ import SwiftUI
 struct SavedLayoutsView: View {
     let store: ConfigurationStore
     struct NameRequest: Identifiable {
-        enum Operation { case create, createKitchenSink, duplicate(String), rename(String) }
+        enum Operation { case create, createPreset(DashboardLayoutPreset), duplicate(String), rename(String) }
         let id = UUID()
         let operation: Operation
         let initialName: String
@@ -41,13 +41,24 @@ struct SavedLayoutsView: View {
             Section {
                 Button("New layout", systemImage: "plus") { nameRequest = .init(operation: .create, initialName: "") }
                     .accessibilityIdentifier("saved-layout-new")
-                if store.policy.allows(.healthyDemo) {
-                    Button("New Kitchen Sink layout", systemImage: "square.grid.2x2") {
-                        nameRequest = .init(operation: .createKitchenSink, initialName: suggestedKitchenSinkName())
-                    }
-                    .accessibilityIdentifier("saved-layout-new-kitchen-sink")
-                }
                 Text("New layouts start with computer cards. Duplicate a layout to keep its cards and source connections. Selection is local to this device.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Layout Presets") {
+                ForEach(availablePresets) { preset in
+                    Button {
+                        nameRequest = .init(operation: .createPreset(preset), initialName: store.suggestedName(for: preset))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(preset.title, systemImage: preset.systemImage)
+                            Text(preset.subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("saved-layout-preset-\(preset.rawValue)")
+                }
+                Text("Presets create a new saved layout on this device without changing existing boards or source connections.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -57,7 +68,7 @@ struct SavedLayoutsView: View {
                 SavedLayoutNameEditor(initialName: request.initialName, store: store) { name in
                     switch request.operation {
                     case .create: store.createLayout(name: name)
-                    case .createKitchenSink: store.createKitchenSinkLayout(name: name)
+                    case .createPreset(let preset): store.createLayout(from: preset, name: name)
                     case .duplicate(let id): store.duplicateLayout(id: id, name: name)
                     case .rename(let id): store.renameLayout(id: id, name: name)
                     }
@@ -73,14 +84,8 @@ struct SavedLayoutsView: View {
             Text("This removes only the saved layout. Source connections and sign-in stay on this device.")
         }
     }
-    private func suggestedKitchenSinkName() -> String {
-        let base = "Kitchen Sink"
-        if !store.layouts.contains(where: { $0.name.caseInsensitiveCompare(base) == .orderedSame }) { return base }
-        for number in 2...17 {
-            let candidate = "\(base) \(number)"
-            if !store.layouts.contains(where: { $0.name.caseInsensitiveCompare(candidate) == .orderedSame }) { return candidate }
-        }
-        return base
+    private var availablePresets: [DashboardLayoutPreset] {
+        DashboardLayoutPreset.allCases.filter { !$0.requiresHealthyDemo || store.policy.allows(.healthyDemo) }
     }
     private func suggestedCopyName(_ original: String) -> String {
         for number in 1...17 {
