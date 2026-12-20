@@ -100,13 +100,20 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                                         #endif
                                     }
                                 }
-                            }.padding(32)
+                            }
+                            #if os(tvOS)
+                            .padding(32)
+                            #else
+                            .padding(20)
+                            #endif
                         }
+                        #if os(tvOS)
                         // Native focus expands beyond the scroll viewport. Reserve a
                         // bounded halo without allowing rows to paint over the header.
                         .scrollClipDisabled()
                         .padding(.vertical, 32)
                         .clipped()
+                        #endif
                         .onChange(of: focusedCard) { _, id in
                             if let id { scroll.scrollTo(id, anchor: .center) }
                         }
