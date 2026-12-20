@@ -7,11 +7,14 @@ final class DemoShowcaseTests: XCTestCase {
 
     func testShowcaseCoversEverySupportedFamilyWithoutErrorScenarios() {
         let sections = DemoShowcase.sections(now: now)
-        XCTAssertEqual(sections.map(\.id), ["computers", "work", "services", "library"])
-        XCTAssertEqual(sections.map { $0.cards.count }, [2, 4, 3, 3])
-        XCTAssertEqual(cards.count, 12)
-        XCTAssertEqual(Set(cards.map(\.id)).count, 12)
-        XCTAssertTrue(Set(["demo-queue", "demo-workers", "demo-activity", "demo-series", "demo-health", "demo-capacity"]).isSubset(of: Set(cards.map(\.id))))
+        XCTAssertEqual(sections.map(\.id), ["computers", "host-history", "work", "services", "library"])
+        XCTAssertEqual(sections.map { $0.cards.count + $0.hostCharts.count }, [2, 3, 4, 4, 3])
+        XCTAssertEqual(cards.count, 13)
+        XCTAssertEqual(Set(cards.map(\.id)).count, 13)
+        let hostCharts = sections.flatMap(\.hostCharts)
+        XCTAssertEqual(hostCharts.count, 3)
+        XCTAssertEqual(Set(hostCharts.map(\.id)).count, 3)
+        XCTAssertTrue(Set(["demo-queue", "demo-workers", "demo-activity", "demo-series", "demo-health", "demo-capacity", "demo-maintenance"]).isSubset(of: Set(cards.map(\.id))))
         XCTAssertEqual(Set(cards.map { $0.config.family.rawValue }), ["metrics", "statistics", "list", "health", "gauges", "timeSeries"])
         for card in cards {
             XCTAssertEqual(card.config.provenance, .fixture)
@@ -20,6 +23,39 @@ final class DemoShowcaseTests: XCTestCase {
             XCTAssertNil(card.issue)
             XCTAssertFalse(card.isStale(at: now))
         }
+    }
+
+    func testHostChartsDensitiesAndCoverageInventoryAreComplete() throws {
+        let sections = DemoShowcase.sections(now: now)
+        let hostsByID = Dictionary(uniqueKeysWithValues: cards.compactMap { card -> (String, HostSnapshot)? in
+            guard case .metrics(let hosts) = card.value, let host = hosts.first else { return nil }
+            return (host.id, host)
+        })
+        let hostCharts = sections.flatMap(\.hostCharts)
+        XCTAssertEqual(Set(hostCharts.map(\.selection.style)), Set(HostChartSelection.Style.allCases))
+        for chart in hostCharts {
+            let host = try XCTUnwrap(hostsByID[chart.hostID])
+            let resolution = HostHistoryChartProjection.resolve(selection: chart.selection, history: host.history)
+            guard case .available(let resolved) = resolution else {
+                return XCTFail("Expected available resolution for \(chart.id)")
+            }
+            XCTAssertFalse(resolved.points.isEmpty)
+        }
+
+        let allDensities = Set(sections.flatMap { $0.cardDensities.values } + hostCharts.map(\.density))
+        XCTAssertEqual(allDensities, Set(DashboardConfiguration.Density.allCases))
+
+        guard case .statistics(let maintenanceRows) = try card("demo-maintenance").value else { return XCTFail() }
+        XCTAssertTrue(maintenanceRows.contains { if case .text = $0.value { return true }; return false })
+        XCTAssertTrue(maintenanceRows.contains { if case .boolean = $0.value { return true }; return false })
+        XCTAssertTrue(maintenanceRows.contains { if case .number = $0.value { return true }; return false })
+
+        let inventory = DemoShowcase.coverageInventory()
+        XCTAssertFalse(inventory.contains { $0.status == .missing })
+        let detailIDs = Set(inventory.filter { $0.category == .hostDetailSection }.map { String($0.id.dropFirst("hostDetail:".count)) })
+        XCTAssertEqual(detailIDs, HostHistoryChartCatalog.allSectionIDs)
+        XCTAssertEqual(inventory.first { $0.id == "family:unsupported" }?.status, .separateHealthyBoundary)
+        XCTAssertEqual(inventory.first { $0.id == "domain:error-stale-auth" }?.status, .separateHealthyBoundary)
     }
 
     func testHostCurrentValuesHistoryAndCapacitiesAgree() throws {
