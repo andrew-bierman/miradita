@@ -1506,6 +1506,7 @@ struct TelevisionCardLayout: Layout {
 @available(iOS 18.0, *)
 private struct SidebarAdaptableTabBarModifier: ViewModifier {
     func body(content: Content) -> some View {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) {
             content
                 .tabViewStyle(.sidebarAdaptable)
@@ -1514,6 +1515,10 @@ private struct SidebarAdaptableTabBarModifier: ViewModifier {
             content
                 .tabViewStyle(.sidebarAdaptable)
         }
+        #else
+        content
+            .tabViewStyle(.sidebarAdaptable)
+        #endif
     }
 }
 #endif
