@@ -18,18 +18,19 @@ final class SessionPersistenceUITests: XCTestCase {
         XCTAssertEqual(before["auth_200", default: 0], 0, "Use a fresh fixture server for this test")
         continueAfterFailure = false
         let app = XCUIApplication()
+        // A hosts-only board and no sources, regardless of what earlier plan tests saved.
         let fixtureArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-                                "-dashboard.configuration.v1", "fixture-only",
-                                "-dashboard.deployment.v1", "fixture-only"]
+                                "--dashboard-json", #"{"version":1,"title":"Session fixture","columns":2,"cards":[{"id":"computers","type":"hosts","binding":{"source":"beszel"}}]}"#,
+                                "--deployment-json", #"{"version":1,"sources":[]}"#]
         app.launchArguments = fixtureArguments
         app.launch()
         // Recover only this fixture after an interrupted prior test; never touch another account.
-        if app.buttons["host-sessionfixture1"].waitForExistence(timeout: 5) {
+        if Self.host("sessionfixture1", in: app).waitForExistence(timeout: 5) {
             try Self.forgetFixtureIfPresent(app)
             app.terminate()
             app.launch()
         }
-        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 15), "Dedicated simulator must start in demo with no saved real session")
+        XCTAssertTrue(Self.host("fixture-0", in: app).waitForExistence(timeout: 15), "Dedicated simulator must start in demo with no saved real session")
         try Self.assertConnectionSummary(app, connected: false)
         // Cleanup runs even after a failed assertion; only our unmistakable fixture
         // host may authorize forgetting. Never clear an unrelated saved account.
@@ -63,30 +64,31 @@ final class SessionPersistenceUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 20))
         try Self.assertConnectionSummary(app, connected: true)
-        XCTAssertTrue(app.buttons["host-sessionfixture1"].waitForExistence(timeout: 20))
+        XCTAssertTrue(Self.host("sessionfixture1", in: app).waitForExistence(timeout: 20))
         let signedIn = try await counters(origin)
         XCTAssertEqual(signedIn["auth_200"], 1)
         let firstSystems = signedIn["systems_200", default: 0]
         XCTAssertGreaterThan(firstSystems, 0)
 
         if environment["MIRADITA_REFRESH_LAYOUT_CHECK"] == "1" {
-            try Self.checkSettingsRefresh(app, host: app.buttons["host-sessionfixture1"], count: 1)
+            try Self.checkSettingsRefresh(app, host: Self.host("sessionfixture1", in: app), count: 1)
         }
 
         app.terminate()
         app.launchArguments = fixtureArguments // No origin, login or token injected.
         app.launch()
-        XCTAssertTrue(app.buttons["host-sessionfixture1"].waitForExistence(timeout: 20), "Keychain session must restore the fixture host")
+        XCTAssertTrue(Self.host("sessionfixture1", in: app).waitForExistence(timeout: 20), "Keychain session must restore the fixture host")
         try Self.assertConnectionSummary(app, connected: true)
         let restored = try await counters(origin)
         XCTAssertEqual(restored["auth_200"], 1, "Restoration must reuse the session without another password login")
         XCTAssertGreaterThan(restored["systems_200", default: 0], firstSystems)
         try Self.forgetFixtureIfPresent(app)
-        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(Self.host("fixture-0", in: app).waitForExistence(timeout: 10))
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons["host-sessionfixture1"].exists)
+        XCTAssertTrue(Self.host("fixture-0", in: app).waitForExistence(timeout: 15))
+        // A restore can land after the demo host appears; give it the same window it gets when signed in.
+        XCTAssertFalse(Self.host("sessionfixture1", in: app).waitForExistence(timeout: 20), "Forget must not restore the fixture session")
         try Self.assertConnectionSummary(app, connected: false)
         let afterForget = try await counters(origin)
         XCTAssertEqual(afterForget["auth_200"], 1)
@@ -1058,12 +1060,18 @@ final class SessionPersistenceUITests: XCTestCase {
         XCTAssertEqual(host.frame.height, baseline.height, accuracy: 1)
     }
 
+    /// Passive View exposes host cards as plain elements; only Edit makes them buttons.
+    @MainActor
+    private static func host(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "host-" + id).firstMatch
+    }
+
     @MainActor
     private static func forgetFixtureIfPresent(_ app: XCUIApplication) throws {
-        guard app.buttons["host-sessionfixture1"].exists else { return }
+        guard host("sessionfixture1", in: app).exists else { return }
         try openSettings(app)
         try confirmForget(app)
         try closeSettingsAndView(app)
-        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 10), "Synthetic Keychain session cleanup must complete")
+        XCTAssertTrue(host("fixture-0", in: app).waitForExistence(timeout: 10), "Synthetic Keychain session cleanup must complete")
     }
 }
