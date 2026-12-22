@@ -87,7 +87,8 @@ final class SessionPersistenceUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(Self.host("fixture-0", in: app).waitForExistence(timeout: 15))
-        XCTAssertFalse(Self.host("sessionfixture1", in: app).exists)
+        // A restore can land after the demo host appears; give it the same window it gets when signed in.
+        XCTAssertFalse(Self.host("sessionfixture1", in: app).waitForExistence(timeout: 20), "Forget must not restore the fixture session")
         try Self.assertConnectionSummary(app, connected: false)
         let afterForget = try await counters(origin)
         XCTAssertEqual(afterForget["auth_200"], 1)

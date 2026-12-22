@@ -89,7 +89,7 @@ for platform in ([args.platform] if args.platform else devices):
         ], text=True).strip()
         try:
             # A still-booting simulator can reject the first app launch ("unknown to FrontBoard").
-            subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, stdout=subprocess.DEVNULL, timeout=300)
             run_tests(root, scratch, device, platform)
             if platform == "tvOS":
                 # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
