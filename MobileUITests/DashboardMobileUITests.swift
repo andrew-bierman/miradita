@@ -394,7 +394,7 @@ final class DashboardMobileUITests: XCTestCase {
             }
             XCTAssertTrue(
                 waitForBackground(app, timeout: 15),
-                "App did not enter background after pressing Home (state=\(app.state.rawValue))"
+                "App did not enter background after Home and the Settings fallback (state=\(app.state.rawValue))"
             )
         }
         app.activate()
