@@ -353,7 +353,7 @@ final class DashboardMobileUITests: XCTestCase {
         // A menu item tap can be dropped (menu closes or stays open with no selection);
         // confirm through the picker's label, which reads the saved value, and retry.
         let item = app.buttons[option]
-        let selected = NSPredicate(format: "label ENDSWITH %@", option)
+        let selected = NSPredicate(format: "label ENDSWITH %@ OR value ==[c] %@", option, option)
         for _ in 0..<3 {
             if !item.exists {
                 reveal(picker, in: app); picker.tap()
