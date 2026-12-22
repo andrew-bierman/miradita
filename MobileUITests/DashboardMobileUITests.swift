@@ -512,6 +512,8 @@ final class DashboardMobileUITests: XCTestCase {
         reveal(menu, in: app)
         menu.tap()
         let scene = app.buttons[name]
+        // CI simulators occasionally drop the tap on the Demo scene link; tap it once more.
+        if !scene.waitForExistence(timeout: 5) && menu.exists && menu.isHittable { menu.tap() }
         XCTAssertTrue(scene.waitForExistence(timeout: 5))
         scene.tap()
         XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 5))
