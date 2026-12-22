@@ -88,6 +88,8 @@ for platform in ([args.platform] if args.platform else devices):
             "xcrun", "simctl", "create", "Miradita-E2E", f"com.apple.CoreSimulator.SimDeviceType.{devices[platform]}",
         ], text=True).strip()
         try:
+            # A still-booting simulator can reject the first app launch ("unknown to FrontBoard").
+            subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, stdout=subprocess.DEVNULL)
             run_tests(root, scratch, device, platform)
             if platform == "tvOS":
                 # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
