@@ -163,9 +163,7 @@ final class DashboardMobileUITests: XCTestCase {
         reveal(metrics, in: app); metrics.tap()
         let density = app.buttons["card-density-computers"]
         XCTAssertTrue(density.waitForExistence(timeout: 5))
-        reveal(density, in: app); density.tap()
-        let detailed = app.buttons["Detailed"]
-        XCTAssertTrue(detailed.waitForExistence(timeout: 5)); detailed.tap()
+        choose("Detailed", from: density, in: app)
         closeMetricVisibility(app); closeConfiguration(app)
         let uptime = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Uptime:")).firstMatch
         scrollDashboardToTop(app)
@@ -179,9 +177,7 @@ final class DashboardMobileUITests: XCTestCase {
         openConfiguration(app)
         reveal(metrics, in: app); metrics.tap()
         XCTAssertTrue(density.waitForExistence(timeout: 5))
-        reveal(density, in: app); density.tap()
-        let standard = app.buttons["Standard"]
-        XCTAssertTrue(standard.waitForExistence(timeout: 5)); standard.tap()
+        choose("Standard", from: density, in: app)
         closeMetricVisibility(app); closeConfiguration(app)
         XCTAssertFalse(uptime.exists, "Standard density must remove the additional summary")
     }
@@ -353,6 +349,23 @@ final class DashboardMobileUITests: XCTestCase {
         app.terminate()
     }
 
+    @MainActor private func choose(_ option: String, from picker: XCUIElement, in app: XCUIApplication) {
+        // A menu item tap can be dropped (menu closes or stays open with no selection);
+        // confirm through the picker's label, which reads the saved value, and retry.
+        let item = app.buttons[option]
+        let selected = NSPredicate(format: "label ENDSWITH %@ OR value ==[c] %@", option, option)
+        for _ in 0..<3 {
+            if !item.exists {
+                reveal(picker, in: app); picker.tap()
+                XCTAssertTrue(item.waitForExistence(timeout: 5))
+            }
+            item.tap()
+            let saved = XCTNSPredicateExpectation(predicate: selected, object: picker)
+            if XCTWaiter.wait(for: [saved], timeout: 3) == .completed { return }
+        }
+        XCTFail("\(picker) did not select \(option); label is \(picker.label)")
+    }
+
     @MainActor private func closeMetricVisibility(_ app: XCUIApplication) {
         let close = app.buttons["metric-visibility-close"]
         reveal(close, in: app)
@@ -375,12 +388,13 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func backgroundAndActivate(_ app: XCUIApplication) {
         XCUIDevice.shared.press(.home)
         if !waitForBackground(app, timeout: 15) {
+            // CI simulators sometimes ignore Home; bringing Settings forward backgrounds the app too.
             if app.state == .runningForeground {
-                XCUIDevice.shared.press(.home)
+                XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
             }
             XCTAssertTrue(
                 waitForBackground(app, timeout: 15),
-                "App did not enter background after pressing Home (state=\(app.state.rawValue))"
+                "App did not enter background after Home and the Settings fallback (state=\(app.state.rawValue))"
             )
         }
         app.activate()
