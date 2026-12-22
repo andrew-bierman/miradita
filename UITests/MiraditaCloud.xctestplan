@@ -20,7 +20,17 @@
     {
       "parallelizable": false,
       "selectedTests": [
-        "ViewModeUITests/testContentOnlyViewSettingsAndDone()"
+        "ViewModeUITests/testViewUsesSafeTopAndKeepsOverflowScrollable()",
+        "ViewModeUITests/testStandardViewBalancesFullRowMargins()",
+        "ViewModeUITests/testDraftCancelPreservesSavedBoard()",
+        "ViewModeUITests/testContentOnlyViewSettingsAndDone()",
+        "ViewModeUITests/testNativeEditPersistsUntilExplicitExit()",
+        "ViewModeUITests/testNativeSourceFormClosesWithoutSaving()",
+        "ViewModeUITests/testRelaunchStartsInViewAndKeepsSavedBoard()",
+        "ViewModeUITests/testEmptyDashboardSetupRemainsDiscoverable()",
+        "ViewModeUITests/testSizedWidgetsNeutralViewArrangeAndRelaunch()",
+        "ViewModeUITests/testLegacyHostRemoteDetailFromNeutralView()",
+        "ViewModeUITests/testCandidateLightDarkAccessibilityAndSettings()"
       ],
       "target": {
         "containerPath": "container:Miradita.xcodeproj",
