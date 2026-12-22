@@ -388,8 +388,9 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func backgroundAndActivate(_ app: XCUIApplication) {
         XCUIDevice.shared.press(.home)
         if !waitForBackground(app, timeout: 15) {
+            // CI simulators sometimes ignore Home; bringing Settings forward backgrounds the app too.
             if app.state == .runningForeground {
-                XCUIDevice.shared.press(.home)
+                XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
             }
             XCTAssertTrue(
                 waitForBackground(app, timeout: 15),
