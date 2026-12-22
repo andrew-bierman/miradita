@@ -52,7 +52,7 @@ def run_tests(root, scratch, device, platform, session_test=None):
 def start_session_fixture(root, scratch):
     """Start the loopback Beszel fixture and return its origin; stopped by the platform's finally."""
     log = scratch / "session-fixture.log"
-    server = subprocess.Popen([sys.executable, root / "tools/test-beszel-session-server.py", "--duration", "900"],
+    server = subprocess.Popen([sys.executable, root / "tools/test-beszel-session-server.py", "--duration", "1800"],
                               stdout=log.open("w"), stderr=subprocess.STDOUT)
     fixtures.append(server)
     for _ in range(100):
