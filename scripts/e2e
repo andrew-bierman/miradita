@@ -8,11 +8,17 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
+import time
 
 
-def run_tests(root, scratch, device, platform):
-    if platform == "tvOS":
+def run_tests(root, scratch, device, platform, session_test=None):
+    if session_test:
+        scheme = "MiraditaCloud"
+        expected = 1
+        selection = [f"-only-testing:{session_test}"]
+    elif platform == "tvOS":
         scheme = "MiraditaCloud"
         plan = json.loads((root / "UITests/MiraditaCloud.xctestplan").read_text())
         expected = sum(len(target["selectedTests"]) for target in plan["testTargets"])
@@ -23,7 +29,10 @@ def run_tests(root, scratch, device, platform):
         expected = len(re.findall(r"\bfunc (test\w+)\(", source))
         selection = ["-only-testing:MiraditaMobileUITests/DashboardMobileUITests"]
     print(f"Running {expected} {platform} tests on {device}", flush=True)
-    result = scratch / "ui.xcresult"
+    env = dict(os.environ)
+    if session_test:
+        env.update(TEST_RUNNER_MIRADITA_SESSION_FIXTURE="1", TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN=start_session_fixture(root, scratch))
+    result = scratch / ("session.xcresult" if session_test else "ui.xcresult")
     subprocess.run([
         "nice", "-n", "10", "xcodebuild", "test", "-jobs", "3",
         "-project", "Miradita.xcodeproj", "-scheme", scheme,
@@ -32,7 +41,7 @@ def run_tests(root, scratch, device, platform):
         "-parallel-testing-enabled", "NO", "-testLanguage", "en", "-testRegion", "US",
         *selection,
         "CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-",
-    ], check=True, cwd=root)
+    ], check=True, cwd=root, env=env)
     summary = json.loads(subprocess.check_output([
         "xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result,
     ]))
@@ -40,10 +49,27 @@ def run_tests(root, scratch, device, platform):
         raise SystemExit(f"Expected {expected} UI passes, got {summary['passedTests']} with {summary['skippedTests']} skipped")
 
 
+def start_session_fixture(root, scratch):
+    """Start the loopback Beszel fixture and return its origin; stopped by the platform's finally."""
+    log = scratch / "session-fixture.log"
+    server = subprocess.Popen([sys.executable, root / "tools/test-beszel-session-server.py", "--duration", "900"],
+                              stdout=log.open("w"), stderr=subprocess.STDOUT)
+    fixtures.append(server)
+    for _ in range(100):
+        line = log.read_text().partition("\n")[0]
+        if line.endswith("}"):
+            return json.loads(line)["origin"]
+        if server.poll() is not None:
+            break
+        time.sleep(0.1)
+    raise SystemExit("Session fixture server did not report its origin")
+
+
 def interrupt(signum, frame):
     raise SystemExit(128 + signum)
 
 
+fixtures = []
 devices = {"iOS": "iPhone-16-Pro-Max", "tvOS": "Apple-TV-4K-4K"}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--platform", choices=devices, help="Run only one platform locally")
@@ -63,6 +89,13 @@ for platform in ([args.platform] if args.platform else devices):
         ], text=True).strip()
         try:
             run_tests(root, scratch, device, platform)
+            if platform == "tvOS":
+                # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
+                run_tests(root, scratch, device, platform, "MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture")
         finally:
+            for server in fixtures:
+                server.terminate()
+                server.wait()
+            fixtures.clear()
             subprocess.run(["xcrun", "simctl", "shutdown", device], check=False)
             subprocess.run(["xcrun", "simctl", "delete", device], check=True)

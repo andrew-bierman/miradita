@@ -64,4 +64,4 @@ Run `bash scripts/app_store_screenshots.sh` on a clean Mac test account with Eng
 Run `scripts/e2e` on macOS with Python 3.10+, Xcode 26 or later, and the iOS and tvOS runtimes for iPhone 16 Pro Max and Apple TV 4K. Each suite gets a new simulator. The command executes serially, rejects skipped or missing tests and removes its simulators and build output. No live server or credentials are needed.
 
 - `scripts/e2e --platform iOS` checks dashboard recovery, history, metrics, settings validation, customization and persistence.
-- `scripts/e2e --platform tvOS` runs the MiraditaCloud plan. It uses remote control input to open Edit and Settings and return to the dashboard. Physical Apple TV acceptance remains a separate release gate.
+- `scripts/e2e --platform tvOS` runs the MiraditaCloud plan. It uses remote control input to open Edit and Settings and return to the dashboard. It then starts `tools/test-beszel-session-server.py` on 127.0.0.1 and runs `SessionPersistenceUITests`: self-hosted sign-in, Keychain restore after relaunch, and Forget, using only synthetic credentials. Physical Apple TV acceptance remains a separate release gate.
