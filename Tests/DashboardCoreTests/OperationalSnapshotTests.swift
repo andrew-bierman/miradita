@@ -71,7 +71,7 @@ final class OperationalSnapshotTests: XCTestCase {
         XCTAssertEqual(decode(#"{"health":"login"}"#, source: source).issue, .authentication)
     }
 
-    func testTimestampKeyFallsBackToAgeKeyWhenMissingOrUnparseable() {
+    func testTimestampKeyDoesNotFallBackToAgeKeyWhenMissingOrUnparseable() {
         var source = OperationalSource.sampleStats
         var freshness = OperationalSource.Freshness()
         freshness.timestampKey = "sampledAt"
@@ -80,11 +80,11 @@ final class OperationalSnapshotTests: XCTestCase {
         let explicitTimestamp = decode(#"{"state":"Fresh","sampledAt":"1970-01-01T00:16:10Z","age":"5s","pending":2}"#, source: source)
         XCTAssertEqual(explicitTimestamp.sampledAt, now.addingTimeInterval(-30))
 
-        let fallbackAge = decode(#"{"state":"Fresh","sampledAt":"not-a-date","age":"5s","pending":2}"#, source: source)
-        XCTAssertEqual(fallbackAge.sampledAt, now.addingTimeInterval(-5))
+        let unparseableTimestamp = decode(#"{"state":"Fresh","sampledAt":"not-a-date","age":"5s","pending":2}"#, source: source)
+        XCTAssertNil(unparseableTimestamp.sampledAt)
 
         let missingTimestamp = decode(#"{"state":"Fresh","age":"5s","pending":2}"#, source: source)
-        XCTAssertEqual(missingTimestamp.sampledAt, now.addingTimeInterval(-5))
+        XCTAssertNil(missingTimestamp.sampledAt)
     }
 
     func testNoFreshnessAllMissingFieldsKeepNilIssueAndDoNotFabricateZero() {

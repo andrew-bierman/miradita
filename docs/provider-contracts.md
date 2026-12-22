@@ -40,5 +40,5 @@ Implemented in `OperationalSnapshots.swift`, `OperationalClient.swift`, and `Ope
 - **Generic scalar projection**: Supports `statistics` (e.g., queue `pending`, `claimed`, `blocked`, `completed`), `list`, `health`, `timeSeries`, and `gauges` via `SourceDocument` (256 KiB cap, depth ≤ 32, value count ≤ 10,000, credential-key redaction).
 - **Freshness & auth envelope**:
   - When `freshness` is configured, `stateKey` (`"state"`) must match `freshValue` (`"Fresh"`) or `staleValue` (`"Stale"`). `authenticationValue` (`"Credential required"`) sets `WidgetIssue.authentication`; any other state sets `.unavailable`, suppresses `sampledAt`, and forces all projected fields to `.missing` with `fieldNotices`.
-  - `sampledAt` resolves from `freshness.timestampKey` when present and valid ISO-8601, falling back to `freshness.ageKey` (`"<N>s"`).
+  - `sampledAt` resolves from `freshness.timestampKey` (must be present and valid ISO-8601; never falls back to `ageKey` or local fetch time) when `timestampKey` is configured, or from `freshness.ageKey` (`"<N>s"`) otherwise.
   - Subsequent fetch failures in `OperationalStore` retain last-successful values while surfacing `issue` and `failedResponse` and never appending failed samples to `ObservedTimeSeries`.

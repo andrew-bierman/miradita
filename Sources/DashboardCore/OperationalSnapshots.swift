@@ -30,16 +30,12 @@ public enum OperationalSnapshots {
             let usable = state == freshness.freshValue || state == freshness.staleValue
             issue = usable ? nil : state == freshness.authenticationValue ? .authentication : .unavailable
             stale = state == freshness.staleValue
-            if usable {
-                if let timestampKey = freshness.timestampKey,
-                   let timestamp = metadata(timestampKey),
-                   let parsed = PBDate.parse(timestamp) {
-                    sampledAt = parsed
-                } else if let age = metadata(freshness.ageKey), age.last == "s" {
-                    let digits = age.dropLast()
-                    if !digits.isEmpty, digits.utf8.allSatisfy({ (48...57).contains($0) }), let seconds = UInt64(digits) {
-                        sampledAt = now.addingTimeInterval(-Double(seconds))
-                    }
+            if usable, let timestampKey = freshness.timestampKey {
+                if let timestamp = metadata(timestampKey) { sampledAt = PBDate.parse(timestamp) }
+            } else if usable, let age = metadata(freshness.ageKey), age.last == "s" {
+                let digits = age.dropLast()
+                if !digits.isEmpty, digits.utf8.allSatisfy({ (48...57).contains($0) }), let seconds = UInt64(digits) {
+                    sampledAt = now.addingTimeInterval(-Double(seconds))
                 }
             }
         }
