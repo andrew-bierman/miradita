@@ -27,7 +27,6 @@
         "ViewModeUITests/testNativeEditPersistsUntilExplicitExit()",
         "ViewModeUITests/testNativeSourceFormClosesWithoutSaving()",
         "ViewModeUITests/testRelaunchStartsInViewAndKeepsSavedBoard()",
-        "ViewModeUITests/testEmptyDashboardSetupRemainsDiscoverable()",
         "ViewModeUITests/testSizedWidgetsNeutralViewArrangeAndRelaunch()",
         "ViewModeUITests/testLegacyHostRemoteDetailFromNeutralView()",
         "ViewModeUITests/testCandidateLightDarkAccessibilityAndSettings()"
