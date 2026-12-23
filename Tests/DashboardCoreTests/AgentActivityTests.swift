@@ -116,4 +116,31 @@ final class AgentActivityTests: XCTestCase {
         XCTAssertEqual(feed.runningCount(at: now), 1)
     }
 
+    func testEndedSessionOlderThanNinetySecondsDoesNotPoisonCompleteCounts() throws {
+        var feed = AgentActivityFeed(host: "workstation", provider: .codex)
+        let date = ISO8601DateFormatter()
+        let endedData = try JSONSerialization.data(withJSONObject: [
+            "version": 1,
+            "host": "workstation",
+            "provider": "codex",
+            "coverage": "complete",
+            "collectorGeneration": "g1",
+            "collectorCheckedAt": date.string(from: now),
+            "sessions": [[
+                "id": "ended-1",
+                "state": "ended",
+                "observedAt": date.string(from: now.addingTimeInterval(-120)),
+                "evidence": "session-end",
+                "sequence": 1,
+            ]],
+        ])
+        XCTAssertTrue(try feed.ingest(endedData, now: now))
+        XCTAssertEqual(feed.runningCount(at: now), 0)
+        XCTAssertEqual(feed.idleCount(at: now), 0)
+
+        // An active session older than 90s still forces Unknown (nil) counts.
+        try feed.ingest(payload(age: 120, checked: 10, sequence: 2, state: "running"), now: now.addingTimeInterval(10))
+        XCTAssertNil(feed.runningCount(at: now.addingTimeInterval(10)))
+    }
+
 }
