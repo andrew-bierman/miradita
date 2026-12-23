@@ -26,7 +26,7 @@ import Observation
     @discardableResult public func save(_ credential: SourceCredential, for reference: SourceAuthorizationReference, remember: Bool) async -> Bool {
         guard begin() else { return false }; defer { working = false; revision &+= 1 }
         do { try await authorization.save(credential, for: reference, remember: remember); return true }
-        catch { self.error = SourceAuthorizationError.secureStorage.localizedDescription; return false }
+        catch { self.error = (error as? SourceAuthorizationError)?.localizedDescription ?? SourceAuthorizationError.secureStorage.localizedDescription; return false }
     }
     @discardableResult public func create(_ credential: SourceCredential, origin: URL, remember: Bool, deployment: DeploymentStore, board: Bool, sourceIDs: Set<String>, expectedGeneration: Int) async -> SourceAuthorizationReference? {
         guard begin() else { return nil }; defer { working = false; revision &+= 1 }

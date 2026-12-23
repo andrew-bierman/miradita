@@ -138,4 +138,115 @@ final class OperationalStoreTests: XCTestCase {
         let calls = await provider.calls
         XCTAssertEqual(calls, 1)
     }
+    @MainActor func testCancelledEntryRefreshDoesNotFetch() async {
+        let provider = SummaryProvider()
+        let store = OperationalStore(provider: provider)
+        let task = Task { await store.refresh(sources: [.sampleList]) }
+        task.cancel()
+        await task.value
+        let calls = await provider.calls
+        XCTAssertEqual(calls, 0)
+        XCTAssertFalse(store.loading)
+        XCTAssertTrue(store.snapshots.isEmpty)
+    }
+    @MainActor func testPollPausesOnAuthenticationUntilAuthorizationRevisionOrSourceConfigChanges() async {
+        let provider = AuthPauseProvider()
+        let store = OperationalStore(provider: provider)
+        let source = OperationalSource.sampleList
+
+        let initialPoll = Task { await store.poll(sources: [source]) }
+        while await provider.calls < 1 || store.loading { await Task.yield() }
+        initialPoll.cancel()
+        await initialPoll.value
+        XCTAssertEqual(store.snapshots[source.id]?.issue, .authentication)
+
+        let pausedPoll = Task { await store.poll(sources: [source]) }
+        for _ in 0..<5 { await Task.yield() }
+        pausedPoll.cancel()
+        await pausedPoll.value
+        let callsWhilePaused = await provider.calls
+        XCTAssertEqual(callsWhilePaused, 1)
+
+        await provider.setAuthentication(false)
+        await provider.bumpRevision()
+        let revisionResumedPoll = Task { await store.poll(sources: [source]) }
+        while await provider.calls < 2 || store.loading { await Task.yield() }
+        revisionResumedPoll.cancel()
+        await revisionResumedPoll.value
+        XCTAssertNil(store.snapshots[source.id]?.issue)
+
+        await provider.setAuthentication(true)
+        let reFailedPoll = Task { await store.poll(sources: [source]) }
+        while await provider.calls < 3 || store.loading { await Task.yield() }
+        reFailedPoll.cancel()
+        await reFailedPoll.value
+        XCTAssertEqual(store.snapshots[source.id]?.issue, .authentication)
+
+        let rePausedPoll = Task { await store.poll(sources: [source]) }
+        for _ in 0..<5 { await Task.yield() }
+        rePausedPoll.cancel()
+        await rePausedPoll.value
+        let callsWhileRePaused = await provider.calls
+        XCTAssertEqual(callsWhileRePaused, 3)
+
+        var reconfigured = source
+        reconfigured.endpoint = URL(string: "https://reconfigured.example.invalid/status")!
+        await provider.setAuthentication(false)
+        let configResumedPoll = Task { await store.poll(sources: [reconfigured]) }
+        while await provider.calls < 4 || store.loading { await Task.yield() }
+        configResumedPoll.cancel()
+        await configResumedPoll.value
+        XCTAssertNil(store.snapshots[reconfigured.id]?.issue)
+    }
+    @MainActor func testManualRefreshRetriesAfterAuthenticationAndClearsPauseOnSuccess() async {
+        let provider = AuthPauseProvider()
+        let store = OperationalStore(provider: provider)
+        let source = OperationalSource.sampleList
+
+        let initialPoll = Task { await store.poll(sources: [source]) }
+        while await provider.calls < 1 || store.loading { await Task.yield() }
+        initialPoll.cancel()
+        await initialPoll.value
+        XCTAssertEqual(store.snapshots[source.id]?.issue, .authentication)
+
+        let pausedPoll = Task { await store.poll(sources: [source]) }
+        for _ in 0..<5 { await Task.yield() }
+        pausedPoll.cancel()
+        await pausedPoll.value
+        let callsWhilePaused = await provider.calls
+        XCTAssertEqual(callsWhilePaused, 1)
+
+        await store.refresh(sources: [source])
+        let callsAfterFailedManual = await provider.calls
+        XCTAssertEqual(callsAfterFailedManual, 2)
+        XCTAssertEqual(store.snapshots[source.id]?.issue, .authentication)
+
+        await provider.setAuthentication(false)
+        await store.refresh(sources: [source])
+        let callsAfterRecoveredManual = await provider.calls
+        XCTAssertEqual(callsAfterRecoveredManual, 3)
+        XCTAssertNil(store.snapshots[source.id]?.issue)
+
+        let resumedPoll = Task { await store.poll(sources: [source]) }
+        while await provider.calls < 4 || store.loading { await Task.yield() }
+        resumedPoll.cancel()
+        await resumedPoll.value
+        let callsAfterResumedPoll = await provider.calls
+        XCTAssertEqual(callsAfterResumedPoll, 4)
+    }
+}
+
+private actor AuthPauseProvider: OperationalProviding {
+    private var revision: UInt64 = 1
+    private var authentication = true
+    private(set) var calls = 0
+    var authorizationRevision: UInt64 { revision }
+    func setAuthentication(_ value: Bool) { authentication = value }
+    func bumpRevision() { revision &+= 1 }
+    func fetch(source: OperationalSource, now: Date) async throws -> WidgetSnapshot {
+        calls += 1
+        if authentication { throw DashboardError.authentication }
+        return WidgetSnapshot(config: .init(id: source.rawValue, title: source.title, family: source.family, source: "test"),
+                              value: .list([]), sampledAt: Date(timeIntervalSince1970: 100))
+    }
 }
