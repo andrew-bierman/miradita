@@ -13,6 +13,7 @@ struct DashboardEditingCard<Content: View>: View {
         Button(action: action) {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay {
                     RoundedRectangle(cornerRadius: 16)
                         .strokeBorder(moving ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: moving || focused ? 4 : 2, dash: moving ? [8, 5] : []))
