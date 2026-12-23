@@ -143,4 +143,91 @@ final class AgentActivityTests: XCTestCase {
         XCTAssertNil(feed.runningCount(at: now.addingTimeInterval(10)))
     }
 
+    func testEndedSessionOlderThanNinetySecondsDoesNotMarkSnapshotStale() throws {
+        let source = OperationalSource(
+            id: "codex-activity",
+            title: "Codex Activity",
+            presentation: .list,
+            endpoint: URL(string: "https://example.invalid/activity")!,
+            fields: [],
+            activity: .init(host: "workstation", provider: .codex)
+        )
+        var feed = AgentActivityFeed(host: "workstation", provider: .codex)
+        let date = ISO8601DateFormatter()
+        let endedData = try JSONSerialization.data(withJSONObject: [
+            "version": 1,
+            "host": "workstation",
+            "provider": "codex",
+            "coverage": "complete",
+            "collectorGeneration": "g1",
+            "collectorCheckedAt": date.string(from: now),
+            "sessions": [[
+                "id": "ended-1",
+                "state": "ended",
+                "observedAt": date.string(from: now.addingTimeInterval(-120)),
+                "evidence": "session-end",
+                "sequence": 1,
+            ]],
+        ])
+        XCTAssertTrue(try feed.ingest(endedData, now: now))
+
+        let snapshot = AgentActivitySnapshots.project(feed, source: source, now: now)
+        XCTAssertFalse(snapshot.sourceIsStale)
+        XCTAssertEqual(snapshot.config.staleAfter, 90)
+        guard case .list(let items) = snapshot.value else { return XCTFail("Expected list snapshot") }
+        let endedRow = try XCTUnwrap(items.first { $0.id == "ended-1" })
+        XCTAssertEqual(endedRow.state, "Last observed ended")
+        XCTAssertFalse(endedRow.state.contains("Stale"))
+
+        // An active session older than 90s still marks the snapshot and its row stale.
+        try feed.ingest(payload(age: 120, checked: 10, sequence: 2, state: "running"), now: now.addingTimeInterval(10))
+        let staleSnapshot = AgentActivitySnapshots.project(feed, source: source, now: now.addingTimeInterval(10))
+        XCTAssertTrue(staleSnapshot.sourceIsStale)
+        XCTAssertEqual(staleSnapshot.config.staleAfter, 0)
+        guard case .list(let staleItems) = staleSnapshot.value else { return XCTFail("Expected list snapshot") }
+        let activeRow = try XCTUnwrap(staleItems.first { $0.id == "session1" })
+        XCTAssertEqual(activeRow.state, "Last observed running · Stale")
+    }
+
+    func testClaudeCodeProviderDecodeIngestAndProject() throws {
+        let date = ISO8601DateFormatter()
+        let data = try JSONSerialization.data(withJSONObject: [
+            "version": 1,
+            "host": "workstation",
+            "provider": "claude-code",
+            "coverage": "complete",
+            "collectorGeneration": "g1",
+            "collectorCheckedAt": date.string(from: now),
+            "sessions": [[
+                "id": "claude-1",
+                "state": "running",
+                "observedAt": date.string(from: now),
+                "evidence": "runtime-status",
+                "sequence": 1,
+            ]],
+        ])
+        let summary = try AgentActivitySummary.decode(data, host: "workstation", provider: .claudeCode)
+        XCTAssertEqual(summary.provider, .claudeCode)
+        XCTAssertEqual(summary.sessions.first?.id, "claude-1")
+
+        var feed = AgentActivityFeed(host: "workstation", provider: .claudeCode)
+        XCTAssertTrue(try feed.ingest(data, now: now))
+        XCTAssertEqual(feed.runningCount(at: now), 1)
+
+        let source = OperationalSource(
+            id: "claude-activity",
+            title: "Claude Code Activity",
+            presentation: .list,
+            endpoint: URL(string: "https://example.invalid/claude")!,
+            fields: [],
+            activity: .init(host: "workstation", provider: .claudeCode)
+        )
+        let snapshot = AgentActivitySnapshots.project(feed, source: source, now: now)
+        XCTAssertFalse(snapshot.sourceIsStale)
+        XCTAssertTrue(snapshot.config.source.contains("claude-code"))
+        guard case .list(let items) = snapshot.value else { return XCTFail("Expected list snapshot") }
+        XCTAssertEqual(items.first(where: { $0.id == "claude-1" })?.state, "Last observed running")
+        XCTAssertEqual(items.first(where: { $0.id == "activity:counts" })?.state, "Running: 1 · Idle: 0")
+    }
+
 }
