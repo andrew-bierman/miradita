@@ -52,17 +52,18 @@ def run_tests(root, scratch, device, platform, only_test=None, fixture_env=None,
 def start_fixture(script_path, scratch, log_name, extra_args=()):
     """Start a loopback-only fixture script and return its origin; stopped by the platform's finally."""
     log = scratch / log_name
-    server = subprocess.Popen([sys.executable, script_path, *extra_args],
-                              stdout=log.open("w"), stderr=subprocess.STDOUT)
+    with log.open("w") as log_file:
+        server = subprocess.Popen([sys.executable, "-u", script_path, *extra_args],
+                                  stdout=log_file, stderr=subprocess.STDOUT)
     fixtures.append(server)
-    for _ in range(100):
+    for _ in range(300):
         line = log.read_text().partition("\n")[0]
         if line.endswith("}"):
             return json.loads(line)["origin"]
         if server.poll() is not None:
             break
         time.sleep(0.1)
-    raise SystemExit(f"Fixture server {script_path.name} did not report its origin")
+    raise SystemExit(f"Fixture server {script_path.name} did not report its origin (exit={server.poll()}): {log.read_text().strip()}")
 
 
 def interrupt(signum, frame):
