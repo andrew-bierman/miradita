@@ -362,4 +362,12 @@ final class SourceConnectionCoordinatorTests: XCTestCase {
         do { _ = try await service.state(reference); XCTFail("Read failure was hidden") }
         catch { XCTAssertEqual(error as? SourceAuthorizationError, .secureStorage) }
     }
+    @MainActor func testSavePreservesSpecificSourceAuthorizationError() async throws {
+        let storage = MemorySourceCredentialStore()
+        let coordinator = SourceConnectionCoordinator(store: storage)
+        let reference = try SourceAuthorizationReference(origin: URL(string: "https://fixture.invalid")!, method: .basic)
+        let mismatchedCredential = try SourceCredential(method: .bearer, secret: "synthetic-token")
+        assertFalse(await coordinator.save(mismatchedCredential, for: reference, remember: true))
+        XCTAssertEqual(coordinator.error, SourceAuthorizationError.invalidCredential.localizedDescription)
+    }
 }

@@ -117,4 +117,31 @@ final class PollLifecycleTests: XCTestCase, @unchecked Sendable {
         second.cancel()
         await second.value
     }
+
+    @MainActor func testOverlappingSummaryPollRestartPublishesReplacementResults() async {
+        let provider = PollGate()
+        let store = OperationalStore(provider: provider)
+
+        let firstStarted = expectation(description: "first summary poll began")
+        await provider.arm(firstStarted)
+        let first = Task { await store.poll(sources: [.sampleList]) }
+        await fulfillment(of: [firstStarted], timeout: 2)
+
+        first.cancel()
+
+        let secondStarted = expectation(description: "replacement summary poll began before first unwound")
+        await provider.arm(secondStarted)
+        let second = Task { await store.poll(sources: [.sampleList]) }
+        await fulfillment(of: [secondStarted], timeout: 2)
+
+        await provider.finish()
+        await first.value
+        for _ in 0..<20 where store.snapshots.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(store.snapshots[OperationalSource.sampleList.rawValue]?.sampledAt, Date(timeIntervalSince1970: 100))
+        XCTAssertFalse(store.loading)
+        second.cancel()
+        await second.value
+    }
 }
