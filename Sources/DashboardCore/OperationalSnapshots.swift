@@ -94,15 +94,21 @@ public enum OperationalSnapshots {
         case .health:
             payload = .health(source.fields.map { field in
                 let value = projected(field)
-                let key: String?
+                let state: HealthState
                 switch value {
-                case .text(let text): key = text
-                case .boolean(let boolean): key = boolean ? "true" : "false"
-                case .number(let number): key = String(number)
-                case .missing: key = nil
+                case .text(let text):
+                    state = field.healthStates?[text] ?? .unknown
+                case .boolean(let boolean):
+                    state = field.healthStates?[boolean ? "true" : "false"] ?? .unknown
+                case .number(let number):
+                    let integerMatch = number.isFinite && number.rounded(.towardZero) == number
+                        ? Int64(exactly: number).flatMap { field.healthStates?[String($0)] }
+                        : nil
+                    state = integerMatch ?? field.healthStates?[String(number)] ?? .unknown
+                case .missing:
+                    state = .unknown
                 }
-                return HealthItem(id: field.key, title: field.label, detail: field.detail,
-                                  state: key.flatMap { field.healthStates?[$0] } ?? .unknown)
+                return HealthItem(id: field.key, title: field.label, detail: field.detail, state: state)
             })
         case .timeSeries:
             payload = .timeSeries(source.fields.map { field in

@@ -26,6 +26,17 @@ final class OperationalWidgetTests: XCTestCase {
         guard case .health(let unknownItems) = unknown.value else { return XCTFail() }
         XCTAssertTrue(unknownItems.allSatisfy { $0.state == .unknown })
     }
+    func testNumericHealthStateKeysMatchIntegersAndFractionsWithoutBreakingUnknown() throws {
+        let source = source(.health, fields: [
+            .init(key: "zero", label: "Zero", kind: .number, healthStates: ["0": .healthy, "200": .healthy]),
+            .init(key: "http", label: "HTTP", kind: .number, healthStates: ["0": .healthy, "200": .healthy]),
+            .init(key: "fraction", label: "Fraction", kind: .number, healthStates: ["1.5": .warning]),
+            .init(key: "unmapped", label: "Unmapped", kind: .number, healthStates: ["0": .healthy, "200": .healthy])])
+        _ = try source.validated()
+        let snapshot = OperationalSnapshots.decode(Data(#"{"state":"Fresh","age":"1s","zero":0,"http":200,"fraction":1.5,"unmapped":503}"#.utf8), source: source, now: now)
+        guard case .health(let items) = snapshot.value else { return XCTFail("Health family lost") }
+        XCTAssertEqual(items.map(\.state), [.healthy, .healthy, .warning, .unknown])
+    }
     func testGaugePreservesZeroAndOutOfRangeMeasurementWithoutInventingMissingValues() throws {
         let range = GaugeRange(minimum: 0, maximum: 100)
         let source = source(.gauges, fields: ["zero", "over", "below", "missing", "wrong"].map {

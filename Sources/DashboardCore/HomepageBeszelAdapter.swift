@@ -88,14 +88,15 @@ public enum HomepageBeszelAdapter {
         }
     }
     private struct Info: Decodable {
-        let cpu: Double?, mp: Double?, dp: Double?, bb: Double?
-        enum CodingKeys: String, CodingKey { case cpu, mp, dp, bb }
+        let cpu: Double?, mp: Double?, dp: Double?, bb: Double?, b: Double?
+        enum CodingKeys: String, CodingKey { case cpu, mp, dp, bb, b }
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             cpu = try? values.decode(Double.self, forKey: .cpu)
             mp = try? values.decode(Double.self, forKey: .mp)
             dp = try? values.decode(Double.self, forKey: .dp)
             bb = try? values.decode(Double.self, forKey: .bb)
+            b = try? values.decode(Double.self, forKey: .b)
         }
     }
 
@@ -146,10 +147,12 @@ public enum HomepageBeszelAdapter {
                     : "Selected system is absent or ambiguous in the Homepage widget response. Check its systemId.")
             }
             sampledAt = item.updated.flatMap(PBDate.parse)
+            let networkBytesPerSecond = item.info?.bb.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+                ?? item.info?.b.flatMap { $0.isFinite && $0 >= 0 ? $0 * 1_048_576 : nil }
             values = ["name": text(item.name), "status": text(item.status),
                       "updated": sampledAt == nil ? .missing : text(item.updated),
                       "cpu": number(item.info?.cpu, percent: true), "memory": number(item.info?.mp, percent: true),
-                      "disk": number(item.info?.dp, percent: true), "network": number(item.info?.bb)]
+                      "disk": number(item.info?.dp, percent: true), "network": number(networkBytesPerSecond)]
         } else {
             guard !incomplete else {
                 return unsupported("Homepage returned only \(page.items.count) of \(page.totalItems) systems. Up/total cannot be calculated reliably from its bounded first page.")
