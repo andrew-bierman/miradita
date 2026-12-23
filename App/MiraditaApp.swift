@@ -459,7 +459,7 @@ struct DashboardView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(tvOS)
-        .modifier(PassiveDashboardInteraction(enabled: viewMode == .view && !voiceOverEnabled, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
+        .modifier(PassiveDashboardInteraction(enabled: viewMode == .view && !voiceOverEnabled && !needsSetup, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
         #endif
         .overlay(alignment: .bottomTrailing) {
             if restoringSession || (store.hosts.isEmpty && store.loading) {
