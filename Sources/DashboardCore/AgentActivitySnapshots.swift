@@ -9,7 +9,7 @@ public enum AgentActivitySnapshots {
         var items = feed.sessions.map { session in
             StatusItem(id: session.id, title: session.id,
                 detail: "\(identity) · Last observed \(formatter.string(from: session.observedAt))",
-                state: "Last observed \(session.state.rawValue)" + (feed.isStale(session, at: now) ? " · Stale" : ""))
+                state: "Last observed \(session.state.rawValue)" + (session.state != .ended && feed.isStale(session, at: now) ? " · Stale" : ""))
         }
         let counts: String
         if let running = feed.runningCount(at: now), let idle = feed.idleCount(at: now) {
@@ -20,12 +20,12 @@ public enum AgentActivitySnapshots {
         // ':' cannot occur in a validated opaque session alias.
         items.append(.init(id: "activity:counts", title: "Last observed counts", detail: "\(identity) · \(coverage)", state: counts))
         let checkedAt = feed.summary?.collectorCheckedAt
-        // The card expires with its earliest session lease, even between successful polls.
-        let sessionLease = feed.sessions.map { $0.observedAt.addingTimeInterval(90).timeIntervalSince(checkedAt ?? now) }.min() ?? 90
+        // The card expires with its earliest active session lease, even between successful polls.
+        let sessionLease = feed.sessions.filter { $0.state != .ended }.map { $0.observedAt.addingTimeInterval(90).timeIntervalSince(checkedAt ?? now) }.min() ?? 90
         return WidgetSnapshot(config: .init(id: source.id, title: source.title, family: .list,
             source: "\(identity) · \(coverage) · Collector check", staleAfter: min(90, max(0, sessionLease)), provenance: source.provenance ?? .live),
             value: .list(items), sampledAt: checkedAt,
             issue: feed.unavailable ? .unavailable : nil,
-            sourceIsStale: feed.unavailable || !(feed.summary?.collectorIsFresh(at: now) ?? false) || feed.sessions.contains { feed.isStale($0, at: now) })
+            sourceIsStale: feed.unavailable || !(feed.summary?.collectorIsFresh(at: now) ?? false) || feed.sessions.contains { $0.state != .ended && feed.isStale($0, at: now) })
     }
 }

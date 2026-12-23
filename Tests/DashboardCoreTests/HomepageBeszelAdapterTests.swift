@@ -86,6 +86,17 @@ extension HomepageBeszelAdapterTests {
         XCTAssertNil(snapshot.sampledAt)
         XCTAssertTrue(snapshot.isStale(at: Date()))
     }
+    func testLegacyBeszelV1BandwidthFallbackAndExplicitZeroPrecedence() throws {
+        let legacyData = try page(items: [["id": "legacy", "name": "Legacy", "status": "up", "updated": "2026-10-16 12:00:00.000Z",
+            "info": ["cpu": 10, "mp": 20, "dp": 30, "b": 1.5]]])
+        let legacySnapshot = OperationalSnapshots.decode(legacyData, source: try source("legacy"), now: Date())
+        XCTAssertEqual(try statistics(legacySnapshot)["network"], .number(1_572_864))
+
+        let zeroBBData = try page(items: [["id": "zero", "name": "Zero", "status": "up", "updated": "2026-10-16 12:00:00.000Z",
+            "info": ["cpu": 10, "mp": 20, "dp": 30, "bb": 0, "b": 1.5]]])
+        let zeroBBSnapshot = OperationalSnapshots.decode(zeroBBData, source: try source("zero"), now: Date())
+        XCTAssertEqual(try statistics(zeroBBSnapshot)["network"], .number(0))
+    }
     func testEmptyOverviewAndUnavailableSelectedSystemAreDistinct() throws {
         let empty = try page(items: [])
         XCTAssertEqual(try statistics(OperationalSnapshots.decode(empty, source: source(), now: Date())),
