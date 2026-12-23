@@ -120,7 +120,7 @@ public struct AgentActivityFeed: Sendable {
     public func idleCount(at now: Date) -> Int? { count(.idle, at: now) }
     private func count(_ state: ActivityState, at now: Date) -> Int? {
         guard let summary, summary.coverage == .complete, !unavailable, summary.collectorIsFresh(at: now),
-              sessions.allSatisfy({ !isStale($0, at: now) && $0.state != .unknown }) else { return nil }
+              sessions.allSatisfy({ $0.state == .ended || (!isStale($0, at: now) && $0.state != .unknown) }) else { return nil }
         return sessions.filter { $0.state == state }.count
     }
 }

@@ -70,4 +70,30 @@ final class OperationalSnapshotTests: XCTestCase {
         XCTAssertEqual(decode(#"{"health":"ok","elapsed":"5s","pending":1}"#, source: source).sampledAt, now.addingTimeInterval(-5))
         XCTAssertEqual(decode(#"{"health":"login"}"#, source: source).issue, .authentication)
     }
+
+    func testTimestampKeyDoesNotFallBackToAgeKeyWhenMissingOrUnparseable() {
+        var source = OperationalSource.sampleStats
+        var freshness = OperationalSource.Freshness()
+        freshness.timestampKey = "sampledAt"
+        source.freshness = freshness
+
+        let explicitTimestamp = decode(#"{"state":"Fresh","sampledAt":"1970-01-01T00:16:10Z","age":"5s","pending":2}"#, source: source)
+        XCTAssertEqual(explicitTimestamp.sampledAt, now.addingTimeInterval(-30))
+
+        let unparseableTimestamp = decode(#"{"state":"Fresh","sampledAt":"not-a-date","age":"5s","pending":2}"#, source: source)
+        XCTAssertNil(unparseableTimestamp.sampledAt)
+
+        let missingTimestamp = decode(#"{"state":"Fresh","age":"5s","pending":2}"#, source: source)
+        XCTAssertNil(missingTimestamp.sampledAt)
+    }
+
+    func testNoFreshnessAllMissingFieldsKeepNilIssueAndDoNotFabricateZero() {
+        var source = OperationalSource.sampleStats
+        source.freshness = nil
+        let snapshot = decode(#"{"error":"Credential required"}"#, source: source)
+        XCTAssertNil(snapshot.issue)
+        XCTAssertNil(snapshot.sampledAt)
+        XCTAssertEqual(values(snapshot), [.missing, .missing, .missing, .missing])
+        XCTAssertEqual(snapshot.fieldNotices.count, 4)
+    }
 }

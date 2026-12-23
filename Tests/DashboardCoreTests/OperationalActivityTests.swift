@@ -240,4 +240,20 @@ final class OperationalActivityTests: XCTestCase {
         XCTAssertEqual(try items(recovered)[0].state, "Last observed idle")
     }
 
+    func testInitialAuthAndMalformedActivityFailuresDoNotFabricateZero() async throws {
+        for (status, body, expectedIssue) in [
+            (401, Data("{\"error\":\"unauthorized\"}".utf8), WidgetIssue.authentication),
+            (403, Data("{\"error\":\"forbidden\"}".utf8), WidgetIssue.authentication),
+            (200, Data("{\"error\":\"Credential required\"}".utf8), WidgetIssue.unavailable),
+        ] {
+            let client = client()
+            OperationalActivityStub.set(status, body: body)
+            let snapshot = try await client.fetch(source: source(), now: now)
+            XCTAssertEqual(snapshot.issue, expectedIssue)
+            XCTAssertNil(snapshot.sampledAt)
+            XCTAssertTrue(snapshot.sourceIsStale)
+            XCTAssertEqual(try items(snapshot).map(\.state), ["Running: Unknown · Idle: Unknown"])
+        }
+    }
+
 }
