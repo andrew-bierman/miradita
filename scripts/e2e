@@ -13,11 +13,11 @@ import tempfile
 import time
 
 
-def run_tests(root, scratch, device, platform, session_test=None):
-    if session_test:
+def run_tests(root, scratch, device, platform, only_test=None, fixture_env=None, result_name="ui.xcresult"):
+    if only_test:
         scheme = "MiraditaCloud"
         expected = 1
-        selection = [f"-only-testing:{session_test}"]
+        selection = [f"-only-testing:{only_test}"]
     elif platform == "tvOS":
         scheme = "MiraditaCloud"
         plan = json.loads((root / "UITests/MiraditaCloud.xctestplan").read_text())
@@ -30,9 +30,9 @@ def run_tests(root, scratch, device, platform, session_test=None):
         selection = ["-only-testing:MiraditaMobileUITests/DashboardMobileUITests"]
     print(f"Running {expected} {platform} tests on {device}", flush=True)
     env = dict(os.environ)
-    if session_test:
-        env.update(TEST_RUNNER_MIRADITA_SESSION_FIXTURE="1", TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN=start_session_fixture(root, scratch))
-    result = scratch / ("session.xcresult" if session_test else "ui.xcresult")
+    if fixture_env:
+        env.update(fixture_env)
+    result = scratch / result_name
     subprocess.run([
         "nice", "-n", "10", "xcodebuild", "test", "-jobs", "3",
         "-project", "Miradita.xcodeproj", "-scheme", scheme,
@@ -49,20 +49,21 @@ def run_tests(root, scratch, device, platform, session_test=None):
         raise SystemExit(f"Expected {expected} UI passes, got {summary['passedTests']} with {summary['skippedTests']} skipped")
 
 
-def start_session_fixture(root, scratch):
-    """Start the loopback Beszel fixture and return its origin; stopped by the platform's finally."""
-    log = scratch / "session-fixture.log"
-    server = subprocess.Popen([sys.executable, root / "tools/test-beszel-session-server.py", "--duration", "1800"],
-                              stdout=log.open("w"), stderr=subprocess.STDOUT)
+def start_fixture(script_path, scratch, log_name, extra_args=()):
+    """Start a loopback-only fixture script and return its origin; stopped by the platform's finally."""
+    log = scratch / log_name
+    with log.open("w") as log_file:
+        server = subprocess.Popen([sys.executable, "-u", script_path, *extra_args],
+                                  stdout=log_file, stderr=subprocess.STDOUT)
     fixtures.append(server)
-    for _ in range(100):
+    for _ in range(300):
         line = log.read_text().partition("\n")[0]
         if line.endswith("}"):
             return json.loads(line)["origin"]
         if server.poll() is not None:
             break
         time.sleep(0.1)
-    raise SystemExit("Session fixture server did not report its origin")
+    raise SystemExit(f"Fixture server {script_path.name} did not report its origin (exit={server.poll()}): {log.read_text().strip()}")
 
 
 def interrupt(signum, frame):
@@ -93,7 +94,21 @@ for platform in ([args.platform] if args.platform else devices):
             run_tests(root, scratch, device, platform)
             if platform == "tvOS":
                 # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
-                run_tests(root, scratch, device, platform, "MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture")
+                session_origin = start_fixture(root / "tools/test-beszel-session-server.py", scratch, "session-fixture.log", ("--duration", "1800"))
+                run_tests(
+                    root, scratch, device, platform,
+                    only_test="MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture",
+                    fixture_env={"TEST_RUNNER_MIRADITA_SESSION_FIXTURE": "1", "TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN": session_origin},
+                    result_name="session.xcresult",
+                )
+                # Loading placeholder, offline last-good retention, and recovery against a loopback-only fixture.
+                flow_origin = start_fixture(root / "tools/test-flow-state-server.py", scratch, "flow-fixture.log")
+                run_tests(
+                    root, scratch, device, platform,
+                    only_test="MiraditaUITests/FlowStateUITests/testLoadingOfflineAndRecovery",
+                    fixture_env={"TEST_RUNNER_MIRADITA_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_FLOW_FIXTURE_ORIGIN": flow_origin},
+                    result_name="flow.xcresult",
+                )
         finally:
             for server in fixtures:
                 server.terminate()

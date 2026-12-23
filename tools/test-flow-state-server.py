@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Loopback-only synthetic loading/offline/recovery fixture; no external requests."""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 import json
 import threading
 import time
@@ -47,7 +47,13 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        super(HTTPServer, self).server_bind()
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == '__main__':
-    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    with LoopbackHTTPServer(('127.0.0.1', 0), Handler) as server:
         print(json.dumps({'fixture': 'flow-states-v1', 'origin': f'http://127.0.0.1:{server.server_port}'}), flush=True)
         server.serve_forever()
