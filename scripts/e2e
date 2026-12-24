@@ -41,6 +41,10 @@ def destination_for(platform, device):
 
 
 def test_command(scratch, destination, scheme, selection, result):
+    signing = ["CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-"]
+    if destination == "platform=macOS":
+        # Ad-hoc macOS UI test builds have no provisioning profile for restricted entitlements.
+        signing.append("CODE_SIGN_ENTITLEMENTS=")
     return [
         "nice", "-n", "10", "xcodebuild", "test", "-jobs", "3",
         "-project", "Miradita.xcodeproj", "-scheme", scheme,
@@ -48,7 +52,7 @@ def test_command(scratch, destination, scheme, selection, result):
         "-derivedDataPath", scratch / "DerivedData", "-resultBundlePath", result,
         "-parallel-testing-enabled", "NO", "-testLanguage", "en", "-testRegion", "US",
         *selection,
-        "CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-",
+        *signing,
     ]
 
 

@@ -133,6 +133,7 @@ class E2EScriptTests(unittest.TestCase):
         self.assertIn("-only-testing:MiraditaMacUITests/DashboardMacUITests", args)
         self.assertIn("CODE_SIGNING_ALLOWED=YES", args)
         self.assertIn("CODE_SIGN_IDENTITY=-", args)
+        self.assertIn("CODE_SIGN_ENTITLEMENTS=", args)
         self.assertEqual(self.simctl_log.read_text(), "")
 
     def test_macOS_failure_exits_nonzero(self):
