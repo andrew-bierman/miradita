@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Run the Miradita iPhone and Apple TV journeys on disposable simulators with no saved user data."""
+"""Run the Miradita iPhone, Apple TV and Mac journeys with no saved user data."""
 import argparse
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -12,36 +13,58 @@ import sys
 import tempfile
 import time
 
+PLATFORMS = ("iOS", "tvOS", "macOS")
+SIMULATOR_DEVICES = {"iOS": "iPhone-16-Pro-Max", "tvOS": "Apple-TV-4K-4K"}
 
-def run_tests(root, scratch, device, platform, only_test=None, fixture_env=None, result_name="ui.xcresult"):
+
+def select_tests(root, platform, only_test=None):
+    """Return the scheme, expected pass count and xcodebuild selection for a journey."""
     if only_test:
-        scheme = "MiraditaCloud"
-        expected = 1
-        selection = [f"-only-testing:{only_test}"]
-    elif platform == "tvOS":
-        scheme = "MiraditaCloud"
+        return "MiraditaCloud", 1, [f"-only-testing:{only_test}"]
+    if platform == "tvOS":
         plan = json.loads((root / "UITests/MiraditaCloud.xctestplan").read_text())
         expected = sum(len(target["selectedTests"]) for target in plan["testTargets"])
-        selection = ["-testPlan", "MiraditaCloud"]
-    else:
-        scheme = "MiraditaMobile"
-        source = (root / "MobileUITests/DashboardMobileUITests.swift").read_text()
+        return "MiraditaCloud", expected, ["-testPlan", "MiraditaCloud"]
+    if platform == "macOS":
+        source = (root / "MacUITests/DashboardMacUITests.swift").read_text()
         expected = len(re.findall(r"\bfunc (test\w+)\(", source))
-        selection = ["-only-testing:MiraditaMobileUITests/DashboardMobileUITests"]
-    print(f"Running {expected} {platform} tests on {device}", flush=True)
-    env = dict(os.environ)
-    if fixture_env:
-        env.update(fixture_env)
-    result = scratch / result_name
-    subprocess.run([
+        return "MiraditaMac", expected, ["-only-testing:MiraditaMacUITests/DashboardMacUITests"]
+    source = (root / "MobileUITests/DashboardMobileUITests.swift").read_text()
+    expected = len(re.findall(r"\bfunc (test\w+)\(", source))
+    return "MiraditaMobile", expected, ["-only-testing:MiraditaMobileUITests/DashboardMobileUITests"]
+
+
+def destination_for(platform, device):
+    if platform == "macOS":
+        return "platform=macOS"
+    return f"platform={platform} Simulator,id={device}"
+
+
+def test_command(scratch, destination, scheme, selection, result):
+    return [
         "nice", "-n", "10", "xcodebuild", "test", "-jobs", "3",
         "-project", "Miradita.xcodeproj", "-scheme", scheme,
-        "-destination", f"platform={platform} Simulator,id={device}",
+        "-destination", destination,
         "-derivedDataPath", scratch / "DerivedData", "-resultBundlePath", result,
         "-parallel-testing-enabled", "NO", "-testLanguage", "en", "-testRegion", "US",
         *selection,
         "CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-",
-    ], check=True, cwd=root, env=env)
+    ]
+
+
+def run_tests(root, scratch, device, platform, only_test=None, fixture_env=None, result_name="ui.xcresult", dry_run=False):
+    scheme, expected, selection = select_tests(root, platform, only_test)
+    destination = destination_for(platform, device)
+    print(f"Running {expected} {platform} tests on {device}", flush=True)
+    result = scratch / result_name
+    command = test_command(scratch, destination, scheme, selection, result)
+    if dry_run:
+        print(shlex.join(map(str, command)), flush=True)
+        return
+    env = dict(os.environ)
+    if fixture_env:
+        env.update(fixture_env)
+    subprocess.run(command, check=True, cwd=root, env=env)
     summary = json.loads(subprocess.check_output([
         "xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result,
     ]))
@@ -66,49 +89,70 @@ def start_fixture(script_path, scratch, log_name, extra_args=()):
     raise SystemExit(f"Fixture server {script_path.name} did not report its origin (exit={server.poll()}): {log.read_text().strip()}")
 
 
+def run_tvOS_fixtures(root, scratch, device, platform, dry_run=False):
+    # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
+    session_origin = start_fixture(root / "tools/test-beszel-session-server.py", scratch, "session-fixture.log", ("--duration", "1800"))
+    run_tests(
+        root, scratch, device, platform,
+        only_test="MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture",
+        fixture_env={"TEST_RUNNER_MIRADITA_SESSION_FIXTURE": "1", "TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN": session_origin},
+        result_name="session.xcresult", dry_run=dry_run,
+    )
+    # Loading placeholder, offline last-good retention, and recovery against a loopback-only fixture.
+    flow_origin = start_fixture(root / "tools/test-flow-state-server.py", scratch, "flow-fixture.log")
+    run_tests(
+        root, scratch, device, platform,
+        only_test="MiraditaUITests/FlowStateUITests/testLoadingOfflineAndRecovery",
+        fixture_env={"TEST_RUNNER_MIRADITA_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_FLOW_FIXTURE_ORIGIN": flow_origin},
+        result_name="flow.xcresult", dry_run=dry_run,
+    )
+
+
 def interrupt(signum, frame):
     raise SystemExit(128 + signum)
 
 
 fixtures = []
-devices = {"iOS": "iPhone-16-Pro-Max", "tvOS": "Apple-TV-4K-4K"}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--platform", choices=devices, help="Run only one platform locally")
+parser.add_argument("--platform", choices=PLATFORMS, help="Run only one platform locally")
+parser.add_argument("--dry-run", action="store_true", help="Print the xcodebuild journeys without creating simulators or running tests")
 args = parser.parse_args()
-if not shutil.which("xcodebuild") or not shutil.which("xcrun"):
+if not args.dry_run and (not shutil.which("xcodebuild") or not shutil.which("xcrun")):
     raise SystemExit("Requires macOS with Xcode and the selected simulator runtimes")
 signal.signal(signal.SIGTERM, interrupt)
 root = Path(__file__).resolve().parents[1]
 cache = Path(os.environ.get("TMPDIR") or Path.home() / "Library/Caches") / "Miradita-e2e"
 cache.mkdir(parents=True, exist_ok=True)
-for platform in ([args.platform] if args.platform else devices):
+for platform in ([args.platform] if args.platform else PLATFORMS):
     with tempfile.TemporaryDirectory(dir=cache) as directory:
         scratch = Path(directory)
         os.environ["TMPDIR"] = directory
+        if platform == "macOS":
+            # The Mac UI tests build MiraditaMac with the MiraditaMacUITests target on the host,
+            # using only in-process fixture arguments, so no simulator or saved user data is involved.
+            run_tests(root, scratch, "macOS", platform, dry_run=args.dry_run)
+            continue
+        if args.dry_run:
+            device = f"<{SIMULATOR_DEVICES[platform]} UDID>"
+            run_tests(root, scratch, device, platform, dry_run=True)
+            if platform == "tvOS":
+                try:
+                    run_tvOS_fixtures(root, scratch, device, platform, dry_run=True)
+                finally:
+                    for server in fixtures:
+                        server.terminate()
+                        server.wait()
+                    fixtures.clear()
+            continue
         device = subprocess.check_output([
-            "xcrun", "simctl", "create", "Miradita-E2E", f"com.apple.CoreSimulator.SimDeviceType.{devices[platform]}",
+            "xcrun", "simctl", "create", "Miradita-E2E", f"com.apple.CoreSimulator.SimDeviceType.{SIMULATOR_DEVICES[platform]}",
         ], text=True).strip()
         try:
             # A still-booting simulator can reject the first app launch ("unknown to FrontBoard").
             subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, stdout=subprocess.DEVNULL, timeout=300)
             run_tests(root, scratch, device, platform)
             if platform == "tvOS":
-                # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
-                session_origin = start_fixture(root / "tools/test-beszel-session-server.py", scratch, "session-fixture.log", ("--duration", "1800"))
-                run_tests(
-                    root, scratch, device, platform,
-                    only_test="MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture",
-                    fixture_env={"TEST_RUNNER_MIRADITA_SESSION_FIXTURE": "1", "TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN": session_origin},
-                    result_name="session.xcresult",
-                )
-                # Loading placeholder, offline last-good retention, and recovery against a loopback-only fixture.
-                flow_origin = start_fixture(root / "tools/test-flow-state-server.py", scratch, "flow-fixture.log")
-                run_tests(
-                    root, scratch, device, platform,
-                    only_test="MiraditaUITests/FlowStateUITests/testLoadingOfflineAndRecovery",
-                    fixture_env={"TEST_RUNNER_MIRADITA_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_FLOW_FIXTURE_ORIGIN": flow_origin},
-                    result_name="flow.xcresult",
-                )
+                run_tvOS_fixtures(root, scratch, device, platform)
         finally:
             for server in fixtures:
                 server.terminate()
