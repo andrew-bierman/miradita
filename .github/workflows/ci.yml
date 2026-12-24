@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check workflow contracts
+        run: python3 -m unittest discover -s tools/tests -p test_workflow_e2e.py
       - name: Check export compliance declarations
         run: |
           python3 tools/check-export-compliance.py --self-test
@@ -118,3 +120,22 @@ jobs:
             .build/package-codecov.json
           include-hidden-files: true
           if-no-files-found: warn
+
+  macos-ui-e2e:
+    if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release toolchain
+        run: |
+          xcodebuild -version
+          test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.5'
+          test "$(xcodebuild -version | sed -n '2p')" = 'Build version 17F42'
+          xcrun swift --version
+      - name: Run macOS UI E2E
+        run: python3 scripts/e2e --platform macOS
