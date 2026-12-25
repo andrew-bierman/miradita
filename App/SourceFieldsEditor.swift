@@ -42,6 +42,9 @@ struct SourceFieldsEditor: View {
                 }
             }
             if supported {
+                #if !os(tvOS)
+                validationSection
+                #endif
                 Section("Selected fields") {
                     ForEach(fields, id: \.key) { field in
                         NavigationLink {
@@ -68,17 +71,24 @@ struct SourceFieldsEditor: View {
                     }
                 }
                 if let notice { Section("Selection") { Text(notice) } }
-                if let validationNotice { Section("Before saving") { Text(validationNotice) } }
-                Button("Save fields") {
-                    guard supported, validationNotice == nil else { return }
-                    onSave(fields)
-                }
-                .disabled(validationNotice != nil)
-                .accessibilityIdentifier("source-fields-save")
+                #if os(tvOS)
+                validationSection
+                saveButton
+                #endif
             }
-            Button("Cancel") { onCancel() }.accessibilityIdentifier("source-fields-cancel")
+            #if os(tvOS)
+            cancelButton
+            #endif
         }
-        .navigationTitle("Source fields")
+        .editorTitle(String(localized: "Source fields"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { cancelButton }
+            if supported {
+                ToolbarItem(placement: .confirmationAction) { saveButton }
+            }
+        }
+        #endif
         .editorPresentation(isPresented: $showingPicker) {
             NavigationStack {
                 if let document {
@@ -94,6 +104,20 @@ struct SourceFieldsEditor: View {
                 }
             }
         }
+    }
+    @ViewBuilder private var validationSection: some View {
+        if let validationNotice { Section("Before saving") { Text(validationNotice) } }
+    }
+    private var saveButton: some View {
+        Button("Save fields") {
+            guard supported, validationNotice == nil else { return }
+            onSave(fields)
+        }
+        .disabled(validationNotice != nil)
+        .accessibilityIdentifier("source-fields-save")
+    }
+    private var cancelButton: some View {
+        Button("Cancel") { onCancel() }.accessibilityIdentifier("source-fields-cancel")
     }
     private func add(_ descriptor: SourceFieldDescriptor) {
         guard supported, descriptor.isSelectable, let path = descriptor.path, fields.count < 32 else { return }
@@ -166,13 +190,26 @@ private struct SourceFieldDraftDetail: View {
             if field.label.count > 120 || field.unit.count > 80 {
                 Text("Use at most 120 characters for the label and 80 for the unit.")
             }
-            Button("Apply to draft") { onApply(field); dismiss() }
-                .disabled(field.label.count > 120 || field.unit.count > 80)
-                .accessibilityIdentifier("source-field-apply")
+            #if os(tvOS)
+            applyButton
+            #endif
             Button("Remove from draft", role: .destructive) { onRemove(); dismiss() }
                 .accessibilityIdentifier("source-field-remove")
+            #if os(tvOS)
             Button("Cancel field edit") { dismiss() }
+            #endif
         }
-        .navigationTitle("Edit field")
+        .editorTitle(String(localized: "Edit field"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { applyButton }
+        }
+        #endif
+    }
+    private var applyButton: some View {
+        Button("Apply to draft") { onApply(field); dismiss() }
+            .disabled(field.label.count > 120 || field.unit.count > 80)
+            .accessibilityIdentifier("source-field-apply")
     }
 }

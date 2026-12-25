@@ -10,6 +10,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
     @ViewBuilder let cardContent: (DashboardConfiguration.Card, DashboardConfiguration) -> CardContent
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: DashboardLayoutDraft?
     @State private var error: String?
@@ -36,129 +37,114 @@ struct DashboardLayoutEditor<CardContent: View>: View {
             if let draft {
                 let rules = DashboardPresentationRules(density: .compact, visualDensity: draft.current.resolvedVisualDensity)
                 let columns = rules.columnCount(availableWidth: geometry.size.width - 128, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
-                VStack(alignment: .leading, spacing: 16) {
-                    #if os(tvOS)
-                    HStack(spacing: 24) {
-                        Button("Cancel", action: cancel).accessibilityIdentifier("layout-cancel")
-                        VStack(alignment: .leading) {
-                            Text(store.layouts.first { $0.id == originalLayoutID }?.name ?? "Edit layout").font(.title2.bold())
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 32) {
+                            if let error {
+                                Text(error).foregroundStyle(.orange)
+                                    .accessibilityIdentifier("layout-error")
+                                    .id("layout-error")
+                            }
                             Text(editorGuidance(draft: draft, columns: columns, geometry: geometry.size, rules: rules))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Add card", systemImage: "plus", action: addCard)
-                            .disabled(draft.isMoving || draft.current.cards.count >= 32)
-                            .accessibilityIdentifier("layout-add-card")
-                        Button("Grid options", systemImage: "slider.horizontal.3", action: openGridOptions)
-                            .disabled(draft.isMoving).accessibilityIdentifier("layout-grid-options")
-                            .accessibilityValue("\(draft.current.columns) columns")
-                        Button("Done", action: save).disabled(draft.isMoving).accessibilityIdentifier("layout-save")
-                    }
-                    #else
-                    Text(editorGuidance(draft: draft, columns: columns, geometry: geometry.size, rules: rules))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 20)
-                    #endif
-                    if let error { Text(error).foregroundStyle(.orange).accessibilityIdentifier("layout-error") }
-                    ScrollViewReader { scroll in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 32) {
-                                ForEach(draft.current.orderedSections) { section in
-                                    VStack(alignment: .leading, spacing: 16) {
-                                        Text(section.title).font(.headline)
-                                        #if os(tvOS)
-                                        if dynamicTypeSize.isAccessibilitySize {
-                                            VStack(alignment: .leading, spacing: 24) {
-                                                ForEach(section.cardIDs, id: \.self) { id in
-                                                    if let card = draft.current.cards.first(where: { $0.id == id }) {
-                                                        editingCard(card, configuration: draft.current).fixedSize(horizontal: false, vertical: true)
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                        DashboardSizedGrid(columns: columns,
-                                            unit: min(max(1, (geometry.size.width - 128 - CGFloat(columns - 1) * max(48, rules.gridSpacing)) / CGFloat(columns)), max(160, (geometry.size.height - 344) / 2)),
-                                            spacing: max(48, rules.gridSpacing),
-                                            sizes: section.cardIDs.compactMap { id in draft.current.cards.first { $0.id == id } }.map { $0.size ?? .medium },
-                                            direction: layoutDirection) {
-                                                ForEach(section.cardIDs, id: \.self) { id in
-                                                    if let card = draft.current.cards.first(where: { $0.id == id }) {
-                                                        editingCard(card, configuration: draft.current)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        #else
-                                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300))], spacing: 24) {
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            ForEach(draft.current.orderedSections) { section in
+                                VStack(alignment: .leading, spacing: 16) {
+                                    Text(section.title).font(.headline)
+                                    #if os(tvOS)
+                                    if dynamicTypeSize.isAccessibilitySize {
+                                        VStack(alignment: .leading, spacing: 24) {
                                             ForEach(section.cardIDs, id: \.self) { id in
                                                 if let card = draft.current.cards.first(where: { $0.id == id }) {
-                                                    editingCard(card, configuration: draft.current).frame(minHeight: 260)
+                                                    editingCard(card, configuration: draft.current).fixedSize(horizontal: false, vertical: true)
                                                 }
                                             }
                                         }
-                                        #endif
+                                    } else {
+                                    DashboardSizedGrid(columns: columns,
+                                        unit: gridUnit(columns: columns, geometry: geometry.size, gap: max(48, rules.gridSpacing)),
+                                        spacing: max(48, rules.gridSpacing),
+                                        sizes: section.cardIDs.compactMap { id in draft.current.cards.first { $0.id == id } }.map { $0.size ?? .medium },
+                                        direction: layoutDirection) {
+                                            ForEach(section.cardIDs, id: \.self) { id in
+                                                if let card = draft.current.cards.first(where: { $0.id == id }) {
+                                                    editingCard(card, configuration: draft.current)
+                                                }
+                                            }
+                                        }
                                     }
+                                    #else
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300))], spacing: 24) {
+                                        ForEach(section.cardIDs, id: \.self) { id in
+                                            if let card = draft.current.cards.first(where: { $0.id == id }) {
+                                                editingCard(card, configuration: draft.current).frame(minHeight: 260)
+                                            }
+                                        }
+                                    }
+                                    #endif
                                 }
                             }
-                            #if os(tvOS)
-                            .padding(32)
-                            #else
-                            .padding(20)
-                            #endif
                         }
+                        // Changing guidance must not shift the grid sideways.
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         #if os(tvOS)
-                        // Native focus expands beyond the scroll viewport. Reserve a
-                        // bounded halo without allowing rows to paint over the header.
-                        .scrollClipDisabled()
+                        // Insets keep card focus halos inside the scroll viewport.
+                        .padding(.horizontal, 64)
                         .padding(.vertical, 32)
-                        .clipped()
+                        #else
+                        .padding(20)
                         #endif
-                        .onChange(of: focusedCard) { _, id in
-                            if let id { scroll.scrollTo(id, anchor: .center) }
-                        }
-                        .onChange(of: draft.current) { _, _ in
-                            if let id = focusedCard { scroll.scrollTo(id, anchor: .center) }
-                        }
+                    }
+                    #if os(tvOS)
+                    // The tvOS bar is transparent; keep scrolled cards from painting behind it.
+                    .clipped()
+                    #endif
+                    .onChange(of: focusedCard) { _, id in
+                        if let id { scroll.scrollTo(id, anchor: .center) }
+                    }
+                    .onChange(of: draft.current) { _, _ in
+                        if let id = focusedCard { scroll.scrollTo(id, anchor: .center) }
+                    }
+                    .onChange(of: error) { _, value in
+                        if value != nil { scroll.scrollTo("layout-error", anchor: .top) }
                     }
                 }
-                #if os(tvOS)
-                .padding(32)
-                #else
-                .padding(.top, 12)
-                #endif
                 .onAppear { displayedColumns = columns }
                 .onChange(of: columns) { _, value in displayedColumns = value }
             }
         }
         .background((draft?.current.resolvedAppearance.backgroundColor ?? .clear).ignoresSafeArea())
         .preferredColorScheme(draft?.current.resolvedAppearance.background == .system ? nil : .dark)
-        .navigationTitle(store.layouts.first { $0.id == originalLayoutID }?.name ?? "Edit layout")
-        #if os(tvOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #else
+        .editorTitle(store.layouts.first { $0.id == originalLayoutID }?.name ?? "Edit layout")
+        #if !os(tvOS)
+        // Cancel owns discarding the draft, including when Settings pushed this editor.
+        .navigationBarBackButtonHidden(true)
+        #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", action: cancel)
+                Button(action: cancel) { EditorBarLabel("Cancel") }
+                    .editorBarButton(colorScheme)
                     .accessibilityIdentifier("layout-cancel")
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Add card", systemImage: "plus", action: addCard)
+                    .editorBarButton(colorScheme)
                     .disabled(draft?.isMoving ?? true || (draft?.current.cards.count ?? 0) >= 32)
                     .accessibilityIdentifier("layout-add-card")
                 Button("Grid options", systemImage: "slider.horizontal.3", action: openGridOptions)
+                    .editorBarButton(colorScheme)
                     .disabled(draft?.isMoving ?? true)
                     .accessibilityIdentifier("layout-grid-options")
                     .accessibilityValue("\(draft?.current.columns ?? 2) columns")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done", action: save)
+                Button(action: save) { EditorBarLabel("Done") }
+                    .editorBarButton(colorScheme)
                     .bold()
                     .disabled(draft?.isMoving ?? true)
                     .accessibilityIdentifier("layout-save")
             }
         }
-        #endif
         .onAppear(perform: load)
         .confirmationDialog(actionCard.map(cardTitle) ?? "Widget", isPresented: $showingActions, titleVisibility: .visible) {
             if let card = actionCard {
@@ -256,9 +242,20 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                     }
                     Button("Add host chart") { addingChartAfterGrid = true; showingGridOptions = false }
                         .accessibilityIdentifier("layout-add-chart")
+                    #if os(tvOS)
                     Button("Done") { showingGridOptions = false }
                         .accessibilityIdentifier("layout-grid-close")
-                }.editorTitle(String(localized: "Grid options"))
+                    #endif
+                }
+                .editorTitle(String(localized: "Grid options"))
+                #if !os(tvOS)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingGridOptions = false }
+                            .accessibilityIdentifier("layout-grid-close")
+                    }
+                }
+                #endif
                 .navigationDestination(isPresented: $showingTitle) {
                     DashboardTitleEditor(title: draft?.current.title ?? store.configuration.title) {
                         draft?.setTitle($0) ?? false
@@ -306,6 +303,16 @@ struct DashboardLayoutEditor<CardContent: View>: View {
             .onMoveCommand { direction in move(direction) }
             #endif
     }
+    #if os(tvOS)
+    /// Fits two grid rows (one Large card) with the first section's guidance and headline.
+    /// `geometry` already excludes the navigation bar and overscan safe area.
+    private func gridUnit(columns: Int, geometry: CGSize, gap: CGFloat) -> CGFloat {
+        let width = (geometry.width - 128 - CGFloat(columns - 1) * gap) / CGFloat(columns)
+        // Content padding 64 + guidance 30 + spacing 32 + headline 44 + spacing 16 + one row gap.
+        let height = (geometry.height - 186 - gap) / 2
+        return min(max(1, width), max(160, height))
+    }
+    #endif
     private func editorGuidance(draft: DashboardLayoutDraft, columns: Int, geometry: CGSize,
                                 rules: DashboardPresentationRules) -> String {
         if draft.isMoving { return "Move with the directional pad · Select to drop · Back to cancel move" }
@@ -313,8 +320,8 @@ struct DashboardLayoutEditor<CardContent: View>: View {
         // Match the editor grid's placement and unit calculation. Intrinsic accessibility
         // rows are deliberately excluded: their text-driven height cannot be estimated here.
         if !dynamicTypeSize.isAccessibilitySize {
-            let unit = min(max(1, (geometry.width - 128 - CGFloat(columns - 1) * max(48, rules.gridSpacing)) / CGFloat(columns)),
-                           max(160, (geometry.height - 344) / 2))
+            let gap = max(48, rules.gridSpacing)
+            let unit = gridUnit(columns: columns, geometry: geometry, gap: gap)
             let sections = draft.current.orderedSections
             let gridHeight = sections.reduce(0.0) { height, section in
                 let sizes = section.cardIDs.compactMap { id in draft.current.cards.first { $0.id == id } }
@@ -322,11 +329,11 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                 let placements = WidgetGridPlacement.place(sizes: sizes, columns: columns)
                 let rows = placements.map { $0.row + $0.span.rows }.max() ?? 0
                 // Section headline plus its spacing; grid rows use their actual spans.
-                return height + 44 + 16 + Double(rows) * unit + Double(max(0, rows - 1)) * max(48, rules.gridSpacing)
+                return height + 44 + 16 + Double(rows) * unit + Double(max(0, rows - 1)) * gap
             }
-            let contentHeight = gridHeight + Double(max(0, sections.count - 1)) * 32 + 24
-            let availableHeight = max(0, geometry.height - 64 - 80 - 20)
-            if contentHeight > availableHeight {
+            // Vertical content padding, then the guidance row and its spacing.
+            let contentHeight = 64 + 30 + 32 + gridHeight + Double(max(0, sections.count - 1)) * 32
+            if contentHeight > geometry.height + 1 {
                 return draft.current.usesScreenPaging
                     ? "More cards below · Scroll to edit; View uses screen-fitting pages"
                     : "Scrolling layout · Scroll to edit all cards"

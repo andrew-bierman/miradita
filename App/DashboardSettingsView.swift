@@ -22,6 +22,7 @@ struct DashboardSettingsView<Destination: View>: View {
     let selectScenario: ((DemoScenario) -> Void)?
     @ViewBuilder let destination: (Route) -> Destination
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var confirmDisconnect = false
 
     var body: some View {
@@ -114,7 +115,9 @@ struct DashboardSettingsView<Destination: View>: View {
             .editorTitle(String(localized: "Settings"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.accessibilityIdentifier("settings-close")
+                    Button { dismiss() } label: { EditorBarLabel("Done") }
+                        .editorBarButton(colorScheme)
+                        .accessibilityIdentifier("settings-close")
                 }
             }
             .navigationDestination(for: Route.self) { destination($0) }
@@ -168,6 +171,20 @@ struct DashboardSettingsView<Destination: View>: View {
 }
 
 
+/// Text for an editor's bar button. tvOS replaces a plain Text button with its own bar item and
+/// drops the foreground set by `editorBarButton`; a Label keeps it.
+struct EditorBarLabel: View {
+    let title: LocalizedStringKey
+    init(_ title: LocalizedStringKey) { self.title = title }
+    var body: some View {
+        #if os(tvOS)
+        Label(title, systemImage: "circle").labelStyle(.titleOnly)
+        #else
+        Text(title)
+        #endif
+    }
+}
+
 /// TV editors need a full screen for remote navigation. Touch/pointer platforms
 /// retain their native sheet adaptation; stores and navigation remain caller-owned.
 extension View {
@@ -175,7 +192,9 @@ extension View {
     /// explicit foreground over opaque editors, so the same bar's principal item supplies it.
     @ViewBuilder func editorTitle(_ title: String) -> some View {
         #if os(tvOS)
-        navigationTitle(title)
+        // The tvOS bar is transparent, so scrolled content must stop at its lower edge.
+        clipShape(BelowNavigationBar())
+            .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text(title).font(.title2.weight(.semibold)).foregroundStyle(.primary)
@@ -184,6 +203,20 @@ extension View {
             }
         #else
         navigationTitle(title)
+        #endif
+    }
+    /// tvOS bar buttons keep light text over an opaque light editor, which makes them unreadable.
+    /// Pass the editor's own color scheme: the bar's environment does not follow it.
+    @ViewBuilder func editorBarButton(_ colorScheme: ColorScheme) -> some View {
+        #if os(tvOS)
+        // Full words fit the bar only without their icons.
+        if colorScheme == .light {
+            labelStyle(.titleOnly).fixedSize().foregroundStyle(.black)
+        } else {
+            labelStyle(.titleOnly).fixedSize()
+        }
+        #else
+        self
         #endif
     }
     @ViewBuilder func editorPresentation<Editor: View>(isPresented: Binding<Bool>,
@@ -203,6 +236,13 @@ extension View {
 }
 
 #if os(tvOS)
+/// Clips only the top edge, leaving room for focus effects at the sides and bottom.
+private struct BelowNavigationBar: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - 200, y: rect.minY, width: rect.width + 400, height: rect.height + 200))
+    }
+}
+
 /// tvOS List/navigation surfaces are transparent even in a full-screen cover.
 private struct TVEditorBackground: ViewModifier {
     func body(content: Content) -> some View {

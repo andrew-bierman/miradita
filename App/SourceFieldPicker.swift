@@ -9,21 +9,24 @@ struct SourceFieldPicker: View {
     var body: some View {
         Group {
             if let root = catalog.root {
-                SourceFieldPickerPage(field: root, onSelect: onSelect)
+                SourceFieldPickerPage(field: root, title: String(localized: "Available fields"), onSelect: onSelect)
             } else {
                 List {
                     Text(catalog.unavailableReason ?? "No source response is available. Refresh the source before choosing a field.")
+                    #if os(tvOS)
                     Button("Back") { dismiss() }
+                    #endif
                 }
+                .editorTitle(String(localized: "Available fields"))
             }
         }
-        .navigationTitle("Available fields")
         .accessibilityIdentifier("source-field-picker")
     }
 }
 
 private struct SourceFieldPickerPage: View {
     let field: SourceFieldDescriptor
+    var title: String?
     let onSelect: (SourceFieldDescriptor) -> Void
 
     var body: some View {
@@ -66,6 +69,6 @@ private struct SourceFieldPickerPage: View {
                 Text("This container is empty in the current response.")
             }
         }
-        .navigationTitle(field.name)
+        .editorTitle(title ?? field.name)
     }
 }

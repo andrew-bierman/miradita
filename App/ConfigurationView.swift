@@ -31,124 +31,28 @@ struct ConfigurationView: View {
     private var busy: Bool { store.loading || homepageLoading }
 
     var body: some View {
-        Group {
-        #if os(tvOS)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Dashboard setup").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text("Make this screen yours. Adjust the current layout, connect sources, or preview a dashboard before using it.").foregroundStyle(.secondary)
-                Text("Saved layout: \(store.configuration.title)").font(.headline)
-                    .accessibilityIdentifier("configuration-saved-title")
-                Text("^[\(store.configuration.cards.count) card](inflect: true) • ^[\(deployment.configuration.sources.count) configured source](inflect: true)")
-                    .foregroundStyle(.secondary)
-                if store.configuration.importEvidence != nil {
-                    Button("Inspect saved import") { showSavedImport = true }
-                        .accessibilityIdentifier("configuration-saved-import")
-                    Text("The saved source snapshot records the import, including unsupported content. Later layout edits do not rewrite that original evidence.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if !store.configuration.cards.isEmpty {
-                    Button("Card layout & metrics") {
-                        let saved = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? ""
-                        refreshDraftAfterMetrics = draft == saved
-                        showHostMetrics = true
-                    }
-                        .accessibilityIdentifier("configure-host-metrics").disabled(busy)
-                }
-                Button("Configure sources") { showSources = true }
-                    .accessibilityIdentifier("configuration-sources").disabled(busy)
-                Text("Import a dashboard").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text("Enter a configuration URL from your dashboard administrator. Previewing leaves your saved layout unchanged.").foregroundStyle(.secondary)
-                TextField("HTTPS configuration URL", text: $url).autocorrectionDisabled()
-                    .accessibilityIdentifier("configuration-url").disabled(busy)
-                    .textInputAutocapitalization(.never).keyboardType(.URL)
-                Button("Preview configuration URL") {
-                    candidate = nil; inventory = nil; homepageError = nil; importError = nil
-                    captureImportTarget()
-                    download = Task {
-                        let result = await store.load(from: url)
-                        if !Task.isCancelled { candidate = result; importError = store.error }
-                    }
-                }.disabled(busy || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("configuration-preview")
-                Text("Use HTTPS without a login, query, or fragment. Redirects are not accepted. This URL is not saved.").font(.caption).foregroundStyle(.secondary)
-                Button("Preview current Homepage") { previewHomepage() }
-                    .disabled(busy || !policy.allows(.homepage) || deployment.configuration.boardURL == nil)
-                    .accessibilityIdentifier("configuration-homepage")
-                if deployment.configuration.boardURL == nil {
-                    Text("To import Homepage, first add its board endpoint in Configure sources.").font(.caption).foregroundStyle(.secondary)
-                }
-                if candidate != nil || inventory != nil {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(inventory == nil ? "Ready to use: \(candidate?.title ?? "Dashboard")" : "Homepage source inventory").font(.title2.bold())
-                            .accessibilityIdentifier("configuration-preview-title")
-                        if let inventory { Text("Source cards: \(inventory.cards.count) • Select up to 32 • Layout settings unavailable") }
-                        else if let candidate { Text("\(candidate.cards.count) cards • \(candidate.columns) columns") }
-                        ForEach((inventory?.cards ?? candidate?.cards ?? []).filter { $0.notice != nil || policy.resolve(card: $0, source: deployment.configuration.source(id: $0.binding.source)) != nil }) { card in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(card.title ?? card.id).bold()
-                                if let notice = card.notice { Text(notice) }
-                                if let reason = policy.resolve(card: card, source: deployment.configuration.source(id: card.binding.source)) { Text(reason) }
-                            }.font(.caption)
-                        }
-                        if let inventory {
-                            Button("Inspect import coverage") { showImportReport = true }
-                                .accessibilityIdentifier("configuration-import-coverage")
-                            Text(inventory.report.normalization).font(.caption)
-                        }
-                        Text(sourceBaseline == nil ? "Using this dashboard replaces the captured saved layout. Source connections stay unchanged." : "Review source additions and identity before importing. Native edits and source connections are preserved by default.").foregroundStyle(.secondary)
-                        Button(sourceBaseline == nil ? "Use dashboard" : "Review import choices") {
-                            if sourceBaseline != nil { showOwnershipReview = true }
-                            else if let candidate, apply(candidate, confirmation: importTarget) { self.candidate = nil; inventory = nil }
-                        }
-                            .accessibilityIdentifier("configuration-use-preview").disabled(busy)
-                        Button("Cancel preview") { self.candidate = nil; inventory = nil; sourceBaseline = nil; importTarget = nil }
-                            .accessibilityIdentifier("configuration-cancel-preview")
-                    }.padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
-                }
-                if homepageLoading { ProgressView("Reading Homepage configuration…") }
-                if store.loading { ProgressView("Previewing configuration…") }
-                if let homepageError { Text(homepageError).foregroundStyle(.orange) }
-                if let error = importError { Text(error).foregroundStyle(.orange) }
-                Button(showAdvanced ? "Hide advanced options" : "Advanced: JSON & layout replacement") { showAdvanced.toggle() }
-                    .disabled(busy).accessibilityIdentifier("configuration-advanced")
-                if showAdvanced {
-                    Section("Advanced sources") {
-                        Text(policy.allows(.homarrImport) ? "Paste native configuration or an experimental decoded Homarr export. Homarr import does not connect to a live backend. Never include credentials." : "Paste native configuration. Homarr import is unavailable in this release. Never include credentials.").foregroundStyle(.secondary)
-                        TextField("Configuration or Homarr board JSON", text: $draft).autocorrectionDisabled().textInputAutocapitalization(.never)
-                        Button("Preview JSON") {
-                            candidate = nil; inventory = nil; homepageError = nil; importError = nil
-                            captureImportTarget()
-                            do { candidate = try ConfigurationStore.preview(Data(draft.utf8), policy: policy) }
-                            catch { homepageError = (error as? ConfigurationError ?? .invalid).localizedDescription }
-                        }.accessibilityIdentifier("configuration-apply")
-                        Button("Reset layout") { replacement = .standard; replacementTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision); confirmReplacement = true }
-                            .accessibilityIdentifier("configuration-reset")
-                        Button("Example board") { replacement = .showcase; replacementTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision); confirmReplacement = true }
-                            .accessibilityIdentifier("configuration-example")
-                        Text("The example board contains demo data. Reset and Example board replace only the saved layout after confirmation.").font(.caption).foregroundStyle(.secondary)
-                    }.padding(.top)
-                    .disabled(busy)
-                }
-                Button("Close") { dismiss() }.accessibilityIdentifier("configuration-close")
-            }.padding(32)
-        }
-        .background(.background)
-        #else
         Form {
             Section {
                 Text("Make this screen yours. Adjust the current layout, connect sources, or preview a dashboard before using it.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                #if os(tvOS)
+                Text("Saved layout: \(store.configuration.title)").font(.headline)
+                    .accessibilityIdentifier("configuration-saved-title")
+                #else
                 LabeledContent("Saved layout") {
                     Text(store.configuration.title)
                         .accessibilityIdentifier("configuration-saved-title")
                 }
+                #endif
                 Text("^[\(store.configuration.cards.count) card](inflect: true) • ^[\(deployment.configuration.sources.count) configured source](inflect: true)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
+                // The tvOS title sits directly above this section.
+                #if !os(tvOS)
                 Text("Dashboard setup")
+                #endif
             }
 
             Section {
@@ -177,7 +81,7 @@ struct ConfigurationView: View {
             }
 
             Section {
-                TextField("HTTPS configuration URL", text: $url, prompt: Text("https://example.com/miradita.json"))
+                configurationURLField
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("configuration-url")
                     .disabled(busy)
@@ -210,14 +114,15 @@ struct ConfigurationView: View {
             }
 
             if candidate != nil || inventory != nil {
-                Section(inventory == nil ? "Ready to use: \(candidate?.title ?? "Dashboard")" : "Homepage source inventory") {
-                    if let inventory {
-                        Text("Source cards: \(inventory.cards.count) • Select up to 32 • Layout settings unavailable")
-                            .accessibilityIdentifier("configuration-preview-title")
-                    } else if let candidate {
-                        Text("\(candidate.cards.count) cards • \(candidate.columns) columns")
-                            .accessibilityIdentifier("configuration-preview-title")
-                    }
+                Section {
+                    #if os(tvOS)
+                    Text(previewTitle).font(.headline)
+                        .accessibilityIdentifier("configuration-preview-title")
+                    previewSummary
+                    #else
+                    previewSummary
+                        .accessibilityIdentifier("configuration-preview-title")
+                    #endif
                     ForEach((inventory?.cards ?? candidate?.cards ?? []).filter { $0.notice != nil || policy.resolve(card: $0, source: deployment.configuration.source(id: $0.binding.source)) != nil }) { card in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(card.title ?? card.id).bold()
@@ -241,6 +146,10 @@ struct ConfigurationView: View {
                     .disabled(busy)
                     Button("Cancel preview", role: .cancel) { self.candidate = nil; inventory = nil; sourceBaseline = nil; importTarget = nil }
                         .accessibilityIdentifier("configuration-cancel-preview")
+                } header: {
+                    #if !os(tvOS)
+                    Text(previewTitle)
+                    #endif
                 }
             }
 
@@ -278,6 +187,10 @@ struct ConfigurationView: View {
                     Text(policy.allows(.homarrImport) ? "Paste native configuration or an experimental decoded Homarr export. Homarr import does not connect to a live backend. Never include credentials." : "Paste native configuration. Homarr import is unavailable in this release. Never include credentials.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    #if os(tvOS)
+                    TextField("Configuration or Homarr board JSON", text: $draft)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    #else
                     TextEditor(text: $draft)
                         .font(.system(.body, design: .monospaced))
                         .frame(minHeight: 220)
@@ -286,6 +199,7 @@ struct ConfigurationView: View {
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
+                    #endif
                     Button("Preview JSON") {
                         candidate = nil; inventory = nil; homepageError = nil; importError = nil
                         captureImportTarget()
@@ -312,9 +226,17 @@ struct ConfigurationView: View {
                 }
                 .disabled(busy)
             }
+            #if os(tvOS)
+            Section {
+                Button("Close") { dismiss() }.accessibilityIdentifier("configuration-close")
+            }
+            #endif
         }
         .formStyle(.grouped)
-        .navigationTitle("Dashboard setup")
+        .editorTitle(String(localized: "Dashboard setup", locale: locale))
+        #if os(tvOS)
+        .background(.background)
+        #else
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { dismiss() }
@@ -324,15 +246,14 @@ struct ConfigurationView: View {
                     #endif
             }
         }
+        #endif
         #if os(macOS)
         .frame(minWidth: 580, minHeight: 540)
         #endif
-        #endif
-        }
         .editorPresentation(isPresented: $showSources) { NavigationStack { DeploymentView(store: deployment, connections: connections) } }
         .editorPresentation(isPresented: $showHostMetrics, onDismiss: {
             if refreshDraftAfterMetrics { updateDraft() }
-        }) { HostMetricVisibilityView(store: store) }
+        }) { NavigationStack { HostMetricVisibilityView(store: store) } }
         .editorPresentation(isPresented: $showImportReport) {
             if let inventory { NavigationStack { BoardImportReportView(report: inventory.report, document: inventory.document, saved: false) } }
         }
@@ -376,6 +297,23 @@ struct ConfigurationView: View {
             guard !showSources, !showHostMetrics, !showImportReport, !showSavedImport, !showOwnershipReview else { return }
             download?.cancel(); draft = ""; url = ""; candidate = nil; inventory = nil
         }
+    }
+    private var previewTitle: LocalizedStringKey {
+        inventory == nil ? "Ready to use: \(candidate?.title ?? "Dashboard")" : "Homepage source inventory"
+    }
+    @ViewBuilder private var previewSummary: some View {
+        if let inventory {
+            Text("Source cards: \(inventory.cards.count) • Select up to 32 • Layout settings unavailable")
+        } else if let candidate {
+            Text("\(candidate.cards.count) cards • \(candidate.columns) columns")
+        }
+    }
+    @ViewBuilder private var configurationURLField: some View {
+        #if os(tvOS)
+        TextField("HTTPS configuration URL", text: $url)
+        #else
+        TextField("HTTPS configuration URL", text: $url, prompt: Text("https://example.com/miradita.json"))
+        #endif
     }
     private func previewHomepage() {
         candidate = nil; inventory = nil; homepageLoading = true; homepageError = nil; importError = nil
@@ -501,11 +439,22 @@ struct DeploymentView: View {
                 Button("Reload saved sources") { confirmReload = true }.accessibilityIdentifier("deployment-reload")
             }
             if let error = connections.error { Section("Source status") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("deployment-save-error") } }
+            #if os(tvOS)
             Section {
                 Button("Close") { dismiss() }.accessibilityIdentifier("deployment-close")
             }
+            #endif
         }
+        .formStyle(.grouped)
         .editorTitle(String(localized: "Source configuration"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") { dismiss() }.accessibilityIdentifier("deployment-close")
+                    .disabled(connections.working)
+            }
+        }
+        #endif
         .alert("Remove saved sources?", isPresented: $confirmRemoval) {
             Button("Remove sources", role: .destructive) {
                 if let data = try? DeploymentConfiguration.empty.encoded() {
@@ -576,8 +525,19 @@ private struct BoardImportReportView: View {
                     }
                 }
             }
+            #if os(tvOS)
             Button("Done") { dismiss() }.accessibilityIdentifier("import-report-close")
-        }.foregroundStyle(.primary).editorTitle(String(localized: "Import coverage"))
+            #endif
+        }
+        .foregroundStyle(.primary)
+        .editorTitle(String(localized: "Import coverage"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }.accessibilityIdentifier("import-report-close")
+            }
+        }
+        #endif
     }
     private func outcomeTitle(_ outcome: BoardImportReport.Outcome) -> String {
         switch outcome {

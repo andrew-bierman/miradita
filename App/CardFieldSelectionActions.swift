@@ -24,7 +24,9 @@ struct CardFieldSelectionActions: View {
             Button("Move later") { if move(1) { dismiss() } }.disabled(!canMoveLater)
             Button("Remove from selection", role: .destructive) { if remove() { dismiss() } }
                 .disabled(!customSelection)
+            #if !os(iOS)
             Button("Back") { dismiss() }
+            #endif
         }
         .editorTitle(title)
         .navigationDestination(isPresented: $showingLabel) {

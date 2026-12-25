@@ -5,47 +5,70 @@ struct HostMetricVisibilityView: View {
     let store: ConfigurationStore
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Card layout & metrics").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text("Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.").foregroundStyle(.secondary)
-                ForEach(store.configuration.cards) { card in
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(card.title ?? (card.type == "hosts" ? (card.binding.hostId.map { String(localized: "Computer: \($0)", locale: locale) } ?? String(localized: "All computers", locale: locale)) : card.type))
-                            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        Picker("Card density", selection: Binding(
-                            get: { card.presentationDensity },
-                            set: { setDensity($0, cardID: card.id) }
-                        )) {
-                            Text("Compact").tag(DashboardConfiguration.Density.compact)
-                            Text("Standard").tag(DashboardConfiguration.Density.standard)
-                            Text("Detailed").tag(DashboardConfiguration.Density.detailed)
-                        }
-                        #if os(tvOS)
-                        .pickerStyle(.navigationLink)
-                        #endif
-                        .accessibilityIdentifier("card-density-\(card.id)")
-                        if card.type == "hosts" && card.binding.source == "beszel" {
+        Form {
+            if let error = store.error {
+                Section { Text(error).foregroundStyle(.orange) }
+            }
+            Section {
+                Text("Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(store.configuration.cards) { card in
+                Section {
+                    Picker("Card density", selection: Binding(
+                        get: { card.presentationDensity },
+                        set: { setDensity($0, cardID: card.id) }
+                    )) {
+                        Text("Compact").tag(DashboardConfiguration.Density.compact)
+                        Text("Standard").tag(DashboardConfiguration.Density.standard)
+                        Text("Detailed").tag(DashboardConfiguration.Density.detailed)
+                    }
+                    #if os(tvOS)
+                    .pickerStyle(.navigationLink)
+                    #endif
+                    .accessibilityIdentifier("card-density-\(card.id)")
+                    if card.type == "hosts" && card.binding.source == "beszel" {
                         ForEach(HostMetricSection.allCases) { section in
                             Toggle(section.localizedTitle(locale: locale), isOn: Binding(
                                 get: { card.binding.fieldKeys?.contains(section.rawValue) ?? true },
                                 set: { set(section, visible: $0, cardID: card.id) }
                             )).accessibilityIdentifier("metric-visibility-\(card.id)-\(section.rawValue)")
                         }
-                        }
                     }
+                } header: {
+                    Text(cardTitle(card))
                 }
-                if let error = store.error { Text(error).foregroundStyle(.orange) }
+            }
+            #if os(tvOS)
+            Section {
                 Button("Close") { dismiss() }.accessibilityIdentifier("metric-visibility-close")
+            }
+            #endif
+        }
+        .formStyle(.grouped)
+        .editorTitle(String(localized: "Card layout & metrics", locale: locale))
+        #if os(tvOS)
+        .background(.background)
+        #else
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") { dismiss() }
+                    .accessibilityIdentifier("metric-visibility-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
                     #endif
-            }.padding(32)
+            }
         }
-        .background(.background)
+        #endif
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
         #endif
+    }
+    private func cardTitle(_ card: DashboardConfiguration.Card) -> String {
+        if let title = card.title { return title }
+        guard card.type == "hosts" else { return card.type }
+        return card.binding.hostId.map { String(localized: "Computer: \($0)", locale: locale) }
+            ?? String(localized: "All computers", locale: locale)
     }
     private func setDensity(_ density: DashboardConfiguration.Density, cardID: String) {
         var config = store.configuration

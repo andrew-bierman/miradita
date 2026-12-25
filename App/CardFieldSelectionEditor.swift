@@ -33,6 +33,9 @@ struct CardFieldSelectionEditor: View {
     }
     var body: some View {
         List {
+            #if !os(tvOS)
+            if options != nil { errorSection }
+            #endif
             Section(original.title ?? original.id) {
                 Text("Only this card's values, order and labels change. Source fields and other cards are preserved.")
                 Text(savesToLayoutDraft
@@ -80,19 +83,27 @@ struct CardFieldSelectionEditor: View {
                         if (selection.fieldKeys?.count ?? 0) >= 32 { Text("A card supports at most 32 selected fields.") }
                     }
                 }
-                if let message = externalError ?? error {
-                    Section("Not saved") { Text(message).foregroundStyle(.orange) }
-                }
-                Button(savesToLayoutDraft ? "Update draft" : "Save card fields", action: finish)
-                    .disabled((selection.fieldKeys?.count ?? 0) > 32)
-                    .accessibilityIdentifier("card-fields-save")
+                #if os(tvOS)
+                errorSection
+                saveButton
+                #endif
             } else {
                 Text("This card has no usable native value identities. Its saved fields are preserved. Computer metric groups and host charts have separate controls.")
                     .foregroundStyle(.secondary)
             }
-            Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-fields-cancel")
+            #if os(tvOS)
+            cancelButton
+            #endif
         }
         .editorTitle(String(localized: "Card fields"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { cancelButton }
+            if options != nil {
+                ToolbarItem(placement: .confirmationAction) { saveButton }
+            }
+        }
+        #endif
         .onChange(of: followsSource) { _, all in
             if all { selection.useAllFields() }
             else if let options { selection.useExplicitSelection(options: options) }
@@ -109,6 +120,19 @@ struct CardFieldSelectionEditor: View {
                     saveLabel: { selection.setLabel($0, for: key, options: options ?? []) })
             }
         }
+    }
+    @ViewBuilder private var errorSection: some View {
+        if let message = externalError ?? error {
+            Section("Not saved") { Text(message).foregroundStyle(.orange) }
+        }
+    }
+    private var saveButton: some View {
+        Button(savesToLayoutDraft ? "Update draft" : "Save card fields", action: finish)
+            .disabled((selection.fieldKeys?.count ?? 0) > 32)
+            .accessibilityIdentifier("card-fields-save")
+    }
+    private var cancelButton: some View {
+        Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-fields-cancel")
     }
     private func finish() {
         do {

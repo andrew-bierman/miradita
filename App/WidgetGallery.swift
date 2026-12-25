@@ -7,9 +7,6 @@ struct WidgetGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                #if os(tvOS)
-                Text("Widget patterns").font(.largeTitle.bold())
-                #endif
                 Text("COMPATIBILITY DEMO • Fixtures only").font(.caption).foregroundStyle(.secondary)
                 Text("Shared native cards for metrics, statistics, and status lists. Each card owns its freshness and error state.").foregroundStyle(.secondary)
                 LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: minimumWidth), alignment: .top)], alignment: .leading, spacing: 24) {
@@ -18,7 +15,7 @@ struct WidgetGallery: View {
                     }
                 }
             }.padding(padding)
-        }.navigationTitle("Widget patterns")
+        }.editorTitle(String(localized: "Widget patterns"))
     }
     private var minimumWidth: CGFloat {
         #if os(tvOS)
@@ -85,7 +82,6 @@ struct HealthyDemoView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text("Healthy demo").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 Text("DEMO DATA • Synthetic examples only").font(.headline)
                 ForEach(presentation.composition.orderedSections) { section in
                     VStack(alignment: .leading, spacing: 20) {
@@ -107,7 +103,9 @@ struct HealthyDemoView: View {
                         #endif
                     }
                 }
+                #if !os(iOS)
                 Button("Back to Settings") { dismiss() }.accessibilityIdentifier("healthy-demo-back")
+                #endif
             }.padding(DashboardStyle.pagePadding)
         }
         #if !os(tvOS)
@@ -117,10 +115,7 @@ struct HealthyDemoView: View {
             Color.clear.onAppear { width = geometry.size.width }
                 .onChange(of: geometry.size.width) { _, value in width = value }
         })
-        .navigationTitle("Healthy demo")
-        #if os(tvOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #endif
+        .editorTitle(String(localized: "Healthy demo", locale: locale))
         .accessibilityIdentifier("healthy-demo-screen")
     }
     @ViewBuilder private func demoItem(id: String) -> some View {
@@ -596,7 +591,9 @@ struct SourceValueDetail: View {
                     WidgetDetailRow(content: Text(value.displayText))
                 }
             }
+            #if !os(iOS)
             Button("Back") { dismiss() }
+            #endif
         }
         .editorTitle(title)
         .accessibilityIdentifier("source-data-detail")

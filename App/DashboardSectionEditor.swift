@@ -26,12 +26,17 @@ struct DashboardSectionEditor: View {
     private var populated: Bool { existing?.cardIDs.isEmpty == false }
     var body: some View {
         Form {
+            #if !os(tvOS)
+            if let error { Text(error).foregroundStyle(.orange) }
+            #endif
             Section("Section name") {
                 TextField("Section title", text: $title).accessibilityIdentifier("section-title")
                 Text("Section names are independent of source groups. Cards keep their sources and identities.")
                     .foregroundStyle(.secondary)
             }
+            #if os(tvOS)
             Button("Update draft", action: finish).accessibilityIdentifier("section-save")
+            #endif
             if existing != nil {
                 Section("Order") {
                     Button("Move section earlier") { if move(-1) { error = nil } }
@@ -60,10 +65,24 @@ struct DashboardSectionEditor: View {
                         .accessibilityIdentifier("section-remove")
                 }
             }
+            #if os(tvOS)
             if let error { Text(error).foregroundStyle(.orange) }
             Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("section-cancel")
+            #endif
         }
         .editorTitle(existing == nil ? String(localized: "Add section") : String(localized: "Edit section"))
+        #if !os(tvOS)
+        // Cancel replaces Back so the discarded edit has one exit.
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("section-cancel")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Update draft", action: finish).accessibilityIdentifier("section-save")
+            }
+        }
+        #endif
         .alert("Remove section?", isPresented: $confirmRemoval) {
             Button("Remove section, keep cards", role: .destructive, action: removeConfirmed)
                 .accessibilityIdentifier("section-remove-confirm")

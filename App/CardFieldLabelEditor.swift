@@ -19,11 +19,28 @@ struct CardFieldLabelEditor: View {
                 Text("An empty override follows the source label. Other cards keep their own labels.")
             }
             if let error { Text(error).foregroundStyle(.orange) }
-            Button("Use label") { finish(label.isEmpty ? nil : label) }.accessibilityIdentifier("card-field-label-save")
+            #if os(tvOS)
+            saveButton
+            #endif
             Button("Reset to source label") { finish(nil) }.accessibilityIdentifier("card-field-label-reset")
-            Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-field-label-cancel")
+            #if os(tvOS)
+            cancelButton
+            #endif
         }
+        .formStyle(.grouped)
         .editorTitle(String(localized: "Card label"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { cancelButton }
+            ToolbarItem(placement: .confirmationAction) { saveButton }
+        }
+        #endif
+    }
+    private var saveButton: some View {
+        Button("Use label") { finish(label.isEmpty ? nil : label) }.accessibilityIdentifier("card-field-label-save")
+    }
+    private var cancelButton: some View {
+        Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-field-label-cancel")
     }
     private func finish(_ value: String?) {
         guard save(value) else { error = String(localized: "Use a label no longer than 120 characters. Your draft is preserved."); return }

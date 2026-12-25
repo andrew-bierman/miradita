@@ -48,6 +48,9 @@ struct DashboardCardEditor: View {
     }
     var body: some View {
         Form {
+            #if !os(tvOS)
+            if let error { Section("Not saved") { Text(error).foregroundStyle(.orange) } }
+            #endif
             Section("Card") {
                 TextField("Title override", text: $title)
                     .accessibilityIdentifier("card-editor-title")
@@ -136,13 +139,27 @@ struct DashboardCardEditor: View {
                 Button("Visible values and labels") { showingFields = true }
                     .accessibilityIdentifier("card-editor-fields")
             }
+            #if os(tvOS)
             if let error { Section("Not saved") { Text(error).foregroundStyle(.orange) } }
             Button(existing == nil ? "Add to draft" : "Update draft", action: finish)
                 .disabled(existing == nil && !choices.contains(where: { $0.id == sourceChoiceID }))
                 .accessibilityIdentifier("card-editor-save")
             Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-editor-cancel")
+            #endif
         }
         .editorTitle(existing == nil ? String(localized: "Add card") : String(localized: "Edit card"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-editor-cancel")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(existing == nil ? "Add to draft" : "Update draft", action: finish)
+                    .disabled(existing == nil && !choices.contains(where: { $0.id == sourceChoiceID }))
+                    .accessibilityIdentifier("card-editor-save")
+            }
+        }
+        #endif
         .navigationDestination(isPresented: $showingFields) {
             CardFieldSelectionEditor(original: card, source: sources.first { $0.id == card.binding.source },
                 snapshot: snapshots[card.binding.source], savesToLayoutDraft: true) { edited in
