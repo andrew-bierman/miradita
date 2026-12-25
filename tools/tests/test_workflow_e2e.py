@@ -58,6 +58,11 @@ class E2EWorkflowTests(unittest.TestCase):
         portable = job_block(self.ci, "portable")
         self.assertIn("python3 -m unittest discover -s tools/tests -p test_workflow_e2e.py", portable)
 
+    def test_portable_job_runs_native_swiftui_guard_as_its_own_step(self):
+        portable = job_block(self.ci, "portable")
+        self.assertIn("      - name: Check native SwiftUI patterns\n"
+                      "        run: python3 -m unittest discover -s tools/tests -p test_native_swiftui.py\n", portable)
+
 
 if __name__ == "__main__":
     unittest.main()

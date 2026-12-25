@@ -107,7 +107,7 @@ class E2EScriptTests(unittest.TestCase):
         result = self.run_script("--dry-run", with_stubs=False)
         self.assert_success(result)
         self.assertEqual(self.xcodebuild_calls(), [])
-        self.assertIn("Running 2 macOS tests", result.stdout)
+        self.assertIn("Running 4 macOS tests", result.stdout)
         self.assertIn("-scheme MiraditaMac", result.stdout)
         self.assertIn("-destination platform=macOS", result.stdout)
         self.assertIn("-only-testing:MiraditaMacUITests/DashboardMacUITests", result.stdout)
@@ -145,7 +145,7 @@ class E2EScriptTests(unittest.TestCase):
     def test_macOS_skip_fails_expected_count_gate(self):
         result = self.run_script("--platform", "macOS", extra_env={"FAKE_SKIP": "1"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Expected 2 UI passes, got 2 with 1 skipped", result.stderr)
+        self.assertIn("Expected 4 UI passes, got 4 with 1 skipped", result.stderr)
 
     def test_default_run_keeps_simulator_journeys_then_macOS(self):
         result = self.run_script()
