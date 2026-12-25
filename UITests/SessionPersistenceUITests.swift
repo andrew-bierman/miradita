@@ -52,8 +52,12 @@ final class SessionPersistenceUITests: XCTestCase {
         XCTAssertEqual(app.textFields["beszel-server"].value as? String, origin + "/")
         try enter("session-e2e@example.invalid", into: app.textFields["Beszel account email"], app: app)
         try enter("synthetic-test-only", into: app.secureTextFields["Password"], app: app)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "remember-beszel-session").firstMatch.exists)
+        let remember = app.descendants(matching: .any).matching(identifier: "remember-beszel-session").firstMatch
+        Self.scrollDownToExist(remember)
+        XCTAssertTrue(remember.exists)
         let submit = app.buttons["sign-in-submit"]
+        Self.scrollDownToExist(submit)
+        XCTAssertTrue(submit.exists, "Connect must follow the sign-in fields")
         guard submit.isEnabled else {
             print("SYNTHETIC_FORM emailLength=\((app.textFields["Beszel account email"].value as? String ?? "").count) passwordDisplayLength=\((app.secureTextFields["Password"].value as? String ?? "").count) keyboardVisible=\(app.keyboards.firstMatch.exists)")
             XCTFail("Filled synthetic sign-in form must enable Connect")
@@ -919,18 +923,53 @@ final class SessionPersistenceUITests: XCTestCase {
     static func isFocused(_ target: XCUIElement) -> Bool {
         guard target.exists else { return false }
         if target.hasFocus { return true }
-        guard target.elementType == .button else { return false }
-        // Native tvOS confirmation dialogs expose a button container around
-        // the actual focused button. Select still goes through XCUIRemote.
-        let focusedChildren = target.descendants(matching: .button).matching(NSPredicate(format: "hasFocus == true"))
-        if focusedChildren.count == 1 { return true }
-        let identity = target.identifier.isEmpty ? target.label : target.identifier
-        let rows = XCUIApplication().cells.containing(.button, identifier: identity)
+        if target.elementType == .button {
+            // Native tvOS confirmation dialogs expose a button container around
+            // the actual focused button. Select still goes through XCUIRemote.
+            let focusedChildren = target.descendants(matching: .button).matching(NSPredicate(format: "hasFocus == true"))
+            if focusedChildren.count == 1 { return true }
+        }
+        guard let rows = listRows(containing: target) else { return false }
         return rows.count == 1 && rows.firstMatch.hasFocus
+    }
+
+    /// A native List or Form focuses the row, not the button, field or toggle inside it.
+    @MainActor
+    private static func listRows(containing target: XCUIElement) -> XCUIElementQuery? {
+        let type = target.elementType
+        guard [.button, .textField, .secureTextField, .switch].contains(type) else { return nil }
+        let identity = [target.identifier, target.label, target.placeholderValue ?? ""].first { !$0.isEmpty }
+        guard let identity else { return nil }
+        return XCUIApplication().cells.containing(type, identifier: identity)
+    }
+
+    /// Reaches a toolbar item the way a viewer does: up out of the content, then along the bar.
+    /// Does nothing for a control outside the navigation bar.
+    @MainActor
+    static func focusNavigationBarControl(_ target: XCUIElement) {
+        guard target.exists, target.elementType == .button, !target.identifier.isEmpty else { return }
+        let buttons = XCUIApplication().navigationBars.buttons
+        guard buttons[target.identifier].firstMatch.exists else { return }
+        for _ in 0..<24 {
+            if isFocused(target) { return }
+            let focused = buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            guard focused.exists else { XCUIRemote.shared.press(.up); continue }
+            let distance = target.frame.midX - focused.frame.midX
+            guard abs(distance) > 1 else { return }
+            XCUIRemote.shared.press(distance < 0 ? .left : .right)
+        }
+    }
+
+    /// Lazy List and Form rows leave the hierarchy offscreen; move focus down until one exists.
+    @MainActor
+    private static func scrollDownToExist(_ target: XCUIElement) {
+        for _ in 0..<12 where !target.exists { XCUIRemote.shared.press(.down) }
     }
 
     @MainActor
     static func focusControl(_ target: XCUIElement) {
+        if isFocused(target) { return }
+        focusNavigationBarControl(target)
         if isFocused(target) { return }
         // Native List rows can be far apart after editing a long board. Follow
         // their actual vertical position instead of alternating fixed sweeps.
@@ -938,9 +977,7 @@ final class SessionPersistenceUITests: XCTestCase {
         for _ in 0..<80 {
             if isFocused(target) { return }
             guard target.exists else { break }
-            let identity = target.identifier.isEmpty ? target.label : target.identifier
-            let rows = app.cells.containing(.button, identifier: identity)
-            guard rows.count == 1 else { break }
+            guard let rows = listRows(containing: target), rows.count == 1 else { break }
             let focusedRow = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch
             let focusedButton = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
             let focused = focusedRow.exists ? focusedRow : focusedButton

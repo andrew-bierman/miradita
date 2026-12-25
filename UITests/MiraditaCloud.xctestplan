@@ -24,10 +24,12 @@
         "ViewModeUITests/testContentOnlyViewSettingsAndDone()",
         "ViewModeUITests/testDraftCancelPreservesSavedBoard()",
         "ViewModeUITests/testEmptyDashboardSetupRemainsDiscoverable()",
+        "ViewModeUITests/testLayoutEditorAndAppearanceUseNativeTitlesAndReachableToolbar()",
         "ViewModeUITests/testLegacyHostRemoteDetailFromNeutralView()",
         "ViewModeUITests/testNativeEditPersistsUntilExplicitExit()",
         "ViewModeUITests/testNativeSourceFormClosesWithoutSaving()",
         "ViewModeUITests/testRelaunchStartsInViewAndKeepsSavedBoard()",
+        "ViewModeUITests/testSettingsFormsUseNativeTitlesAndReachInlineClose()",
         "ViewModeUITests/testSizedWidgetsNeutralViewArrangeAndRelaunch()",
         "ViewModeUITests/testStandardViewBalancesFullRowMargins()",
         "ViewModeUITests/testViewUsesSafeTopAndKeepsOverflowScrollable()"

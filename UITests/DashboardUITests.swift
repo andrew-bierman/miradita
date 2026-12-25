@@ -391,17 +391,17 @@ final class DashboardUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let density = app.buttons["card-density-computers"]
         focusSheetControl(density, in: app)
-        XCTAssertTrue(density.hasFocus)
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(density))
         XCUIRemote.shared.press(.select)
         let detailed = app.buttons["Detailed"]
         focusSheetControl(detailed, in: app)
-        XCTAssertTrue(detailed.hasFocus)
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(detailed))
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(density.waitForExistence(timeout: 5))
         XCTAssertTrue(density.label.contains("Detailed") || (density.value as? String)?.contains("Detailed") == true)
         let memory = app.descendants(matching: .any).matching(identifier: "metric-visibility-computers-memory").firstMatch
         focusSheetControl(memory, in: app)
-        XCTAssertTrue(memory.hasFocus)
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(memory))
         XCTAssertEqual(memory.value as? String, "1")
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(memory.value as? String, "0")
@@ -418,15 +418,15 @@ final class DashboardUITests: XCTestCase {
         XCTAssertEqual(memory.value as? String, "0", "Hidden memory section must persist")
         XCTAssertTrue(density.label.contains("Detailed") || (density.value as? String)?.contains("Detailed") == true, "Detailed density survives relaunch")
         focusSheetControl(memory, in: app)
-        XCTAssertTrue(memory.hasFocus)
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(memory))
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(memory.value as? String, "1")
         focusSheetControl(density, in: app)
-        XCTAssertTrue(density.hasFocus)
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(density))
         XCUIRemote.shared.press(.select)
         let standard = app.buttons["Standard"]
         focusSheetControl(standard, in: app)
-        XCTAssertTrue(standard.hasFocus, "Standard must receive remote focus before explicit selection")
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(standard), "Standard must receive remote focus before explicit selection")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(density.waitForExistence(timeout: 5))
         XCTAssertTrue(density.label.contains("Standard") || (density.value as? String)?.contains("Standard") == true)
@@ -726,6 +726,7 @@ final class DashboardUITests: XCTestCase {
     /// density choices and horizontal action rows. Never select without focus.
     @MainActor private func focusSheetControl(_ target: XCUIElement, in app: XCUIApplication) {
         if SessionPersistenceUITests.isFocused(target) { return }
+        SessionPersistenceUITests.focusNavigationBarControl(target)
         for _ in 0..<20 {
             if SessionPersistenceUITests.isFocused(target) { return }
             XCUIRemote.shared.press(.up)
@@ -839,9 +840,8 @@ final class DashboardUITests: XCTestCase {
         focusConfigurationButton(app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["configuration-homepage"].waitForExistence(timeout: 5))
-        for _ in 0..<8 where !app.buttons["configuration-homepage"].hasFocus { XCUIRemote.shared.press(.down) }
-        for _ in 0..<4 where !app.buttons["configuration-homepage"].hasFocus { XCUIRemote.shared.press(.right) }
-        XCTAssertTrue(app.buttons["configuration-homepage"].hasFocus)
+        focusSheetControl(app.buttons["configuration-homepage"], in: app)
+        XCTAssertTrue(SessionPersistenceUITests.isFocused(app.buttons["configuration-homepage"]))
         XCUIRemote.shared.press(.select)
         let loaded = NSPredicate(format: "exists == false")
         expectation(for: loaded, evaluatedWith: app.progressIndicators.firstMatch)

@@ -66,11 +66,102 @@ final class DashboardMacUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsAndAboutActionsStayReachableWhileScrolling() {
+        let app = launchFixtures()
+        openSettings(app)
+        let done = app.buttons["settings-close"]
+        waitUntilHittable(done, "Done must be reachable when Settings opens")
+        let about = app.buttons["settings-about"]
+        reveal(about, in: app)
+        XCTAssertTrue(done.isHittable, "Done must stay reachable after scrolling Settings")
+        about.click()
+        let close = app.buttons["about-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        waitUntilHittable(close, "Close must be reachable when About opens")
+        let last = app.staticTexts.matching(NSPredicate(
+            format: "label == %@ OR value == %@", "When a source is unavailable", "When a source is unavailable")).firstMatch
+        reveal(last, in: app)
+        XCTAssertTrue(close.isHittable, "Close must stay reachable after scrolling About")
+        close.click()
+        XCTAssertTrue(close.wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "Close must return to Settings")
+        done.click()
+        XCTAssertTrue(done.wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(app.buttons["host-fixture-0"].exists)
+    }
+
+    @MainActor
+    func testLayoutEditorToolbarOpensOptionsAndCancelDiscardsDraft() {
+        let app = launchFixtures()
+        openSettings(app)
+        let paging = app.buttons["layout-screen-paging"]
+        openGridOptions(app)
+        let original = paging.value as? String
+        XCTAssertTrue(["On", "Off"].contains(original), "Fit pages to screen must expose its state")
+        paging.click()
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", original == "On" ? "Off" : "On"), object: paging)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, "The draft must take the change")
+        cancelLayoutEditor(app)
+        openGridOptions(app)
+        XCTAssertEqual(paging.value as? String, original, "Cancel must discard the layout draft")
+        cancelLayoutEditor(app)
+        app.buttons["settings-close"].click()
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 5))
+    }
+
+    /// Waits out sheet and push transitions without ever scrolling to the control.
+    @MainActor
+    private func waitUntilHittable(_ element: XCUIElement, _ message: String) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, message)
+    }
+
+    @MainActor
+    private func openSettings(_ app: XCUIApplication) {
+        let settings = app.buttons["dashboard-settings-open"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.click()
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+    }
+
+    /// Opens the editor from Settings; the draft is only ever canceled, so nothing is saved.
+    @MainActor
+    private func openGridOptions(_ app: XCUIApplication) {
+        let layout = app.buttons["settings-layout"]
+        XCTAssertTrue(layout.waitForExistence(timeout: 5))
+        reveal(layout, in: app)
+        layout.click()
+        let options = app.buttons["layout-grid-options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        for identifier in ["layout-cancel", "layout-save", "layout-grid-options"] {
+            waitUntilHittable(app.buttons[identifier], "\(identifier) must be reachable without scrolling")
+        }
+        options.click()
+        XCTAssertTrue(app.buttons["layout-screen-paging"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func cancelLayoutEditor(_ app: XCUIApplication) {
+        let close = app.buttons["layout-grid-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        waitUntilHittable(close, "Grid options Done must be reachable without scrolling")
+        close.click()
+        XCTAssertTrue(close.wait(for: \.exists, toEqual: false, timeout: 5))
+        let cancel = app.buttons["layout-cancel"]
+        waitUntilHittable(cancel, "Cancel must be reachable after Grid options closes")
+        cancel.click()
+        XCTAssertTrue(cancel.wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5), "Cancel must return to Settings")
+    }
+
+    @MainActor
     private func launchFixtures() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         // NSArgumentDomain overrides saved Data values for this process only.
-        // Neither test writes configuration or imports any network source.
+        // No test saves configuration or imports any network source.
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-dashboard.configuration.v1", "fixture-only",
                                "-dashboard.deployment.v1", "fixture-only"]
@@ -85,9 +176,9 @@ final class DashboardMacUITests: XCTestCase {
         let container = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.windows.firstMatch
         for attempt in 0..<12 where !element.isHittable {
             if attempt == 0 && element.waitForExistence(timeout: 1) && element.isHittable { break }
-            let scroll = container.scrollViews.allElementsBoundByIndex
-                .last { $0.exists && $0.frame.height > 20 && $0.frame.width > 20 }
-            guard let scroll else { break }
+            let scrolls = container.scrollViews.allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.height > 20 && $0.frame.width > 20 }
+            guard let scroll = scrolls.last(where: { $0.isHittable }) ?? scrolls.last else { break }
             scroll.scroll(byDeltaX: 0, deltaY: -250)
         }
         XCTAssertTrue(element.isHittable, "Expected visible control: \(element.identifier)")
