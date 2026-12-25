@@ -1384,18 +1384,19 @@ struct AboutPrivacyView: View {
         }
         .editorTitle(String(localized: "About & privacy"))
         #else
-        #if os(macOS)
-        List {
-            aboutSections
+        Group {
+            #if os(macOS)
+            List {
+                aboutSections
+            }
+            #else
+            Form {
+                aboutSections
+            }
+            .formStyle(.grouped)
+            #endif
         }
         .navigationTitle("About & privacy")
-        #else
-        Form {
-            aboutSections
-        }
-        .formStyle(.grouped)
-        .navigationTitle("About & privacy")
-        #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { dismiss() }
