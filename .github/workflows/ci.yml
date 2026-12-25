@@ -1,5 +1,5 @@
 name: Native checks
-# Public CI runs on all refs. Private macOS jobs require manual dispatch on main.
+# Public CI runs on all refs; macOS jobs skip when a branch or PR changes nothing they check. Private macOS jobs require manual dispatch on main.
 on:
   push:
   pull_request:
@@ -28,8 +28,57 @@ jobs:
           python3 tools/check-export-compliance.py App/MiraditaMobile-Info.plist
           python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
 
+  changes:
+    # Only PRs and pushes to other branches are filtered. When this job is skipped
+    # (main, tags, manual runs) or fails, the macOS jobs run in full.
+    if: ${{ toJSON(github.event.repository.private) == 'false' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      apple: ${{ steps.filter.outputs.apple }}
+      native: ${{ steps.filter.outputs.native }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            apple: &apple
+              - 'App/**'
+              - 'WatchApp/**'
+              - 'VisionApp/**'
+              - 'Sources/**'
+              - 'Tests/**'
+              - 'UITests/**'
+              - 'MacUITests/**'
+              - 'MobileUITests/**'
+              - 'WatchUITests/**'
+              - '**/*.swift'
+              - '**/*.xcodeproj/**'
+              - '**/*.xcworkspace/**'
+              - '**/*.xcconfig'
+              - '**/*.xctestplan'
+              - '**/*.plist'
+              - '**/*.entitlements'
+              - '**/*.xcassets/**'
+              - '**/*.xcstrings'
+              - 'Package.resolved'
+              - 'project.yml'
+              - 'scripts/**'
+              - 'tools/**'
+              - '.github/workflows/**'
+            # native also checks the Worker and the brand asset sources.
+            native:
+              - *apple
+              - 'services/miradita-worker/**'
+              - 'docs/branding/**'
+
   native:
-    if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}
+    needs: changes
+    if: ${{ !cancelled() && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.native == 'true') }}
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -124,7 +173,8 @@ jobs:
           if-no-files-found: warn
 
   macos-ui-e2e:
-    if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}
+    needs: changes
+    if: ${{ !cancelled() && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
     runs-on: macos-26
     timeout-minutes: 45
     env:

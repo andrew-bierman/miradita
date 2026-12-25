@@ -7,9 +7,14 @@ ROOT = Path(__file__).resolve().parents[2]
 E2E_WORKFLOW = ROOT / ".github/workflows/e2e.yml"
 CI_WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
-FORK_GATE = "if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
-PRIVATE_MANUAL_GATE = "if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch') }}"
+FORK_GATE = "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+PRIVATE_MANUAL_GATE = "(toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'))"
 PRIVATE_ANY_MAIN_GATE = "if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) }}"
+
+
+def changes_gate(output):
+    """Skip only when the changes job succeeded and found nothing relevant."""
+    return f"(needs.changes.result != 'success' || needs.changes.outputs.{output} == 'true')"
 
 
 def job_block(text, name):
@@ -27,7 +32,7 @@ class E2EWorkflowTests(unittest.TestCase):
     def test_e2e_workflow_runs_all_journeys_including_macos_on_pr(self):
         self.assertRegex(self.e2e, r"(?m)^on:\n  pull_request:")
         job = job_block(self.e2e, "e2e")
-        self.assertIn(FORK_GATE, job)
+        self.assertIn(f"if: ${{{{ !cancelled() && {FORK_GATE} && {changes_gate('apple')} }}}}", job)
         self.assertIn("runs-on: macos-26", job)
         self.assertIn("DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer", job)
         timeout = re.search(r"timeout-minutes: (\d+)", job)
@@ -41,11 +46,11 @@ class E2EWorkflowTests(unittest.TestCase):
         native = job_block(self.ci, "native")
         self.assertIn(PRIVATE_ANY_MAIN_GATE, portable)
         self.assertIn("runs-on: ubuntu-latest", portable)
-        self.assertIn(PRIVATE_MANUAL_GATE, native)
+        self.assertIn(f"if: ${{{{ !cancelled() && {PRIVATE_MANUAL_GATE} && {changes_gate('native')} }}}}", native)
         self.assertIn("runs-on: macos-26", native)
 
         macos = job_block(self.ci, "macos-ui-e2e")
-        self.assertIn(PRIVATE_MANUAL_GATE, macos)
+        self.assertIn(f"if: ${{{{ !cancelled() && {PRIVATE_MANUAL_GATE} && {changes_gate('apple')} }}}}", macos)
         self.assertIn("runs-on: macos-26", macos)
         self.assertIn("DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer", macos)
         timeout = re.search(r"timeout-minutes: (\d+)", macos)
