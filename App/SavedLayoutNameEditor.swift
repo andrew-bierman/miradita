@@ -15,10 +15,29 @@ struct SavedLayoutNameEditor: View {
         Form {
             TextField("Layout name", text: $name).accessibilityIdentifier("saved-layout-name")
             if let error = store.error { Text(error).foregroundStyle(.orange) }
-            Button("Save") { if save(name) { dismiss() } }
-                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("saved-layout-name-save")
-            Button("Cancel") { dismiss() }.accessibilityIdentifier("saved-layout-name-cancel")
-        }.editorTitle("Layout name")
+            #if os(tvOS)
+            saveButton
+            cancelButton
+            #endif
+        }
+        .formStyle(.grouped)
+        .editorTitle("Layout name")
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { cancelButton }
+            ToolbarItem(placement: .confirmationAction) { saveButton }
+        }
+        #endif
+        #if os(macOS)
+        .frame(minWidth: 360, minHeight: 180)
+        #endif
+    }
+    private var saveButton: some View {
+        Button("Save") { if save(name) { dismiss() } }
+            .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityIdentifier("saved-layout-name-save")
+    }
+    private var cancelButton: some View {
+        Button("Cancel") { dismiss() }.accessibilityIdentifier("saved-layout-name-cancel")
     }
 }

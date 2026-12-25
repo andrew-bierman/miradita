@@ -56,6 +56,7 @@ struct HostMetricsDetail: View {
     @State private var selectedSeries = "cpu"
     @State private var showMetricSelection = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     private var sections: [HostMetricSection] {
         HostMetricSection.allCases.filter { visibleMetricIDs?.contains($0.rawValue) ?? true }
@@ -64,7 +65,7 @@ struct HostMetricsDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 #if os(tvOS)
-                Text(host.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                Text(host.name).font(.headline)
                 #endif
                 Text(isDemo ? String(localized: "DEMO DETAILS • Sample data", locale: locale) : String(localized: "BESZEL DETAILS • Live source", locale: locale)).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("detail-data-source")
@@ -141,29 +142,31 @@ struct HostMetricsDetail: View {
     }
     #if os(tvOS)
     private var metricSelection: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Choose history metric").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Button("Close") { showMetricSelection = false }
-                    .accessibilityIdentifier("metric-selection-close")
-                LazyVStack(alignment: .leading, spacing: 18) {
-                    ForEach(series) { metric in
-                        Button {
-                            selectedSeries = metric.id
-                            showMetricSelection = false
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 20) {
-                                Text(metric.title).fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 20)
-                                Text(metric.unit).foregroundStyle(.secondary)
-                                if selectedSeries == metric.id { Image(systemName: "checkmark").accessibilityHidden(true) }
-                            }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
-                        }
-                        .accessibilityAddTraits(selectedSeries == metric.id ? .isSelected : [])
-                        .accessibilityIdentifier("metric-option-\(metric.id)")
+        NavigationStack {
+            List(series) { metric in
+                Button {
+                    selectedSeries = metric.id
+                    showMetricSelection = false
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 20) {
+                        Text(metric.title).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 20)
+                        Text(metric.unit).foregroundStyle(.secondary)
+                        if selectedSeries == metric.id { Image(systemName: "checkmark").accessibilityHidden(true) }
                     }
                 }
-            }.padding(64).frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity)
+                .accessibilityAddTraits(selectedSeries == metric.id ? .isSelected : [])
+                .accessibilityIdentifier("metric-option-\(metric.id)")
+            }
+            .editorTitle(String(localized: "Choose history metric", locale: locale))
+            .toolbar {
+                // Every row dismisses, so Close stays in the bar instead of after a long lazy list.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { showMetricSelection = false } label: { EditorBarLabel("Close") }
+                        .editorBarButton(colorScheme)
+                        .accessibilityIdentifier("metric-selection-close")
+                }
+            }
         }
     }
     #endif

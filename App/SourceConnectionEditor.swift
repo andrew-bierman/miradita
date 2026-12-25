@@ -27,6 +27,9 @@ struct SourceConnectionEditor: View {
     private var boardMatches: Bool { deployment.configuration.boardURL.flatMap { try? SourceAuthorizationReference.origin(of: $0) } == origin }
     var body: some View {
         Form {
+            #if !os(tvOS)
+            errorSection
+            #endif
             Section("Server") {
                 Text(origin.absoluteString)
                 if origin.scheme == "http" { Text("This connection sends credentials over unencrypted HTTP.").foregroundStyle(.secondary) }
@@ -87,8 +90,10 @@ struct SourceConnectionEditor: View {
                         }
                     }.accessibilityIdentifier("source-auth-save-assignments").disabled(connections.working)
                 } else {
+                    #if os(tvOS)
                     Button("Save connection") { Task { await create() } }
-                        .accessibilityIdentifier("source-auth-create").disabled(secret.isEmpty || (!board && selected.isEmpty) || connections.working)
+                        .accessibilityIdentifier("source-auth-create").disabled(!canCreate)
+                    #endif
                 }
             }
             if let reference {
@@ -111,10 +116,25 @@ struct SourceConnectionEditor: View {
                     }.accessibilityIdentifier("source-auth-anonymous").disabled(connections.working)
                 }
             }
-            if let error = localError { Section("Not saved") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("source-auth-error") } }
-            Section { Button(hasSaved ? "Done" : "Cancel") { secret = ""; username = ""; dismiss() }.accessibilityIdentifier("source-auth-cancel").disabled(connections.working) }
+            #if os(tvOS)
+            errorSection
+            Section { closeButton }
+            #endif
         }
+        .formStyle(.grouped)
         .editorTitle(String(localized: "Source connection"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { closeButton }
+            if reference == nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { Task { await create() } }
+                        .accessibilityLabel("Save connection")
+                        .accessibilityIdentifier("source-auth-create").disabled(!canCreate)
+                }
+            }
+        }
+        #endif
         .task {
             if let reference {
                 do {
@@ -124,6 +144,14 @@ struct SourceConnectionEditor: View {
                 } catch { localError = error.localizedDescription }
             }
         }
+    }
+    private var canCreate: Bool { !secret.isEmpty && (board || !selected.isEmpty) && !connections.working }
+    @ViewBuilder private var errorSection: some View {
+        if let error = localError { Section("Not saved") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("source-auth-error") } }
+    }
+    private var closeButton: some View {
+        Button(hasSaved ? "Done" : "Cancel") { secret = ""; username = ""; dismiss() }
+            .accessibilityIdentifier("source-auth-cancel").disabled(connections.working)
     }
     private func credential() throws -> SourceCredential { try SourceCredential(method: method, username: username, secret: secret) }
     private func create() async {

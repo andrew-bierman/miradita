@@ -162,6 +162,7 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-connection"].exists)
         XCTAssertFalse(app.buttons["settings-developer"].exists,
                        "The release capability preset must not expose developer tools")
+        XCTAssertTrue(app.navigationBars.buttons["settings-close"].exists, "Done must be a navigation bar control")
         XCTAssertLessThan(app.buttons["settings-close"].frame.width, app.frame.width / 2,
                           "Done must remain a scoped header control")
         capture(app, "Synthetic scoped Settings header")
@@ -205,7 +206,7 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["about-close"].wait(for: \.exists, toEqual: false, timeout: 5))
         XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
         let close = app.buttons["settings-close"]
-        for _ in 0..<24 where !isFocused(close) { XCUIRemote.shared.press(.up) }
+        try focus(close)
         XCTAssertTrue(isFocused(close), "Remote must return from the last Settings row to header Done")
         capture(app, "Synthetic Settings Done focused after privacy")
         try select(close)
@@ -257,6 +258,53 @@ final class ViewModeUITests: XCTestCase {
         try select(app.buttons["settings-close"])
         try select(app.buttons["dashboard-edit-done"])
         assertCleanView(app)
+    }
+
+    @MainActor func testLayoutEditorAndAppearanceUseNativeTitlesAndReachableToolbar() throws {
+        let app = try launchFixture()
+        try openSettings(app)
+        assertNativeTitle("Settings", in: app)
+        try SessionPersistenceUITests.select(app.buttons["settings-layout"])
+        XCTAssertTrue(app.buttons["layout-card-view-library"].waitForExistence(timeout: 5))
+        assertNativeTitle("Everyday", in: app)
+        for identifier in ["layout-cancel", "layout-add-card", "layout-save", "layout-grid-options"] {
+            XCTAssertTrue(app.navigationBars.buttons[identifier].exists, "\(identifier) must be in the navigation bar")
+            try focus(app.buttons[identifier])
+        }
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["layout-appearance"].waitForExistence(timeout: 5))
+        assertNativeTitle("Grid options", in: app)
+        try SessionPersistenceUITests.select(app.buttons["layout-appearance"])
+        let first = app.buttons["appearance-background-system"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        assertNativeTitle("Appearance", in: app)
+        press(.down, until: app.buttons["appearance-reset"])
+        press(.up, until: first)
+        capture(app, "Synthetic Appearance with native title")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["layout-appearance"].waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["layout-cancel"].waitForExistence(timeout: 5))
+        try select(app.buttons["layout-cancel"])
+        XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5), "Cancel must return to Settings")
+    }
+
+    @MainActor func testSettingsFormsUseNativeTitlesAndReachInlineClose() throws {
+        let app = try launchFixture()
+        try openSettings(app)
+        for (route, title, close) in [("settings-connection", "Connect to Beszel", "sign-in-cancel"),
+                                      ("settings-metrics", "Card layout & metrics", "metric-visibility-close"),
+                                      ("settings-advanced", "Dashboard setup", "configuration-close")] {
+            try SessionPersistenceUITests.select(app.buttons[route])
+            assertNativeTitle(title, in: app)
+            // The final row stays in the form so a remote never has to climb back to the bar.
+            press(.down, until: app.buttons[close])
+            XCTAssertFalse(app.navigationBars.buttons[close].exists, "\(close) must stay at the end of the form")
+            capture(app, "Synthetic \(title) at its last row")
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.buttons[close].wait(for: \.exists, toEqual: false, timeout: 5))
+            XCTAssertTrue(app.buttons[route].waitForExistence(timeout: 5), "\(close) must return to Settings")
+        }
     }
 
     @MainActor func testRelaunchStartsInViewAndKeepsSavedBoard() throws {
@@ -450,6 +498,18 @@ final class ViewModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-refresh"].waitForExistence(timeout: 5))
     }
 
+    @MainActor private func assertNativeTitle(_ title: String, in app: XCUIApplication,
+                                             file: StaticString = #filePath, line: UInt = #line) {
+        let heading = app.navigationBars.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 5), "\(title) must be a navigation bar title", file: file, line: line)
+    }
+
+    @MainActor private func press(_ direction: XCUIRemote.Button, until target: XCUIElement,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<24 where !isFocused(target) { XCUIRemote.shared.press(direction) }
+        XCTAssertTrue(isFocused(target), "Remote must reach \(target)", file: file, line: line)
+    }
+
     @MainActor private func select(_ target: XCUIElement) throws {
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         try focus(target)
@@ -489,6 +549,7 @@ final class ViewModeUITests: XCTestCase {
 
     @MainActor private func focus(_ target: XCUIElement) throws {
         if isFocused(target) { return }
+        SessionPersistenceUITests.focusNavigationBarControl(target)
         for direction in [XCUIRemote.Button.up, .right, .left, .down, .right, .up] {
             let steps = direction == .down ? 40 : 8
             for _ in 0..<steps {

@@ -40,23 +40,15 @@ private struct WatchDashboard: View {
                 Section {
                     Button("Refresh samples", systemImage: "arrow.clockwise") { Task { await reload() } }
                         .disabled(store.loading)
-                    NavigationLink("Demo scenes") {
-                        List(DemoScenario.allCases) { item in
-                            Button {
-                                scenario = item
-                                Task { await reload() }
-                            } label: {
-                                HStack {
-                                    Text(item.rawValue)
-                                    if scenario == item { Image(systemName: "checkmark") }
-                                }
-                            }
-                        }.navigationTitle("Demo scenes")
+                    Picker("Demo scenes", selection: $scenario) {
+                        ForEach(DemoScenario.allCases) { item in Text(item.rawValue).tag(item) }
                     }
+                    .pickerStyle(.navigationLink)
                 }
             }
             .navigationTitle(AppIdentity.displayName)
             .task(id: scenePhase) { if scenePhase == .active { await reload() } }
+            .onChange(of: scenario) { _, _ in Task { await reload() } }
         }
     }
     private func reload() async {

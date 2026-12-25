@@ -31,6 +31,9 @@ struct DashboardImportChoicesView: View {
     var body: some View {
         let review = evaluate()
         Form {
+            #if !os(tvOS)
+            problems(reason: review.preview?.conflicts.isEmpty != false ? review.error : nil)
+            #endif
             Section("Import behavior") {
                 if let preview = review.preview {
                     Text("Source cards: \(baseline.cards.count) • Selected: \(preview.cardMappings.count) • Unselected: \(preview.unselectedCardIDs.count)")
@@ -116,17 +119,38 @@ struct DashboardImportChoicesView: View {
             } else {
                 Section("Resolve selections") { Text("Each source item must use a different native card and each source group a different destination. Choose valid destinations before applying.") }
             }
-            if let reason = review.error, review.preview?.conflicts.isEmpty != false {
-                Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    .accessibilityIdentifier("import-ownership-validation")
-            }
-            if let error { Text(error).foregroundStyle(.orange).accessibilityIdentifier("import-ownership-error") }
+            #if os(tvOS)
+            problems(reason: review.preview?.conflicts.isEmpty != false ? review.error : nil)
             Button("Apply reviewed import", action: commit).disabled(review.candidate == nil)
                 .accessibilityIdentifier("import-ownership-apply")
             Button("Cancel import", role: .cancel) { dismiss() }.accessibilityIdentifier("import-ownership-cancel")
-        }.editorTitle(String(localized: "Review source import"))
+            #endif
+        }
+        .formStyle(.grouped)
+        .editorTitle(String(localized: "Review source import"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .accessibilityLabel("Cancel import")
+                    .accessibilityIdentifier("import-ownership-cancel")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Apply", action: commit).disabled(review.candidate == nil)
+                    .accessibilityLabel("Apply reviewed import")
+                    .accessibilityIdentifier("import-ownership-apply")
+            }
+        }
+        #endif
     }
 
+    @ViewBuilder private func problems(reason: String?) -> some View {
+        if let reason {
+            Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                .accessibilityIdentifier("import-ownership-validation")
+        }
+        if let error { Text(error).foregroundStyle(.orange).accessibilityIdentifier("import-ownership-error") }
+    }
     private func evaluate() -> (preview: DashboardLayoutReconciliation?, candidate: DashboardOwnedLayout?, error: String?) {
         do {
             let preview = try reconciliation()

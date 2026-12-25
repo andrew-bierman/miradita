@@ -556,19 +556,13 @@ struct DashboardView: View {
     @ViewBuilder private func settingsDestination(_ route: DashboardSettingsRoute) -> some View {
         switch route {
         case .connection:
-            VStack(alignment: .leading) {
-                if let error = session.error { Text(error).foregroundStyle(.orange) }
-                if session.canRetryRestore {
-                    Button("Retry saved sign-in") {
-                        Task { await session.restore(); synchronizeSession() }
-                    }.accessibilityIdentifier("session-retry")
-                }
-                ConnectionView(server: selectedServer, session: session) { server in
-                    selectedServer = server
-                    savedServerOrigin = server.url.absoluteString
-                    synchronizeSession()
-                }
-            }
+            ConnectionView(server: selectedServer, session: session, connected: { server in
+                selectedServer = server
+                savedServerOrigin = server.url.absoluteString
+                synchronizeSession()
+            }, retryRestore: {
+                Task { await session.restore(); synchronizeSession() }
+            })
         case .layout: DashboardLayoutEditor(store: configuration, hosts: store.hosts, sources: deployment.configuration.sources, snapshots: layoutSnapshots, policy: policy, cardContent: editingFace)
         case .layouts: SavedLayoutsView(store: configuration)
         case .metrics: HostMetricVisibilityView(store: configuration)
@@ -1122,16 +1116,9 @@ struct HostHistoryView: View {
     var body: some View {
         ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    #if os(tvOS)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(host.name).font(.largeTitle).bold().accessibilityAddTraits(.isHeader)
-                        Text(isDemo ? String(localized: "DEMO HISTORY", locale: locale) : String(localized: "BESZEL HISTORY", locale: locale)).foregroundStyle(.secondary)
-                    }
-                    #else
                     Text(isDemo ? String(localized: "DEMO HISTORY", locale: locale) : String(localized: "BESZEL HISTORY", locale: locale))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                    #endif
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         HostCard(host: host, now: presentationDate ?? context.date, interrupted: error != nil, isDemo: isDemo)
                     }
@@ -1205,14 +1192,7 @@ struct HostHistoryView: View {
         .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
         .navigationTitle(host.name)
         #else
-        .navigationTitle("History")
-        #endif
-        #if os(tvOS)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("History").font(.title2.weight(.semibold)).foregroundStyle(.primary)
-            }
-        }
+        .editorTitle(String(localized: "History", locale: locale))
         #endif
     }
 }
@@ -1220,6 +1200,7 @@ struct ConnectionView: View {
     @Environment(\.locale) private var locale
     let session: BeszelSessionCoordinator
     let connected: (ServerAddress) -> Void
+    let retryRestore: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var serverText: String
     @State private var email = ""
@@ -1228,44 +1209,31 @@ struct ConnectionView: View {
     @State private var working = false
     @State private var error: String?
     @State private var loginTask: Task<Void, Never>?
-    init(server: ServerAddress?, session: BeszelSessionCoordinator, connected: @escaping (ServerAddress) -> Void) {
+    init(server: ServerAddress?, session: BeszelSessionCoordinator, connected: @escaping (ServerAddress) -> Void, retryRestore: (() -> Void)? = nil) {
         self.session = session
+        self.retryRestore = retryRestore
         self.connected = connected
         _serverText = State(initialValue: server?.url.absoluteString ?? "")
     }
     var body: some View {
-        Group {
-        #if os(tvOS)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("Connect to Beszel").font(.largeTitle).bold().accessibilityAddTraits(.isHeader)
-                Text("Use your existing Beszel account. Private servers require access to their network.")
-                TextField("Beszel server URL", text: $serverText).autocorrectionDisabled().disabled(working)
-                    .textInputAutocapitalization(.never).keyboardType(.URL)
-                    .accessibilityIdentifier("beszel-server")
-                serverTransportNote
-                TextField("Email", text: $email).textContentType(.username)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    .autocorrectionDisabled().disabled(working)
-                    .accessibilityLabel("Beszel account email")
-                SecureField("Password", text: $password).textContentType(.password).disabled(working)
-                Toggle("Remember on this device", isOn: $remember).disabled(working)
-                    .accessibilityIdentifier("remember-beszel-session")
-                Text("Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.").font(.caption).foregroundStyle(.secondary)
-                if let sessionError = session.error { Text(sessionError).foregroundStyle(.orange) }
-                if let error { Text(error).foregroundStyle(.orange) }
-                if working { ProgressView("Connecting…") }
-                HStack {
-                    connectButton
-                    cancelButton
-                }
-            }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900)
-        }.frame(maxWidth: .infinity)
-        #else
         Form {
+            // A restore failure leads; sign-in failures stay beside the account fields and actions.
+            if offersRestoreRetry, let retryRestore {
+                Section {
+                    if let sessionError = session.error {
+                        Label(sessionError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                    Button("Retry saved sign-in", action: retryRestore)
+                        .accessibilityIdentifier("session-retry")
+                }
+            }
+            #if os(tvOS)
             Section {
-                TextField("Beszel server URL", text: $serverText, prompt: Text("https://beszel.example.com"))
+                Text("Use your existing Beszel account. Private servers require access to their network.")
+            }
+            #endif
+            Section {
+                TextField("Beszel server URL", text: $serverText, prompt: serverPrompt)
                     .autocorrectionDisabled().disabled(working)
                     #if !os(macOS)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
@@ -1296,7 +1264,7 @@ struct ConnectionView: View {
             } footer: {
                 Text("Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.")
             }
-            if let sessionError = session.error {
+            if !offersRestoreRetry, let sessionError = session.error {
                 Section {
                     Label(sessionError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
@@ -1314,9 +1282,19 @@ struct ConnectionView: View {
                     }
                 }
             }
+            #if os(tvOS)
+            Section {
+                connectButton
+                cancelButton
+            }
+            #endif
         }
+        .editorTitle(String(localized: "Connect to Beszel", locale: locale))
+        #if os(tvOS)
+        .frame(maxWidth: 1200)
+        .frame(maxWidth: .infinity)
+        #else
         .formStyle(.grouped)
-        .navigationTitle("Connect to Beszel")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 cancelButton
@@ -1329,7 +1307,6 @@ struct ConnectionView: View {
         .frame(minWidth: 520, minHeight: 460)
         #endif
         #endif
-        }
         #if AUTH_ACCEPTANCE
         .task {
             // Paired-device test intake only; never compiled into a distribution build.
@@ -1343,6 +1320,14 @@ struct ConnectionView: View {
         }
         #endif
         .onDisappear { loginTask?.cancel(); if working { session.cancelPending() }; password = "" }
+    }
+    private var offersRestoreRetry: Bool { retryRestore != nil && session.canRetryRestore }
+    private var serverPrompt: Text? {
+        #if os(tvOS)
+        nil // A TV field has no separate label, so its title is the placeholder.
+        #else
+        Text("https://beszel.example.com")
+        #endif
     }
     private var serverTransportNote: some View {
         Text((try? ServerAddress(serverText))?.url.scheme == "http" ? String(localized: "HTTP sends your password and session token without TLS. Use a network you trust; HTTPS is recommended.", locale: locale) : String(localized: "Credentials go only to the server shown above. HTTPS is recommended. Other sources connect separately.", locale: locale))
@@ -1388,7 +1373,6 @@ struct AboutPrivacyView: View {
         #if os(tvOS)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("About & privacy").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
                     .font(.caption).foregroundStyle(.secondary)
                 section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
@@ -1398,17 +1382,29 @@ struct AboutPrivacyView: View {
                 Button("Close") { dismiss() }.accessibilityIdentifier("about-close")
             }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900, alignment: .leading)
         }
+        .editorTitle(String(localized: "About & privacy"))
         #else
-        Form {
-            Section {
-                LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
+        Group {
+            #if os(macOS)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
+                        .font(.caption).foregroundStyle(.secondary)
+                    aboutSections
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
-            section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
-            section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
-            section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
+            #else
+            Form {
+                Section {
+                    LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
+                }
+                aboutSections
+            }
+            .formStyle(.grouped)
+            #endif
         }
-        .formStyle(.grouped)
         .navigationTitle("About & privacy")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -1424,19 +1420,34 @@ struct AboutPrivacyView: View {
         #endif
         #endif
     }
-    private func section(_ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
-        #if os(tvOS)
+    @ViewBuilder private var aboutSections: some View {
+        section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
+        section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
+        section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
+        section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.", identifier: "about-last-section")
+    }
+    private func section(_ title: LocalizedStringKey, _ text: LocalizedStringKey, identifier: String? = nil) -> some View {
+        #if os(tvOS) || os(macOS)
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            sectionBody(text, identifier: identifier)
         }
+        #if os(tvOS)
         .focusable()
+        #endif
         #else
         Section(title) {
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
+            sectionBody(text, identifier: identifier)
         }
         #endif
+    }
+    @ViewBuilder private func sectionBody(_ text: LocalizedStringKey, identifier: String?) -> some View {
+        if let identifier {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(identifier)
+        } else {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

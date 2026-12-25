@@ -25,19 +25,20 @@ struct DashboardAppearanceView: View {
     let reset: () -> Void
     var body: some View {
         #if os(tvOS)
-        VStack(spacing: 0) {
-            Text("Appearance")
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("appearance-title")
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-            // A native sheet List can paint beyond its adjusted safe area.
-            // Keep its scrolling viewport separate from the non-scrolling title.
-            options.clipped()
-        }
-        .navigationTitle("Appearance")
-        .toolbar(.hidden, for: .navigationBar)
+        // A tvOS List can paint beyond its adjusted safe area, behind the transparent bar.
+        options.clipped()
+            .navigationTitle("Appearance")
+            .toolbar {
+                // Same as editorTitle, with an identifier for viewport checks.
+                ToolbarItem(placement: .principal) {
+                    Text("Appearance")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("appearance-title")
+                }
+            }
         #else
         options.navigationTitle("Appearance")
         #endif

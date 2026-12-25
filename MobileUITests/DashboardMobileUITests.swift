@@ -99,9 +99,7 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Credentials and connections"].waitForExistence(timeout: 5))
         let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "It does not stop Homepage requests.")).firstMatch
         XCTAssertTrue(explanation.exists)
-        let close = app.buttons["about-close"]
-        reveal(close, in: app)
-        close.tap()
+        tapBarButton("about-close", title: "About & privacy", in: app)
         closeSettings(app)
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
     }
@@ -136,10 +134,10 @@ final class DashboardMobileUITests: XCTestCase {
         reveal(metrics, in: app)
         metrics.tap()
         let memory = app.switches["metric-visibility-computers-memory"]
-        XCTAssertTrue(memory.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["card-density-computers"].waitForExistence(timeout: 5))
+        reveal(memory, in: app)
         XCTAssertEqual(memory.value as? String, "1")
-        memory.tap()
-        XCTAssertEqual(memory.value as? String, "0")
+        flip(memory, to: "0")
         closeMetricVisibility(app)
         closeConfiguration(app)
         app.terminate()
@@ -147,10 +145,10 @@ final class DashboardMobileUITests: XCTestCase {
         openConfiguration(app)
         reveal(metrics, in: app)
         metrics.tap()
-        XCTAssertTrue(memory.waitForExistence(timeout: 5))
-        XCTAssertEqual(memory.value as? String, "0")
-        memory.tap()
-        XCTAssertEqual(memory.value as? String, "1")
+        XCTAssertTrue(app.buttons["card-density-computers"].waitForExistence(timeout: 5))
+        reveal(memory, in: app)
+        XCTAssertEqual(memory.value as? String, "0", "The hidden metric must stay hidden after relaunch")
+        flip(memory, to: "1")
         closeMetricVisibility(app)
         closeConfiguration(app)
     }
@@ -306,12 +304,11 @@ final class DashboardMobileUITests: XCTestCase {
         replaceJSON(#"{"version":2,"boardURL":"https://example.invalid/rejected-board","sources":[]}"#)
         reveal(save, in: app); save.tap()
         let error = app.staticTexts["deployment-save-error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        reveal(error, in: app)
         XCTAssertEqual(error.label, "Sources could not be replaced. Their saved definitions are unchanged.")
         XCTAssertTrue(app.textViews["deployment-json"].exists, "Rejected draft must stay open for correction")
         capture("mobile-source-config-rejected")
-        let close = app.buttons["deployment-close"]
-        reveal(close, in: app); close.tap()
+        tapBarButton("deployment-close", title: "Source configuration", in: app)
         closeConfiguration(app)
         app.terminate(); app.launch()
         openConfiguration(app); openSources()
@@ -349,6 +346,158 @@ final class DashboardMobileUITests: XCTestCase {
         app.terminate()
     }
 
+    @MainActor func testSettingsScreensKeepTheirActionsInTheNavigationBar() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        openSettings(app)
+        // Listed in Settings order, so each row is at or below the previous one.
+        for (route, title, action, last) in [
+            ("settings-sources", "Source configuration", "deployment-close", app.buttons["deployment-reload"]),
+            ("settings-advanced", "Dashboard setup", "configuration-close", app.buttons["configuration-advanced"]),
+            ("settings-about", "About & privacy", "about-close", app.staticTexts["When a source is unavailable"])
+        ] {
+            let row = app.buttons[route]
+            reveal(row, in: app); row.tap()
+            assertBarAction(action, title: title, staysPutWhileScrollingTo: last, in: app)
+            capture("mobile-bar-" + action)
+            tapBarButton(action, title: title, in: app)
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "\(action) must return to Settings")
+            // Let the pop finish, or the next reveal would scroll a list that is still moving.
+            waitUntilHittable(app.navigationBars["Settings"].buttons["settings-close"])
+        }
+        assertBarAction("settings-close", title: "Settings", staysPutWhileScrollingTo: app.buttons["settings-developer"], in: app)
+        tapBarButton("settings-close", title: "Settings", in: app)
+        XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testLayoutEditorCancelDiscardsAndDonePersists() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        let paging = app.buttons["layout-screen-paging"]
+        openGridOptions(app)
+        let original = paging.value as? String
+        XCTAssertTrue(["On", "Off"].contains(original), "Fit pages to screen must expose its state")
+        let changed = original == "On" ? "Off" : "On"
+        paging.tap()
+        waitForValue(changed, on: paging)
+        closeLayoutEditor("layout-cancel", in: app)
+
+        openGridOptions(app)
+        XCTAssertEqual(paging.value as? String, original, "Cancel must discard the layout draft")
+        paging.tap()
+        waitForValue(changed, on: paging)
+        closeLayoutEditor("layout-save", in: app)
+        app.terminate(); app.launch()
+
+        openGridOptions(app)
+        XCTAssertEqual(paging.value as? String, changed, "Done must save the layout draft across relaunch")
+        paging.tap()
+        waitForValue(original ?? "Off", on: paging)
+        closeLayoutEditor("layout-save", in: app)
+    }
+
+    @MainActor func testConnectionFormEnablesConnectOnlyWhenFilledAndCancelDiscards() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        openSettings(app)
+        let connection = app.buttons["settings-connection"]
+        reveal(connection, in: app); connection.tap()
+        let bar = app.navigationBars["Connect to Beszel"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let connect = bar.buttons["sign-in-submit"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 5), "Connect belongs to the navigation bar")
+        XCTAssertFalse(connect.isEnabled, "An empty form cannot connect")
+        let email = app.textFields["Beszel account email"]
+        reveal(email, in: app)
+        email.tap(); email.typeText("fixture@example.invalid")
+        XCTAssertFalse(connect.isEnabled, "An email without a password cannot connect")
+        let password = app.secureTextFields["Password"]
+        reveal(password, in: app)
+        password.tap(); password.typeText("test-only-not-a-credential")
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: connect)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed, "A filled form must enable Connect")
+        // Never submitted: Cancel must work with the keyboard up and drop the entries.
+        tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        waitUntilHittable(connection); connection.tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertEqual(email.value as? String, "Email", "Cancel must discard the typed email")
+        XCTAssertFalse(connect.isEnabled, "Cancel must discard the typed password")
+        tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
+        tapBarButton("settings-close", title: "Settings", in: app)
+        XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
+    }
+
+    /// Taps a control only through the named navigation bar, never a copy in the content.
+    @MainActor private func tapBarButton(_ identifier: String, title: String, in app: XCUIApplication) {
+        let button = app.navigationBars[title].buttons[identifier]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) must be in the \(title) navigation bar")
+        waitUntilHittable(button)
+        button.tap()
+    }
+
+    @MainActor private func waitUntilHittable(_ element: XCUIElement) {
+        // A busy machine can spend the whole wait on one predicate poll; accept a ready element now.
+        if element.exists && element.isHittable { return }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, "\(element) must be reachable without scrolling")
+    }
+
+    @MainActor private func waitForValue(_ value: String, on element: XCUIElement) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, "\(element) must become \(value)")
+    }
+
+    @MainActor private func assertBarAction(_ identifier: String, title: String,
+                                            staysPutWhileScrollingTo last: XCUIElement, in app: XCUIApplication) {
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "\(title) must be a native navigation title")
+        let action = bar.buttons[identifier]
+        XCTAssertTrue(action.waitForExistence(timeout: 5), "\(identifier) must be in the \(title) navigation bar")
+        waitUntilHittable(action)
+        for _ in 0..<18 where !(last.exists && last.isHittable) { dragContentUp(in: app) }
+        XCTAssertTrue(last.exists && last.isHittable, "\(title) must scroll to its last content")
+        XCTAssertTrue(action.exists && action.isHittable, "\(identifier) must stay in the bar after scrolling \(title)")
+    }
+
+    /// A Form toggle's element can span its row, so tap the switch itself when it is exposed.
+    @MainActor private func flip(_ toggle: XCUIElement, to value: String) {
+        let knob = toggle.switches.firstMatch
+        (knob.exists ? knob : toggle).tap()
+        waitForValue(value, on: toggle)
+    }
+
+    @MainActor private func openGridOptions(_ app: XCUIApplication) {
+        let arrange = app.buttons["dashboard-arrange-open"]
+        if !arrange.exists {
+            let edit = app.buttons["dashboard-edit-open"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 10))
+            edit.tap()
+        }
+        XCTAssertTrue(arrange.waitForExistence(timeout: 5))
+        waitUntilHittable(arrange)
+        arrange.tap()
+        let options = app.navigationBars.buttons["layout-grid-options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5), "Grid options must be in the layout editor's navigation bar")
+        waitUntilHittable(options)
+        options.tap()
+        XCTAssertTrue(app.navigationBars["Grid options"].waitForExistence(timeout: 5))
+        let paging = app.buttons["layout-screen-paging"]
+        XCTAssertTrue(paging.waitForExistence(timeout: 5))
+        waitUntilHittable(paging)
+    }
+
+    /// Closes Grid options, then leaves the editor through its Cancel or Done bar button.
+    @MainActor private func closeLayoutEditor(_ identifier: String, in app: XCUIApplication) {
+        tapBarButton("layout-grid-close", title: "Grid options", in: app)
+        XCTAssertTrue(app.navigationBars["Grid options"].wait(for: \.exists, toEqual: false, timeout: 5))
+        let action = app.navigationBars.buttons[identifier]
+        XCTAssertTrue(action.waitForExistence(timeout: 5), "\(identifier) must be in the layout editor's navigation bar")
+        waitUntilHittable(action)
+        action.tap()
+        XCTAssertTrue(action.wait(for: \.exists, toEqual: false, timeout: 5), "\(identifier) must close the layout editor")
+    }
+
     @MainActor private func choose(_ option: String, from picker: XCUIElement, in app: XCUIApplication) {
         // A menu item tap can be dropped (menu closes or stays open with no selection);
         // confirm through the picker's label, which reads the saved value, and retry.
@@ -367,9 +516,7 @@ final class DashboardMobileUITests: XCTestCase {
     }
 
     @MainActor private func closeMetricVisibility(_ app: XCUIApplication) {
-        let close = app.buttons["metric-visibility-close"]
-        reveal(close, in: app)
-        close.tap()
+        tapBarButton("metric-visibility-close", title: "Card layout & metrics", in: app)
     }
 
     @MainActor private func waitForBackground(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
@@ -456,13 +603,11 @@ final class DashboardMobileUITests: XCTestCase {
         let button = app.buttons["settings-advanced"]
         reveal(button, in: app)
         button.tap()
-        XCTAssertTrue(app.staticTexts["Dashboard setup"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard setup"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func closeConfiguration(_ app: XCUIApplication) {
-        let close = app.buttons["configuration-close"]
-        reveal(close, in: app)
-        close.tap()
+        tapBarButton("configuration-close", title: "Dashboard setup", in: app)
         closeSettings(app)
     }
 
@@ -470,46 +615,43 @@ final class DashboardMobileUITests: XCTestCase {
         // Drag the edge of the visible scroll view, avoiding the nested JSON editor.
         for _ in 0..<18 {
             if element.exists && (element.elementType == .staticText || element.isHittable) { return }
-            let scroll = activeScrollView(in: app)
-            // A sheet's AX frame can extend behind the software keyboard. Start
-            // inside its visible region so this gesture scrolls content, not keys.
-            let frame = scroll.frame.intersection(app.frame)
-            let keyboard = app.keyboards.firstMatch
-            let visibleBottom = keyboard.exists ? min(frame.maxY, keyboard.frame.minY) : frame.maxY
-            let visibleHeight = max(0, visibleBottom - frame.minY)
-            XCTAssertGreaterThan(visibleHeight, 60, "Scroll area must remain usable above the keyboard")
-            let x = frame.minX + frame.width * 0.94
-            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(
-                CGVector(dx: x - app.frame.minX, dy: frame.minY + visibleHeight * 0.85 - app.frame.minY))
-            let end = app.coordinate(withNormalizedOffset: .zero).withOffset(
-                CGVector(dx: x - app.frame.minX, dy: frame.minY + visibleHeight * 0.25 - app.frame.minY))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            dragContentUp(in: app)
         }
         capture("mobile-reveal-failure")
         XCTFail("Could not reveal \(element)")
     }
 
+    @MainActor private func dragContentUp(in app: XCUIApplication) {
+        let scroll = activeScrollView(in: app)
+        // A sheet's AX frame can extend behind the software keyboard. Start
+        // inside its visible region so this gesture scrolls content, not keys.
+        let frame = scroll.frame.intersection(app.frame)
+        let keyboard = app.keyboards.firstMatch
+        let visibleBottom = keyboard.exists ? min(frame.maxY, keyboard.frame.minY) : frame.maxY
+        let visibleHeight = max(0, visibleBottom - frame.minY)
+        XCTAssertGreaterThan(visibleHeight, 60, "Scroll area must remain usable above the keyboard")
+        let x = frame.minX + frame.width * 0.94
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: x - app.frame.minX, dy: frame.minY + visibleHeight * 0.85 - app.frame.minY))
+        let end = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: x - app.frame.minX, dy: frame.minY + visibleHeight * 0.25 - app.frame.minY))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// The frontmost page-sized scroll container, whichever type SwiftUI uses for it:
+    /// a Form or List is a collection view, a ScrollView is a scroll view.
     @MainActor private func activeScrollView(in app: XCUIApplication) -> XCUIElement {
-        // Scope gestures to the presented configuration sheet, not its dashboard
-        // underneath or the separately scrollable JSON text editor.
-        // SwiftUI Forms use collection views on current iOS. Ignore the
-        // background dashboard and any horizontal keyboard suggestion strip.
-        if app.navigationBars["Widget patterns"].exists { return app.scrollViews.firstMatch }
-        for identifier in ["sign-in-submit", "deployment-advanced", "settings-refresh", "configuration-sources", "configuration-advanced"] {
-            if app.buttons[identifier].exists {
-                let form = app.collectionViews.containing(.button, identifier: identifier).firstMatch
-                if form.exists { return form }
-            }
+        let types: [XCUIElement.ElementType] = [.scrollView, .collectionView, .table]
+        let containers = app.descendants(matching: .any).matching(NSCompoundPredicate(
+            orPredicateWithSubpredicates: types.map { NSPredicate(format: "elementType == %lu", $0.rawValue) }))
+        // Size excludes keyboard suggestion strips and other small nested scrollers.
+        let pages = containers.allElementsBoundByIndex.filter {
+            let visible = $0.frame.intersection(app.frame)
+            return visible.width > app.frame.width * 0.6 && visible.height > 200
         }
-        let sources = app.scrollViews.containing(.textView, identifier: "deployment-json")
-        if sources.firstMatch.exists { return sources.firstMatch }
-        let metrics = app.scrollViews.containing(.button, identifier: "metric-visibility-close")
-        if metrics.firstMatch.exists { return metrics.firstMatch }
-        let configuration = app.scrollViews.containing(.button, identifier: "configuration-close")
-        if configuration.firstMatch.exists { return configuration.firstMatch }
-        let about = app.scrollViews.containing(.button, identifier: "about-close")
-        if about.firstMatch.exists { return about.firstMatch }
-        return app.scrollViews.firstMatch
+        // A sheet follows the dashboard it covers. The keyboard can cover a form's
+        // center, so fall back to the last page when none reports itself hittable.
+        return pages.last(where: { $0.isHittable }) ?? pages.last ?? app.scrollViews.firstMatch
     }
 
     @MainActor private func scrollDashboardToTop(_ app: XCUIApplication) {

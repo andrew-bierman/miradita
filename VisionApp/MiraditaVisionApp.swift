@@ -20,7 +20,7 @@ private struct VisionDashboard: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Sample computers").font(.largeTitle.bold())
+                    Text("Sample computers").font(.title.bold()).accessibilityAddTraits(.isHeader)
                     Text("Demo data • Live account setup is not available in this visionOS preview.")
                         .foregroundStyle(.secondary)
                     if store.loading { ProgressView("Loading samples") }

@@ -14,6 +14,9 @@ struct DashboardChartEditor: View {
     private var choices: [HostMetricChartDescriptor] {
         HostHistoryChartCatalog.series(history: selectedHost?.history ?? [])
     }
+    private var canSave: Bool {
+        selectedHost != nil && (existing == nil || existing?.binding.source == "beszel")
+    }
     var body: some View {
         Form {
             Section("Source") {
@@ -60,27 +63,42 @@ struct DashboardChartEditor: View {
                 .accessibilityIdentifier("chart-size")
                 Text("Choices include optional agent metrics. Missing values stay unavailable; no replacement metric is substituted. Longer history ranges are not supported yet.").font(.caption).foregroundStyle(.secondary)
             }
-            Button(existing == nil ? "Add chart to draft" : "Update chart in draft") {
-                var card = existing ?? DashboardConfiguration.Card(id: UUID().uuidString, type: "hostChart", binding: .init(source: "beszel"), size: .medium)
-                if let oldSelection = card.chart,
-                   let oldHost = hosts.first(where: { $0.id == card.binding.hostId }),
-                   card.title == HostHistoryChartCatalog.series(history: oldHost.history).first(where: { $0.id == oldSelection.seriesID })?.title {
-                    card.title = nil
-                }
-                card.size = size
-                card.binding.hostId = hostID
-                card.chart = .init(seriesID: seriesID, style: style)
-                save(card); dismiss()
-            }.disabled(selectedHost == nil || (existing != nil && existing?.binding.source != "beszel")).accessibilityIdentifier("chart-save")
+            #if os(tvOS)
+            Button(existing == nil ? "Add chart to draft" : "Update chart in draft", action: finish)
+                .disabled(!canSave).accessibilityIdentifier("chart-save")
             Button("Cancel") { dismiss() }.accessibilityIdentifier("chart-cancel")
+            #endif
         }
         .foregroundStyle(.primary)
         .editorTitle(existing == nil ? String(localized: "Add chart") : String(localized: "Edit chart"))
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("chart-cancel")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(existing == nil ? "Add to draft" : "Update draft", action: finish)
+                    .disabled(!canSave).accessibilityIdentifier("chart-save")
+            }
+        }
+        #endif
         .onAppear {
             guard !initialized else { return }; initialized = true
             size = existing == nil ? .medium : existing?.size
             hostID = existing?.binding.hostId ?? hosts.first?.id ?? ""
             seriesID = existing?.chart?.seriesID ?? "cpu"; style = existing?.chart?.style ?? .line
         }
+    }
+    private func finish() {
+        var card = existing ?? DashboardConfiguration.Card(id: UUID().uuidString, type: "hostChart", binding: .init(source: "beszel"), size: .medium)
+        if let oldSelection = card.chart,
+           let oldHost = hosts.first(where: { $0.id == card.binding.hostId }),
+           card.title == HostHistoryChartCatalog.series(history: oldHost.history).first(where: { $0.id == oldSelection.seriesID })?.title {
+            card.title = nil
+        }
+        card.size = size
+        card.binding.hostId = hostID
+        card.chart = .init(seriesID: seriesID, style: style)
+        save(card); dismiss()
     }
 }
