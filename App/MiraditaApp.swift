@@ -13,19 +13,8 @@ private extension Notification.Name {
 
 @main struct MiraditaApp: App {
     @State private var sourceConnections = SourceConnectionCoordinator(store: KeychainSourceCredentialStore(synchronizable: UserDefaults.standard.bool(forKey: "miradita.icloud.keychain.sync.v1")))
-    @State private var deployment: DeploymentStore
-    @State private var configuration: ConfigurationStore
-    @State private var sync: DashboardSyncEngine
-    init() {
-        let deployment = DeploymentStore()
-        let configuration = ConfigurationStore()
-        _deployment = State(initialValue: deployment)
-        _configuration = State(initialValue: configuration)
-        _sync = State(initialValue: DashboardSyncEngine.live(
-            configuration: configuration, deployment: deployment,
-            deviceName: { SyncHistorySettingsView.currentDeviceName }
-        ))
-    }
+    @State private var deployment = DeploymentStore()
+    @State private var configuration = ConfigurationStore()
     #if DEBUG
     static var screenshotAppearance: ColorScheme? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -40,8 +29,7 @@ private extension Notification.Name {
     #endif
     var body: some Scene {
         WindowGroup {
-            DashboardView(sourceConnections: sourceConnections, deployment: deployment, configuration: configuration, sync: sync)
-                .modifier(DashboardSyncLifecycle(sync: sync, configuration: configuration, deployment: deployment))
+            DashboardView(sourceConnections: sourceConnections, deployment: deployment, configuration: configuration)
                 #if DEBUG
                 .preferredColorScheme(Self.screenshotAppearance)
                 .transformEnvironment(\.layoutDirection) { direction in
@@ -100,7 +88,7 @@ struct DashboardView: View {
     @State private var operational: OperationalStore
     let sourceConnections: SourceConnectionCoordinator
     let deployment: DeploymentStore
-    let sync: DashboardSyncEngine
+    @State private var sync: DashboardSyncEngine
     @State private var activeSourceIdentity = ""
     @State private var previewError: String?
     @State private var viewMode: DashboardViewMode = .view
@@ -125,12 +113,15 @@ struct DashboardView: View {
     @State private var scenario = DemoScenario.healthy
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    init(policy: CapabilityPolicy = .current, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore, sync: DashboardSyncEngine) {
+    init(policy: CapabilityPolicy = .current, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore) {
         self.policy = policy
-        self.sync = sync
         self.sourceConnections = sourceConnections
         self.deployment = deployment
         self.configuration = configuration
+        _sync = State(initialValue: DashboardSyncEngine.live(
+            policy: policy, configuration: configuration, deployment: deployment,
+            deviceName: { SyncHistorySettingsView.currentDeviceName }
+        ))
         _operational = State(initialValue: OperationalStore(provider: OperationalClient(authorization: sourceConnections.authorization)))
     }
     @State private var screenPage = 0
@@ -152,6 +143,7 @@ struct DashboardView: View {
 
     var body: some View {
         rootNavigation
+        .modifier(DashboardSyncLifecycle(sync: sync, configuration: configuration, deployment: deployment))
         #if os(macOS)
         // Menu commands are app-wide notifications; only the key window acts on them.
         .onReceive(NotificationCenter.default.publisher(for: .miraditaRefreshCommand)) { _ in
@@ -1486,11 +1478,9 @@ func percent(_ value: Double?) -> String { MetricFormatting.percent(value) }
 func network(_ value: Double?) -> String { MetricFormatting.network(value) }
 @MainActor private func dashboardPreview() -> DashboardView {
     let defaults = UserDefaults(suiteName: "local.miradita.isolated-preview")!
-    let deployment = DeploymentStore(defaults: defaults, arguments: [])
-    let configuration = ConfigurationStore(defaults: defaults, arguments: [])
     return DashboardView(sourceConnections: SourceConnectionCoordinator(store: MemorySourceCredentialStore()),
-                         deployment: deployment, configuration: configuration,
-                         sync: .live(policy: .release, configuration: configuration, deployment: deployment, deviceName: { "Preview" }))
+                         deployment: DeploymentStore(defaults: defaults, arguments: []),
+                         configuration: ConfigurationStore(defaults: defaults, arguments: []))
 }
 #Preview("Dashboard · Light") { dashboardPreview().preferredColorScheme(.light) }
 #Preview("Dashboard · Dark") { dashboardPreview().preferredColorScheme(.dark) }
