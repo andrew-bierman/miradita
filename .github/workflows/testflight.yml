@@ -18,8 +18,21 @@ on:
         required: false
         type: string
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths:
+      - "App/**"
+      - "Sources/**"
+      - "VisionApp/**"
+      - "WatchApp/**"
+      - "Miradita.xcodeproj/**"
+      - "Package.swift"
+      - "project.yml"
+      - "tools/**"
+      - ".github/workflows/testflight.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   testflight:
