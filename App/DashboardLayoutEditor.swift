@@ -126,24 +126,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                     .editorBarButton(colorScheme)
                     .accessibilityIdentifier("layout-cancel")
             }
-            #if os(macOS)
-            ToolbarItemGroup(placement: .confirmationAction) {
-                Button("Add card", systemImage: "plus", action: addCard)
-                    .editorBarButton(colorScheme)
-                    .disabled(draft?.isMoving ?? true || (draft?.current.cards.count ?? 0) >= 32)
-                    .accessibilityIdentifier("layout-add-card")
-                Button("Grid options", systemImage: "slider.horizontal.3", action: openGridOptions)
-                    .editorBarButton(colorScheme)
-                    .disabled(draft?.isMoving ?? true)
-                    .accessibilityIdentifier("layout-grid-options")
-                    .accessibilityValue("\(draft?.current.columns ?? 2) columns")
-                Button(action: save) { EditorBarLabel("Done") }
-                    .editorBarButton(colorScheme)
-                    .bold()
-                    .disabled(draft?.isMoving ?? true)
-                    .accessibilityIdentifier("layout-save")
-            }
-            #else
+            #if !os(macOS)
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Add card", systemImage: "plus", action: addCard)
                     .editorBarButton(colorScheme)
@@ -155,6 +138,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                     .accessibilityIdentifier("layout-grid-options")
                     .accessibilityValue("\(draft?.current.columns ?? 2) columns")
             }
+            #endif
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: save) { EditorBarLabel("Done") }
                     .editorBarButton(colorScheme)
@@ -162,8 +146,24 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                     .disabled(draft?.isMoving ?? true)
                     .accessibilityIdentifier("layout-save")
             }
-            #endif
         }
+        #if os(macOS)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 12) {
+                Button("Add card", systemImage: "plus", action: addCard)
+                    .disabled(draft?.isMoving ?? true || (draft?.current.cards.count ?? 0) >= 32)
+                    .accessibilityIdentifier("layout-add-card")
+                Button("Grid options", systemImage: "slider.horizontal.3", action: openGridOptions)
+                    .disabled(draft?.isMoving ?? true)
+                    .accessibilityIdentifier("layout-grid-options")
+                    .accessibilityValue("\(draft?.current.columns ?? 2) columns")
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(.bar)
+        }
+        #endif
         .onAppear(perform: load)
         .confirmationDialog(actionCard.map(cardTitle) ?? "Widget", isPresented: $showingActions, titleVisibility: .visible) {
             if let card = actionCard {

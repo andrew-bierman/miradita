@@ -1386,11 +1386,20 @@ struct AboutPrivacyView: View {
         #else
         Group {
             #if os(macOS)
-            List {
-                aboutSections
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
+                        .font(.caption).foregroundStyle(.secondary)
+                    aboutSections
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             #else
             Form {
+                Section {
+                    LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
+                }
                 aboutSections
             }
             .formStyle(.grouped)
@@ -1412,21 +1421,20 @@ struct AboutPrivacyView: View {
         #endif
     }
     @ViewBuilder private var aboutSections: some View {
-        Section {
-            LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"))")
-        }
         section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
         section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
         section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
         section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
     }
     private func section(_ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
-        #if os(tvOS)
+        #if os(tvOS) || os(macOS)
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
+        #if os(tvOS)
         .focusable()
+        #endif
         #else
         Section(title) {
             Text(text)
