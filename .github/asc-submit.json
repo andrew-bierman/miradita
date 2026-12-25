@@ -1,0 +1,54 @@
+{
+  "$comment": "docs/release/store-listing.md is Apple TV copy, so its description and promotional text go to tvOS only. Review notes hold private credentials and stay in App Store Connect.",
+  "bundle_id": "com.biermancollective.miradita.app",
+  "version": "project.yml",
+  "metadata_doc": "docs/release/store-listing.md",
+  "screenshots_dir": "docs/app-store/screenshots",
+  "primary_category": "UTILITIES",
+  "metadata": {
+    "subtitle": {
+      "section": "Subtitle"
+    },
+    "keywords": {
+      "section": "Keywords"
+    },
+    "copyright": {
+      "section": "Copyright"
+    },
+    "marketing_url": {
+      "field": "Marketing URL"
+    },
+    "support_url": {
+      "field": "Support URL"
+    },
+    "privacy_url": {
+      "field": "Privacy Policy URL"
+    }
+  },
+  "platforms": {
+    "ios": {
+      "screenshots": {
+        "iphone-6-9": "APP_IPHONE_67",
+        "ipad-13": "APP_IPAD_PRO_3GEN_129"
+      }
+    },
+    "macos": {
+      "screenshots": {
+        "macos": "APP_DESKTOP"
+      }
+    },
+    "tvos": {
+      "metadata": {
+        "promotional_text": {
+          "section": "Promotional text"
+        },
+        "description": {
+          "section": "Description"
+        }
+      },
+      "screenshots": {
+        "apple-tv": "APP_APPLE_TV"
+      }
+    }
+  }
+}
