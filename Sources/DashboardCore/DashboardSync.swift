@@ -241,19 +241,33 @@ public final class UserDefaultsKeyValueSyncStore: KeyValueSyncStore, @unchecked 
 
 #if canImport(Foundation) && !os(Linux)
 public final class UbiquitousKeyValueSyncStore: KeyValueSyncStore, @unchecked Sendable {
-    private let store: NSUbiquitousKeyValueStore
+    private let makeStore: (() -> NSUbiquitousKeyValueStore)?
+    private var store: NSUbiquitousKeyValueStore?
     private let lock = NSLock()
 
-    public init(store: NSUbiquitousKeyValueStore = .default) {
+    public init() {
+        self.makeStore = { .default }
+    }
+
+    public init(store: NSUbiquitousKeyValueStore) {
+        self.makeStore = nil
         self.store = store
     }
 
+    private func resolvedStoreLocked() -> NSUbiquitousKeyValueStore {
+        if let store { return store }
+        let created = makeStore?() ?? .default
+        store = created
+        return created
+    }
+
     public func data(forKey key: String) -> Data? {
-        lock.withLock { store.data(forKey: key) }
+        lock.withLock { resolvedStoreLocked().data(forKey: key) }
     }
 
     public func set(_ data: Data?, forKey key: String) {
         lock.withLock {
+            let store = resolvedStoreLocked()
             if let data {
                 store.set(data, forKey: key)
             } else {
@@ -264,7 +278,7 @@ public final class UbiquitousKeyValueSyncStore: KeyValueSyncStore, @unchecked Se
 
     @discardableResult
     public func synchronize() -> Bool {
-        lock.withLock { store.synchronize() }
+        lock.withLock { resolvedStoreLocked().synchronize() }
     }
 }
 #endif
