@@ -5,6 +5,8 @@ public enum DashboardSyncError: Error, LocalizedError, Equatable, Sendable {
     case tooLarge
     case unsupportedVersion(Int)
     case featureUnavailable(String)
+    case localConfigurationUnreadable
+    case localStorageFull
 
     public var errorDescription: String? {
         switch self {
@@ -16,6 +18,10 @@ public enum DashboardSyncError: Error, LocalizedError, Equatable, Sendable {
             "Sync payload version \(version) is not supported by this build."
         case .featureUnavailable(let reason):
             reason
+        case .localConfigurationUnreadable:
+            "Saved dashboards or sources on this device could not be read, so nothing was synced. Recover them in Settings first."
+        case .localStorageFull:
+            "This device's saved settings are full. Nothing was replaced. Remove an unused layout before trying again."
         }
     }
 }
@@ -69,11 +75,18 @@ public struct DashboardSyncMergeResult: Equatable, Sendable {
 public struct DashboardSyncPayload: Codable, Equatable, Sendable {
     public static let currentVersion = 1
     public static let maximumBytes = 1_048_576
+    public static let maximumClockEntries = 64
+    private static let counterRange = 0...(1 << 53)
 
     public var version: Int
     public var revision: Int
     public var updatedAt: Date
     public var originDeviceID: String
+    /// Identifies one synced data set, so a different iCloud account is never mistaken for this one.
+    public var collectionID: String?
+    /// The latest write from each device that this payload includes. iCloud keeps only one of two
+    /// competing writes; a device missing from here knows its own changes must be merged again.
+    public var clock: [String: Int]
     public var layouts: [NamedDashboardLayout]
     public var deployment: DeploymentConfiguration
 
@@ -82,6 +95,8 @@ public struct DashboardSyncPayload: Codable, Equatable, Sendable {
         revision: Int = 0,
         updatedAt: Date = Date(),
         originDeviceID: String,
+        collectionID: String? = nil,
+        clock: [String: Int] = [:],
         layouts: [NamedDashboardLayout],
         deployment: DeploymentConfiguration = .empty
     ) {
@@ -89,6 +104,8 @@ public struct DashboardSyncPayload: Codable, Equatable, Sendable {
         self.revision = revision
         self.updatedAt = updatedAt
         self.originDeviceID = originDeviceID
+        self.collectionID = collectionID
+        self.clock = clock
         self.layouts = layouts
         self.deployment = deployment
     }
@@ -99,7 +116,10 @@ public struct DashboardSyncPayload: Codable, Equatable, Sendable {
             throw DashboardSyncError.unsupportedVersion(version)
         }
         let trimmedOrigin = originDeviceID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard revision >= 0,
+        guard Self.counterRange.contains(revision),
+              clock.count <= Self.maximumClockEntries,
+              clock.allSatisfy({ !$0.key.isEmpty && $0.key.count <= 128 && Self.counterRange.contains($0.value) }),
+              collectionID.map({ !$0.isEmpty && $0.count <= 128 }) ?? true,
               !trimmedOrigin.isEmpty,
               trimmedOrigin.count <= 128,
               updatedAt.timeIntervalSince1970.isFinite else {
@@ -124,6 +144,11 @@ public struct DashboardSyncPayload: Codable, Equatable, Sendable {
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= maximumBytes else {
             throw DashboardSyncError.tooLarge
+        }
+        // Read the version alone first: a newer format may not match this build's fields.
+        struct Header: Decodable { let version: Int }
+        if let header = try? JSONDecoder().decode(Header.self, from: data), header.version != currentVersion {
+            throw DashboardSyncError.unsupportedVersion(header.version)
         }
         let decoded: DashboardSyncPayload
         do {
@@ -183,6 +208,35 @@ public final class InMemoryKeyValueSyncStore: KeyValueSyncStore, @unchecked Send
             return true
         }
     }
+}
+
+/// Device-local storage. A write that would exceed the platform's preferences budget is skipped,
+/// so callers that need the value must read it back.
+public final class UserDefaultsKeyValueSyncStore: KeyValueSyncStore, @unchecked Sendable {
+    private let defaults: UserDefaults
+    private let storageBudgetBytes: Int?
+
+    public init(defaults: UserDefaults = .standard, storageBudgetBytes: Int? = UserDefaultsStorageBudget.platformMaximumBytes) {
+        self.defaults = defaults
+        self.storageBudgetBytes = storageBudgetBytes
+    }
+
+    public func data(forKey key: String) -> Data? {
+        defaults.data(forKey: key)
+    }
+
+    public func set(_ data: Data?, forKey key: String) {
+        guard let data else {
+            defaults.removeObject(forKey: key)
+            return
+        }
+        guard (try? UserDefaultsStorageBudget.validate(current: defaults.dictionaryRepresentation(), setting: [key: data],
+                                                       maximumBytes: storageBudgetBytes)) != nil else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    @discardableResult
+    public func synchronize() -> Bool { true }
 }
 
 #if canImport(Foundation) && !os(Linux)

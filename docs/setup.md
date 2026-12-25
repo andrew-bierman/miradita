@@ -22,7 +22,7 @@ For statistics/list/health/gauge/time-series cards, Visible values and labels su
 
 Card/section/title/nested field forms update the parent layout draft. Their Update draft action does not persist the layout; parent Done saves and parent Cancel discards. Standalone Source & card fields saves only to its captured named layout, rejecting changed targets. Visible computer metrics is reachable directly from Settings and retains its clearly stated immediate-save behavior.
 
-Saved layouts supports separate device-local boards. Active selection stays local. iCloud sync is a future enhancement without an approved design; this build does not synchronize layouts or credentials.
+Saved layouts supports separate device-local boards. Active selection stays local. Release builds do not sync layouts. Development builds include an opt-in iCloud sync that is not yet verified between signed devices.
 
 ## Import review
 

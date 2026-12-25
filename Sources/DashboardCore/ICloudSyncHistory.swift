@@ -1,40 +1,10 @@
 import Foundation
 
-/// Abstraction over `NSUbiquitousKeyValueStore` for deterministic unit testing.
-public protocol KeyValueHistoryStore: Sendable {
-    func data(forKey key: String) -> Data?
-    func set(_ value: Data?, forKey key: String)
-    @discardableResult func synchronize() -> Bool
-}
-
-/// Thread-safe wrapper around Apple's `NSUbiquitousKeyValueStore`.
-public final class UbiquitousKeyValueHistoryStore: KeyValueHistoryStore, @unchecked Sendable {
-    private let store: NSUbiquitousKeyValueStore
-    private let lock = NSLock()
-
-    public init(store: NSUbiquitousKeyValueStore = .default) {
-        self.store = store
-    }
-
-    public func data(forKey key: String) -> Data? {
-        lock.withLock { store.data(forKey: key) }
-    }
-
-    public func set(_ value: Data?, forKey key: String) {
-        lock.withLock {
-            if let value {
-                store.set(value, forKey: key)
-            } else {
-                store.removeObject(forKey: key)
-            }
-        }
-    }
-
-    @discardableResult
-    public func synchronize() -> Bool {
-        lock.withLock { store.synchronize() }
-    }
-}
+/// History uses the same storage contract as the synced payload.
+public typealias KeyValueHistoryStore = KeyValueSyncStore
+#if !os(Linux)
+public typealias UbiquitousKeyValueHistoryStore = UbiquitousKeyValueSyncStore
+#endif
 
 /// In-memory `KeyValueHistoryStore` for tests and previews.
 public final class InMemoryKeyValueHistoryStore: KeyValueHistoryStore, @unchecked Sendable {
@@ -76,6 +46,8 @@ public struct ICloudSyncEnvelope: Codable, Equatable, Identifiable, Sendable {
     public var deviceName: String
     public var dashboard: DashboardConfiguration
     public var deployment: DeploymentConfiguration
+    /// Every saved layout at that moment. Snapshots from earlier builds hold only `dashboard`.
+    public var layouts: [NamedDashboardLayout]?
 
     public init(
         id: UUID = UUID(),
@@ -84,8 +56,10 @@ public struct ICloudSyncEnvelope: Codable, Equatable, Identifiable, Sendable {
         updatedAt: Date = .now,
         deviceName: String,
         dashboard: DashboardConfiguration,
-        deployment: DeploymentConfiguration
+        deployment: DeploymentConfiguration,
+        layouts: [NamedDashboardLayout]? = nil
     ) {
+        self.layouts = layouts
         self.id = id
         self.schemaVersion = schemaVersion
         self.revision = revision
@@ -104,6 +78,7 @@ public struct ICloudSyncEnvelope: Codable, Equatable, Identifiable, Sendable {
             throw ICloudSyncHistoryError.invalidEnvelope
         }
         _ = try deployment.validated()
+        if let layouts { _ = try DashboardLayoutCollection(layouts: layouts).validated() }
         return self
     }
 
@@ -116,7 +91,7 @@ public struct ICloudSyncEnvelope: Codable, Equatable, Identifiable, Sendable {
     }
 
     public func hasSameConfiguration(as other: Self) -> Bool {
-        dashboard == other.dashboard && deployment == other.deployment
+        dashboard == other.dashboard && deployment == other.deployment && layouts == other.layouts
     }
 }
 
@@ -199,6 +174,49 @@ public final class ICloudSyncHistoryStore: @unchecked Sendable {
             let historyBytes = store.data(forKey: Self.historyKey)?.count ?? 0
             return currentBytes + historyBytes
         }
+    }
+
+    /// Saves a version before it is replaced, dropping only older versions to make room.
+    /// Throws instead of returning when this version itself cannot be kept.
+    public func stash(_ snapshot: ICloudSyncEnvelope, reservedBytes: Int = 0) throws {
+        let snapshot = try snapshot.validated()
+        try lock.withLock {
+            let history = try loadHistoryLocked()
+            guard !history.contains(where: { $0.hasSameConfiguration(as: snapshot) }) else { return }
+            try persistHistoryLocked(stashing(snapshot, into: history), keeping: 1, reservedBytes: reservedBytes)
+        }
+    }
+
+    /// Drops the oldest versions until the rest fit beside `reservedBytes` of other data.
+    public func trimHistory(reservedBytes: Int) throws {
+        try lock.withLock {
+            guard let stored = store.data(forKey: Self.historyKey), stored.count + reservedBytes > byteBudget else { return }
+            try persistHistoryLocked(loadHistoryLocked(), keeping: 0, reservedBytes: reservedBytes)
+        }
+    }
+
+    /// Removes every version, including the snapshot format of earlier builds.
+    public func removeAll() {
+        lock.withLock {
+            store.set(nil, forKey: Self.currentEnvelopeKey)
+            store.set(nil, forKey: Self.historyKey)
+            _ = store.synchronize()
+        }
+    }
+
+    private func persistHistoryLocked(_ history: [ICloudSyncEnvelope], keeping minimum: Int, reservedBytes: Int) throws {
+        let encoder = JSONEncoder()
+        let reserved = reservedBytes + (store.data(forKey: Self.currentEnvelopeKey)?.count ?? 0)
+        var kept = history
+        var data = try encoder.encode(kept)
+        while data.count + reserved > byteBudget, kept.count > minimum {
+            kept.removeLast()
+            data = try encoder.encode(kept)
+        }
+        guard kept.isEmpty || data.count + reserved <= byteBudget else { throw ICloudSyncHistoryError.budgetExceeded }
+        store.set(kept.isEmpty ? nil : data, forKey: Self.historyKey)
+        _ = store.synchronize()
+        guard kept.isEmpty || store.data(forKey: Self.historyKey) == data else { throw ICloudSyncHistoryError.budgetExceeded }
     }
 
     /// Pushes a local candidate envelope into KVS using last-write-wins by `(updatedAt, revision)`.
@@ -344,7 +362,8 @@ public final class ICloudSyncHistoryStore: @unchecked Sendable {
                 updatedAt: now,
                 deviceName: deviceName,
                 dashboard: target.dashboard,
-                deployment: target.deployment
+                deployment: target.deployment,
+                layouts: target.layouts
             ).validated()
 
             let persistedHistory = try persistLocked(current: restored, history: history)
