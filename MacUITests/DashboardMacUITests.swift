@@ -78,8 +78,7 @@ final class DashboardMacUITests: XCTestCase {
         let close = app.buttons["about-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         waitUntilHittable(close, "Close must be reachable when About opens")
-        let last = app.staticTexts.matching(NSPredicate(
-            format: "label == %@ OR value == %@", "When a source is unavailable", "When a source is unavailable")).firstMatch
+        let last = app.staticTexts["about-last-section"]
         reveal(last, in: app)
         XCTAssertTrue(close.isHittable, "Close must stay reachable after scrolling About")
         close.click()

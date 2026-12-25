@@ -1424,23 +1424,30 @@ struct AboutPrivacyView: View {
         section("Understand your data", "Computers show sample data until you connect or a saved Beszel sign-in is restored. Connect signs in to the server you enter. Homepage cards connect separately and show their own source, freshness, and authorization state.")
         section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
         section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
-        section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
+        section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.", identifier: "about-last-section")
     }
-    private func section(_ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+    private func section(_ title: LocalizedStringKey, _ text: LocalizedStringKey, identifier: String? = nil) -> some View {
         #if os(tvOS) || os(macOS)
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            sectionBody(text, identifier: identifier)
         }
         #if os(tvOS)
         .focusable()
         #endif
         #else
         Section(title) {
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
+            sectionBody(text, identifier: identifier)
         }
         #endif
+    }
+    @ViewBuilder private func sectionBody(_ text: LocalizedStringKey, identifier: String?) -> some View {
+        if let identifier {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(identifier)
+        } else {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
