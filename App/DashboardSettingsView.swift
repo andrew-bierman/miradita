@@ -26,113 +26,97 @@ struct DashboardSettingsView<Destination: View>: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                #if os(tvOS)
-                HStack {
-                    Text("Settings").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button("Done") { dismiss() }.accessibilityIdentifier("settings-close")
+            List {
+                Section("Dashboard") {
+                    Button("Refresh now", systemImage: "arrow.clockwise") {
+                        if !isRefreshing { refresh() }
+                    }
+                    .accessibilityValue(isRefreshing ? "Refreshing" : "Ready")
+                    .accessibilityIdentifier("settings-refresh")
+                    if let lastHostRefresh {
+                        Text("Computers last refreshed: \(lastHostRefresh.formatted(date: .omitted, time: .standard))")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .accessibilityValue(String(lastHostRefresh.timeIntervalSince1970))
+                            .accessibilityIdentifier("settings-host-refresh-completed")
+                    }
                 }
-                .padding(.horizontal, 80).padding(.vertical, 24)
-                .background(.background)
+                Section("Connections") {
+                    if policy.allows(.beszel) {
+                        entry("Beszel sign-in", detail: connectionSummary,
+                              icon: "desktopcomputer", route: .connection)
+                        if canForgetSession {
+                            Button("Disconnect and forget", role: .destructive) {
+                                if !connectionBusy { confirmDisconnect = true }
+                            }
+                            .accessibilityValue(connectionBusy ? "Working" : "Ready")
+                            .accessibilityIdentifier("settings-disconnect")
+                        }
+                    }
+                    if policy.allows(.homepage) {
+                        entry("Homepage sources", detail: "Endpoints and source connections",
+                              icon: "network", route: .sources)
+                        entry("Source & card fields", detail: "Inspect available values and choose card fields",
+                              icon: "list.bullet.rectangle", route: .fields)
+                    }
+                }
+                Section("Appearance & layout") {
+                    if policy.allows(.beszel) {
+                        entry("Visible computer metrics", detail: "Choose computer detail groups and card density",
+                              icon: "chart.bar", route: .metrics)
+                    }
+                    entry("Saved layouts", detail: "Switch, duplicate and manage dashboards",
+                          icon: "rectangle.stack", route: .layouts)
+                    entry("Edit current layout", detail: "Move, resize and customize widgets",
+                          icon: "rectangle.grid.2x2", route: .layout)
+                }
+                if policy.allows(.healthyDemo) {
+                    Section("Explore") {
+                        entry("Try the demo", detail: "Synthetic data; your live dashboard stays saved",
+                              icon: "play.rectangle", route: .demo)
+                    }
+                }
+                Section("iCloud") {
+                    entry("Version History & Sync", detail: "iCloud snapshots, restore, and Keychain sync",
+                          icon: "icloud.and.arrow.up", route: .syncHistory)
+                }
+                Section("Advanced") {
+                    entry("Import & configuration", detail: "Preview a board before replacing your layout",
+                          icon: "square.and.arrow.down", route: .advanced)
+                    entry("About & privacy", detail: "How your data and connections are handled",
+                          icon: "info.circle", route: .about)
+                }
+                #if DEBUG
+                if policy.allows(.scenarioGallery) {
+                    Section("Developer testing") {
+                        #if os(iOS) && targetEnvironment(simulator)
+                        if let selectScenario {
+                            NavigationLink("Demo scene") {
+                                List(DemoScenario.allCases) { scene in
+                                    Button(scene.rawValue) { selectScenario(scene) }
+                                }
+                                .navigationTitle("Demo scene")
+                            }
+                            .accessibilityIdentifier("settings-demo-scene")
+                        }
+                        #endif
+                        entry("Scenarios & widget patterns", detail: "Isolated synthetic states",
+                              icon: "hammer", route: .developer)
+                    }
+                }
                 #endif
-                List {
-                    Section("Dashboard") {
-                        Button("Refresh now", systemImage: "arrow.clockwise") {
-                            if !isRefreshing { refresh() }
-                        }
-                        .accessibilityValue(isRefreshing ? "Refreshing" : "Ready")
-                        .accessibilityIdentifier("settings-refresh")
-                        if let lastHostRefresh {
-                            Text("Computers last refreshed: \(lastHostRefresh.formatted(date: .omitted, time: .standard))")
-                                .font(.caption).foregroundStyle(.secondary)
-                                .accessibilityValue(String(lastHostRefresh.timeIntervalSince1970))
-                                .accessibilityIdentifier("settings-host-refresh-completed")
-                        }
-                    }
-                    Section("Connections") {
-                        if policy.allows(.beszel) {
-                            entry("Beszel sign-in", detail: connectionSummary,
-                                  icon: "desktopcomputer", route: .connection)
-                            if canForgetSession {
-                                Button("Disconnect and forget", role: .destructive) {
-                                    if !connectionBusy { confirmDisconnect = true }
-                                }
-                                .accessibilityValue(connectionBusy ? "Working" : "Ready")
-                                .accessibilityIdentifier("settings-disconnect")
-                            }
-                        }
-                        if policy.allows(.homepage) {
-                            entry("Homepage sources", detail: "Endpoints and source connections",
-                                  icon: "network", route: .sources)
-                            entry("Source & card fields", detail: "Inspect available values and choose card fields",
-                                  icon: "list.bullet.rectangle", route: .fields)
-                        }
-                    }
-                    Section("Appearance & layout") {
-                        if policy.allows(.beszel) {
-                            entry("Visible computer metrics", detail: "Choose computer detail groups and card density",
-                                  icon: "chart.bar", route: .metrics)
-                        }
-                        entry("Saved layouts", detail: "Switch, duplicate and manage dashboards",
-                              icon: "rectangle.stack", route: .layouts)
-                        entry("Edit current layout", detail: "Move, resize and customize widgets",
-                              icon: "rectangle.grid.2x2", route: .layout)
-                    }
-                    if policy.allows(.healthyDemo) {
-                        Section("Explore") {
-                            entry("Try the demo", detail: "Synthetic data; your live dashboard stays saved",
-                                  icon: "play.rectangle", route: .demo)
-                        }
-                    }
-                    Section("iCloud") {
-                        entry("Version History & Sync", detail: "iCloud snapshots, restore, and Keychain sync",
-                              icon: "icloud.and.arrow.up", route: .syncHistory)
-                    }
-                    Section("Advanced") {
-                        entry("Import & configuration", detail: "Preview a board before replacing your layout",
-                              icon: "square.and.arrow.down", route: .advanced)
-                        entry("About & privacy", detail: "How your data and connections are handled",
-                              icon: "info.circle", route: .about)
-                    }
-                    #if DEBUG
-                    if policy.allows(.scenarioGallery) {
-                        Section("Developer testing") {
-                            #if os(iOS) && targetEnvironment(simulator)
-                            if let selectScenario {
-                                NavigationLink("Demo scene") {
-                                    List(DemoScenario.allCases) { scene in
-                                        Button(scene.rawValue) { selectScenario(scene) }
-                                    }
-                                    .navigationTitle("Demo scene")
-                                }
-                                .accessibilityIdentifier("settings-demo-scene")
-                            }
-                            #endif
-                            entry("Scenarios & widget patterns", detail: "Isolated synthetic states",
-                                  icon: "hammer", route: .developer)
-                        }
-                    }
-                    #endif
-                }
-                .accessibilityIdentifier("dashboard-settings")
             }
+            .accessibilityIdentifier("dashboard-settings")
             #if os(tvOS)
             .frame(maxWidth: 1200)
             .frame(maxWidth: .infinity)
             #endif
             .foregroundStyle(.primary)
-            #if os(tvOS)
-            .navigationTitle("Settings")
-            .toolbar(.hidden, for: .navigationBar)
-            #else
             .editorTitle(String(localized: "Settings"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.accessibilityIdentifier("settings-close")
                 }
             }
-            #endif
             .navigationDestination(for: Route.self) { destination($0) }
             .alert("Disconnect and forget Beszel?", isPresented: $confirmDisconnect) {
                 Button("Disconnect and forget", role: .destructive) {
@@ -187,16 +171,16 @@ struct DashboardSettingsView<Destination: View>: View {
 /// TV editors need a full screen for remote navigation. Touch/pointer platforms
 /// retain their native sheet adaptation; stores and navigation remain caller-owned.
 extension View {
-    /// Native TV navigation titles need an explicit semantic foreground over opaque editors.
+    /// Native navigation title for editors. tvOS renders its navigation title without an
+    /// explicit foreground over opaque editors, so the same bar's principal item supplies it.
     @ViewBuilder func editorTitle(_ title: String) -> some View {
         #if os(tvOS)
         navigationTitle(title)
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Text(title).font(.title2.weight(.semibold)).foregroundStyle(.primary)
-                    .lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity).padding(.vertical, 24)
-                    .background(.background)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title).font(.title2.weight(.semibold)).foregroundStyle(.primary)
+                        .lineLimit(1).accessibilityAddTraits(.isHeader)
+                }
             }
         #else
         navigationTitle(title)
