@@ -8,9 +8,51 @@ permissions:
   contents: read
 concurrency:
   group: e2e-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  changes:
+    # When this job is skipped (main, manual runs) or fails, e2e runs in full.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      apple: ${{ steps.filter.outputs.apple }}
+    steps:
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            apple:
+              - 'App/**'
+              - 'WatchApp/**'
+              - 'VisionApp/**'
+              - 'Sources/**'
+              - 'Tests/**'
+              - 'UITests/**'
+              - 'MacUITests/**'
+              - 'MobileUITests/**'
+              - 'WatchUITests/**'
+              - '**/*.swift'
+              - '**/*.xcodeproj/**'
+              - '**/*.xcworkspace/**'
+              - '**/*.xcconfig'
+              - '**/*.xctestplan'
+              - '**/*.plist'
+              - '**/*.entitlements'
+              - '**/*.xcassets/**'
+              - '**/*.xcstrings'
+              - 'Package.resolved'
+              - 'project.yml'
+              - 'scripts/**'
+              - 'tools/**'
+              - '.github/workflows/**'
+
   e2e:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
     runs-on: macos-26
     timeout-minutes: 75
     env:
