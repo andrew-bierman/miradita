@@ -172,6 +172,239 @@ struct StatusBadgePill: View {
     }
 }
 
+/// Column placement for two-column card reflow. Cards without an explicit
+/// column span both columns, matching the compact reading order.
+struct DashboardReflowColumnKey: LayoutValueKey {
+    static let defaultValue: Int? = nil
+}
+
+extension View {
+    /// Assigns a card to a 0-based column for `DashboardReflowLayout`.
+    func dashboardReflowColumn(_ column: Int?) -> some View {
+        layoutValue(key: DashboardReflowColumnKey.self, value: column)
+    }
+}
+
+/// Vertical fold geometry in the card layout's coordinate space. Earlier systems
+/// and non-foldable displays report an empty value and get an even split.
+struct DashboardFoldMetrics: Equatable, Sendable {
+    var hasDivision = false
+    var leadingEdge: CGFloat?
+    var trailingEdge: CGFloat?
+    var isActive = false
+    var divisionHeight: CGFloat = 0
+    var leadingMargin: CGFloat = 0
+    var trailingMargin: CGFloat = 0
+
+    init() {}
+
+    /// Reads a vertical division in the geometry's coordinate space, shifting
+    /// its edges by `horizontalInset` when the layout sits inside padded content.
+    init(reading proxy: GeometryProxy, horizontalInset: CGFloat = 0) {
+        #if os(iOS) && compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            // Include inactive regions so columns stay anchored to the same fold
+            // while folding; only an active region widens the gutter.
+            let divisions = proxy.reservedRegions(kind: .division, options: .includeInactive)
+            guard let region = divisions.first(where: { region in
+                let frame = region.frame
+                return frame.height > frame.width && frame.width > 0 && frame.height > 0
+            }) else { return }
+            hasDivision = true
+            let frame = region.frame
+            leadingEdge = frame.minX - horizontalInset
+            trailingEdge = frame.maxX - horizontalInset
+            divisionHeight = frame.height
+            let margins = region.margins
+            leadingMargin = max(0, margins.leading)
+            trailingMargin = max(0, margins.trailing)
+            isActive = region.isActive && frame.width > 0 && frame.height > 0
+        }
+        #endif
+    }
+}
+
+/// Reflows a card screen into two columns around the fold, keeping source order
+/// as the reading and VoiceOver order. Children marked with `.dashboardReflowColumn`
+/// fill their column top-down; unmarked children span both columns. An active fold
+/// sizes each side separately from the region's edges and margins so asymmetric
+/// camera/fold insets are respected and no card crosses the hinge.
+struct DashboardReflowLayout: Layout {
+    var spacing: CGFloat
+    var minimumCardWidth: CGFloat = 320
+    var fold: DashboardFoldMetrics = DashboardFoldMetrics()
+    var direction: LayoutDirection = .leftToRight
+
+    private var gap: CGFloat { max(0, spacing) }
+
+    private struct Metrics {
+        let leftX: CGFloat
+        let leftWidth: CGFloat
+        let rightX: CGFloat
+        let rightWidth: CGFloat
+        let fullX: CGFloat
+        let fullWidth: CGFloat
+        let columns: Int
+    }
+
+    private struct Placement {
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+    }
+
+    private func metrics(for width: CGFloat) -> Metrics {
+        let resolvedWidth = max(0, width)
+        let division: DashboardDivisionGeometry? = {
+            guard fold.hasDivision,
+                  let leading = fold.leadingEdge, let trailing = fold.trailingEdge,
+                  trailing > leading else { return nil }
+            return DashboardDivisionGeometry(
+                minX: Double(leading), maxX: Double(trailing),
+                minY: 0, maxY: Double(fold.divisionHeight),
+                isActive: fold.isActive,
+                leadingMargin: Double(fold.leadingMargin),
+                trailingMargin: Double(fold.trailingMargin))
+        }()
+        let rules = DashboardPresentationRules(density: .compact, visualDensity: .standard)
+        let regions = rules.reflowRegions(
+            width: Double(resolvedWidth),
+            minimumCardWidth: Double(minimumCardWidth),
+            spacing: Double(gap),
+            division: division)
+        let fullX = direction == .rightToLeft
+            ? resolvedWidth - CGFloat(regions.contentStart + regions.contentWidth)
+            : CGFloat(regions.contentStart)
+        let fullWidth = CGFloat(regions.contentWidth)
+        guard regions.columnCount == 2 else {
+            return Metrics(leftX: fullX, leftWidth: fullWidth, rightX: 0, rightWidth: 0,
+                           fullX: fullX, fullWidth: fullWidth, columns: 1)
+        }
+        // Core regions use layout-direction coordinates; mirror them once into
+        // physical left/right so unequal fold sides stay anchored.
+        let leftX: CGFloat
+        let leftWidth = CGFloat(direction == .rightToLeft ? regions.trailingWidth : regions.leadingWidth)
+        let rightX: CGFloat
+        let rightWidth = CGFloat(direction == .rightToLeft ? regions.leadingWidth : regions.trailingWidth)
+        if direction == .rightToLeft {
+            leftX = resolvedWidth - CGFloat(regions.trailingStart + regions.trailingWidth)
+            rightX = resolvedWidth - CGFloat(regions.leadingStart + regions.leadingWidth)
+        } else {
+            leftX = CGFloat(regions.leadingStart)
+            rightX = CGFloat(regions.trailingStart)
+        }
+        return Metrics(leftX: leftX, leftWidth: leftWidth,
+                       rightX: rightX, rightWidth: rightWidth,
+                       fullX: fullX, fullWidth: fullWidth, columns: 2)
+    }
+
+    private func placements(for subviews: Subviews, width: CGFloat) -> ([Placement], CGFloat) {
+        let layout = metrics(for: width)
+        // Column indices track physical left/right so unequal fold sides stay anchored.
+        var columnY: [CGFloat] = [0, 0]
+        var result: [Placement] = []
+        result.reserveCapacity(subviews.count)
+        for subview in subviews {
+            let requested = subview[DashboardReflowColumnKey.self]
+            let column: Int? = layout.columns == 2 ? requested.map { $0 == 1 ? 1 : 0 } : nil
+            if let column {
+                let side = direction == .rightToLeft ? 1 - column : column
+                let childWidth = side == 0 ? layout.leftWidth : layout.rightWidth
+                let x = side == 0 ? layout.leftX : layout.rightX
+                let y = columnY[side]
+                let height = subview.sizeThatFits(ProposedViewSize(width: childWidth, height: nil)).height
+                result.append(Placement(x: x, y: y, width: childWidth))
+                columnY[side] = y + height + gap
+            } else {
+                let y = max(columnY[0], columnY[1])
+                let childWidth = layout.fullWidth
+                let height = subview.sizeThatFits(ProposedViewSize(width: childWidth, height: nil)).height
+                result.append(Placement(x: layout.fullX, y: y, width: childWidth))
+                let nextY = y + height + gap
+                columnY = [nextY, nextY]
+            }
+        }
+        let contentHeight = max(0, max(columnY[0], columnY[1]) - gap)
+        return (result, contentHeight)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width: CGFloat
+        if let proposed = proposal.width {
+            width = max(0, proposed)
+        } else {
+            width = max(0, subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0)
+        }
+        let (_, height) = placements(for: subviews, width: width)
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (items, _) = placements(for: subviews, width: bounds.width)
+        for (index, item) in items.enumerated() where index < subviews.count {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + item.x, y: bounds.minY + item.y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: item.width, height: nil)
+            )
+        }
+    }
+}
+
+/// Two-column card reflow on regular-width, non-accessibility contexts with a
+/// single-column fallback for compact iPhone, narrow regular windows and
+/// Dynamic Type sizes.
+struct DashboardReflowCardGrid<Content: View>: View {
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dashboardVisualDensity) private var visualDensity
+    let spacing: CGFloat
+    @ViewBuilder let content: () -> Content
+    @State private var fold = DashboardFoldMetrics()
+
+    private var minimumCardWidth: CGFloat {
+        CGFloat(DashboardPresentationRules.touchMinimumCardWidth(for: visualDensity))
+    }
+
+    var body: some View {
+        #if os(macOS)
+        // macOS windows resize freely and have no horizontal size class; the
+        // layout's own width guard picks one or two readable columns.
+        if !dynamicTypeSize.isAccessibilitySize {
+            reflow
+        } else {
+            singleColumn
+        }
+        #else
+        if horizontalSizeClass != .compact && !dynamicTypeSize.isAccessibilitySize {
+            reflow
+        } else {
+            singleColumn
+        }
+        #endif
+    }
+
+    private var reflow: some View {
+        DashboardReflowLayout(spacing: spacing, minimumCardWidth: minimumCardWidth, fold: fold, direction: layoutDirection) {
+            content()
+        }
+        .onGeometryChange(for: DashboardFoldMetrics.self) { proxy in
+            DashboardFoldMetrics(reading: proxy)
+        } action: { metrics in
+            if metrics != fold { fold = metrics }
+        }
+    }
+
+    private var singleColumn: some View {
+        LazyVStack(alignment: .leading, spacing: spacing) {
+            content()
+        }
+    }
+}
+
 /// Soft tinted icon tile for host headers and metric cards.
 struct DashboardIconBadge: View {
     let systemImage: String

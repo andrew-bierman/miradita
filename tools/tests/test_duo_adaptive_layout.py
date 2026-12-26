@@ -1,0 +1,130 @@
+"""Source-level guards for iPhone Duo and large-display layout adaptations."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def source(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class SharedReflowLayoutTests(unittest.TestCase):
+    def test_shared_reflow_types_are_internal_and_declared_once(self):
+        design = source("App/DashboardDesign.swift")
+        for declaration in (
+            r"struct\s+DashboardReflowColumnKey\s*:\s*LayoutValueKey",
+            r"struct\s+DashboardFoldMetrics\b",
+            r"struct\s+DashboardReflowLayout\s*:\s*Layout",
+            r"struct\s+DashboardReflowCardGrid\s*<\s*Content\s*:\s*View\s*>\s*:\s*View",
+        ):
+            with self.subTest(declaration=declaration):
+                self.assertRegex(design, declaration)
+                self.assertNotRegex(design, r"private\s+" + declaration)
+
+    def test_fold_metrics_include_inactive_and_require_availability(self):
+        design = source("App/DashboardDesign.swift")
+        self.assertIn("#if os(iOS) && compiler(>=6.4)", design)
+        self.assertIn("if #available(iOS 27.1, *)", design)
+        self.assertIn("reservedRegions(kind: .division, options: .includeInactive)", design)
+        self.assertIn("region.isActive", design)
+        self.assertIn("region.margins", design)
+        # Fold math lives in Core; App passes the fold geometry through directly.
+        self.assertIn("rules.reflowRegions(", design)
+        self.assertIn("minimumCardWidth: Double(minimumCardWidth)", design)
+        self.assertIn("spacing: Double(gap)", design)
+        self.assertIn("division: division", design)
+        self.assertRegex(design, r"maxY:\s*Double\(fold\.divisionHeight\)")
+        self.assertNotIn("activeFoldPadding", design)
+        self.assertNotRegex(design, r"2\s*\*\s*minimumCardWidth\s*\+\s*gap")
+        self.assertRegex(design, r"direction\s*==\s*\.rightToLeft")
+
+    def test_card_grid_keeps_compact_and_accessibility_single_column_path(self):
+        design = source("App/DashboardDesign.swift")
+        self.assertRegex(
+            design,
+            r"horizontalSizeClass\s*!=\s*\.compact\s*&&\s*!\s*dynamicTypeSize\.isAccessibilitySize",
+        )
+        self.assertIn("LazyVStack(alignment: .leading, spacing: spacing)", design)
+
+    def test_card_grid_compiles_without_horizontal_size_class_on_macos(self):
+        design = source("App/DashboardDesign.swift")
+        # horizontalSizeClass is unavailable on macOS; only reference it inside
+        # the non-macOS environment declaration and branch.
+        self.assertIn("#if !os(macOS)\n    @Environment(\\.horizontalSizeClass)", design)
+        self.assertIn("#if os(macOS)", design)
+        self.assertRegex(
+            design,
+            r"#if os\(macOS\)[\s\S]*?if !dynamicTypeSize\.isAccessibilitySize \{\s*reflow\s*\} else \{\s*singleColumn\s*\}",
+        )
+        # macOS relies on the layout width guard instead of a size class.
+        self.assertIn("minimumCardWidth: minimumCardWidth", design)
+        self.assertIn("DashboardPresentationRules.touchMinimumCardWidth(for: visualDensity)", design)
+
+    def test_owned_card_screens_use_shared_reflow(self):
+        gallery = source("App/WidgetGallery.swift")
+        self.assertIn("DashboardReflowCardGrid", gallery)
+        self.assertIn(".dashboardReflowColumn(", gallery)
+        self.assertIn("#if os(tvOS)", gallery)
+        self.assertIn("LazyVGrid", gallery)
+
+        detail = source("App/HostMetricsDetail.swift")
+        self.assertIn("DashboardReflowCardGrid", detail)
+        self.assertIn(".dashboardReflowColumn(", detail)
+
+    def test_layout_editor_uses_width_aware_columns_on_touch_and_desktop(self):
+        editor = source("App/DashboardLayoutEditor.swift")
+        self.assertIn("#if !os(tvOS)", editor)
+        self.assertRegex(editor, r"let\s+minimumCardWidth:\s*Double\?\s*=\s*DashboardPresentationRules\.touchMinimumCardWidth\(for:")
+        self.assertRegex(editor, r"LazyVGrid\(columns:\s*Array\(repeating:\s*GridItem\(\.flexible\(\),\s*spacing:\s*24,\s*alignment:\s*\.top\),\s*count:\s*columns\)")
+
+
+class SettingsWideLayoutTests(unittest.TestCase):
+    def test_settings_uses_split_view_on_ios_without_unbounded_sidebar(self):
+        settings = source("App/DashboardSettingsView.swift")
+        self.assertIn("#if os(iOS)", settings)
+        self.assertIn("NavigationSplitView", settings)
+        self.assertIn("navigationSplitViewColumnWidth(min: 260, ideal: 300)", settings)
+        self.assertNotRegex(settings, r"navigationSplitViewColumnWidth\([^)]*\bmax:")
+        self.assertRegex(settings, r"#else\s+NavigationStack\s*\{")
+        # Selection drives the detail column instead of pushing destinations
+        # into the sidebar's own stack on regular width.
+        self.assertIn("List(selection: splitSelection)", settings)
+        self.assertRegex(settings, r"#if os\(iOS\)\s+return \$selectedRoute\s+#else\s+return nil")
+        self.assertRegex(settings, r"if let selectedRoute \{\s*destination\(selectedRoute\)")
+
+    def test_settings_identifiers_are_preserved(self):
+        settings = source("App/DashboardSettingsView.swift")
+        for identifier in (
+            "settings-close",
+            "settings-refresh",
+            "settings-host-refresh-completed",
+            "settings-disconnect",
+            "settings-demo-scene",
+            "dashboard-settings",
+        ):
+            with self.subTest(identifier=identifier):
+                self.assertIn(f'"{identifier}"', settings)
+
+    def test_settings_routes_still_cover_all_cases(self):
+        settings = source("App/DashboardSettingsView.swift")
+        for route in (
+            "connection",
+            "layout",
+            "layouts",
+            "sources",
+            "fields",
+            "metrics",
+            "syncHistory",
+            "advanced",
+            "demo",
+            "about",
+            "developer",
+        ):
+            with self.subTest(route=route):
+                self.assertRegex(settings, rf"route:\s*\.{route}\b|case\s+\.{route}\b")
+
+
+if __name__ == "__main__":
+    unittest.main()

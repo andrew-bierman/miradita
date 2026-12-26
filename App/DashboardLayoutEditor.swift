@@ -9,6 +9,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
     let policy: CapabilityPolicy
     @ViewBuilder let cardContent: (DashboardConfiguration.Card, DashboardConfiguration) -> CardContent
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -36,7 +37,14 @@ struct DashboardLayoutEditor<CardContent: View>: View {
         GeometryReader { geometry in
             if let draft {
                 let rules = DashboardPresentationRules(density: .compact, visualDensity: draft.current.resolvedVisualDensity)
-                let columns = rules.columnCount(availableWidth: geometry.size.width - 128, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+                #if os(tvOS)
+                let availableWidth = geometry.size.width - 128
+                let minimumCardWidth: Double? = nil
+                #else
+                let availableWidth = geometry.size.width - 40
+                let minimumCardWidth: Double? = DashboardPresentationRules.touchMinimumCardWidth(for: draft.current.resolvedVisualDensity)
+                #endif
+                let columns = rules.columnCount(availableWidth: availableWidth, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: minimumCardWidth)
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 32) {
@@ -74,7 +82,10 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                                         }
                                     }
                                     #else
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300))], spacing: 24) {
+                                    // Mirror the runtime column ceiling and readable minimum so
+                                    // iPhone Duo's inner display gets two columns while compact
+                                    // iPhone and Dynamic Type stay one column.
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24, alignment: .top), count: columns), spacing: 24) {
                                         ForEach(section.cardIDs, id: \.self) { id in
                                             if let card = draft.current.cards.first(where: { $0.id == id }) {
                                                 editingCard(card, configuration: draft.current).frame(minHeight: 260)
@@ -445,9 +456,13 @@ struct DashboardLayoutEditor<CardContent: View>: View {
         focusedCard = id
     }
     #endif
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
     private func cancel() {
         if let id = draft?.selectedCardID { _ = draft?.cancelMove(); focusedCard = id }
-        else { dismiss() }
+        else { closeView() }
     }
     private func save() {
         guard let draft, let originalLayoutID, originalLayoutID == store.activeLayoutID, draft.original == store.configuration, originalOwnedLayout == store.ownedLayout, originalSources == sources else {
@@ -457,7 +472,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
             guard let originalOwnedLayout else { return }
             let candidate = try draft.ownedLayout(ownership: originalOwnedLayout.ownership)
             let confirmation = DashboardImportConfirmation(layoutID: originalLayoutID, original: originalOwnedLayout, sourceGeneration: 0)
-            if store.applyImport(candidate, confirmation: confirmation, sourceGeneration: 0) { dismiss() }
+            if store.applyImport(candidate, confirmation: confirmation, sourceGeneration: 0) { closeView() }
             else { error = store.error }
         } catch { self.error = "The layout is invalid. Your saved layout is unchanged." }
     }

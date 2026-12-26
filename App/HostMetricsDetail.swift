@@ -87,9 +87,12 @@ struct HostMetricsDetail: View {
                     metricSectionCard(section)
                 }
                 #else
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)], spacing: 16) {
-                    ForEach(sections) { section in
-                        metricSectionCard(section)
+                // Two-column reflow on regular-width displays keeps the section
+                // hierarchy readable; compact iPhone and Dynamic Type stay one column.
+                DashboardReflowCardGrid(spacing: 16) {
+                    ForEach(Array(sections.enumerated()), id: \.element.id) { pair in
+                        metricSectionCard(pair.element)
+                            .dashboardReflowColumn(pair.offset % 2)
                     }
                 }
                 #endif
