@@ -90,6 +90,11 @@ final class ClientTests: XCTestCase {
         let second = makeClient(server: try ServerAddress("https://second.example.invalid"))
         StubProtocol.state.set { request in
             let host = request.url!.host!
+            if request.url!.path.hasSuffix("auth-refresh") {
+                // An empty systems list makes the client ask its own server whether the session is still valid.
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), host)
+                return (200, try JSONEncoder().encode(["token": host]))
+            }
             if request.httpMethod == "POST" {
                 XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
                 return (200, try JSONEncoder().encode(["token": host]))
@@ -141,7 +146,7 @@ final class ClientTests: XCTestCase {
     func testHTTPAndMalformedErrorsAreRedacted() async throws {
         for status in [401, 403, 500, 200] {
             StubProtocol.state.set { request in
-                if request.httpMethod == "POST" { return (200, Data(#"{"token":"fake"}"#.utf8)) }
+                if request.url!.path.hasSuffix("auth-with-password") { return (200, Data(#"{"token":"fake"}"#.utf8)) }
                 return (status, Data("sensitive-response-never-display".utf8))
             }
             let client = makeClient()
@@ -245,6 +250,19 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(store.hosts.first?.history.first?.cpu, 64)
         XCTAssertNotEqual(store.hosts.first?.sampledAt, previousDate)
         XCTAssertFalse(store.hosts[0].isStale(at: PBDate.parse("2026-10-16T12:00:01Z")!))
+    }
+    func testEmptyListWithExpiredSessionAsksToSignInAgain() async throws {
+        let client = makeClient()
+        for (status, expected) in [(401, DashboardError.authentication), (404, .http(404))] {
+            StubProtocol.state.set { request in
+                if request.url!.path.hasSuffix("auth-refresh") { return (status, Data("{}".utf8)) }
+                if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+                return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
+            }
+            try await client.signIn(email: "fixture", password: "fixture")
+            do { _ = try await client.fetch(); XCTFail("An unconfirmed empty list must not be shown as no computers") }
+            catch { XCTAssertEqual(error as? DashboardError, expected) }
+        }
     }
     func testTimeoutIsActionable() async {
         StubProtocol.state.set { _ in throw URLError(.timedOut) }

@@ -68,6 +68,10 @@ public protocol SessionTokenStore: Sendable {
     private var generation = 0
     private var recoveryError = false
     private var savedIdentity: SessionIdentity?
+    /// Issue time of the newest token this device tried to save. A failed save waits for the next renewal.
+    private var lastSaveIssuedAt: Date?
+    /// The renewal that the latest successful fetch started, if it is still running.
+    private(set) var renewal: Task<Void, Never>?
     private let store: any SessionTokenStore
     private let clientFactory: @Sendable (ServerAddress) throws -> BeszelClient
     public init(store: any SessionTokenStore, clientFactory: @escaping @Sendable (ServerAddress) throws -> BeszelClient = { try BeszelClient(server: $0) }) {
@@ -77,11 +81,12 @@ public protocol SessionTokenStore: Sendable {
     public func cancelPending() { generation += 1; working = false }
     private func begin() -> Int { generation += 1; working = true; error = nil; recoveryError = false; canRetryRestore = false; return generation }
     private func current(_ value: Int) -> Bool { value == generation && !Task.isCancelled }
-    private func attach(_ candidate: BeszelClient, identity: SessionIdentity, saved: Bool) async {
+    private func attach(_ candidate: BeszelClient, identity: SessionIdentity, saved: Bool, issuedAt: Date?) async {
         let old = client
         client = candidate
         self.identity = identity
         savedIdentity = saved ? identity : nil
+        lastSaveIssuedAt = issuedAt
         revision += 1
         await old?.signOut()
     }
@@ -98,7 +103,7 @@ public protocol SessionTokenStore: Sendable {
             serverAcceptedSignIn = true
             if remember { try store.save(credential) }
             else { try store.deleteAll() }
-            await attach(next, identity: credential.identity, saved: remember)
+            await attach(next, identity: credential.identity, saved: remember, issuedAt: next.tokenIssuedAt)
         } catch {
             await candidate?.signOut()
             guard current(operation) else { return }
@@ -136,8 +141,12 @@ public protocol SessionTokenStore: Sendable {
                 recoveryError = true
                 self.error = "Saved session could not be verified. Retrying when the server is available."
             }
+            let renewed = await next.credential
+            let issuedAt = await next.tokenIssuedAt
             guard current(operation) else { await next.signOut(); return }
-            await attach(next, identity: credential.identity, saved: true)
+            // The old token stays valid until it expires, so a failed save can wait for the next renewal.
+            if issuedAt != nil, let renewed { try? store.save(renewed) }
+            await attach(next, identity: credential.identity, saved: true, issuedAt: issuedAt)
         } catch {
             await candidate?.signOut()
             guard current(operation) else { return }
@@ -153,6 +162,23 @@ public protocol SessionTokenStore: Sendable {
     }
     public func handleSuccessfulFetch() {
         if recoveryError { recoveryError = false; error = nil }
+        guard renewal == nil, let active = client else { return }
+        let operation = generation
+        renewal = Task {
+            await renewIfDue(active, operation: operation)
+            renewal = nil
+        }
+    }
+    private func renewIfDue(_ active: BeszelClient, operation: Int) async {
+        // A failure other than a rejected token keeps the session; the next successful fetch tries again.
+        do { try await active.renewIfDue() }
+        catch { await handleAuthenticationFailure(); return }
+        let credential = await active.credential
+        let issuedAt = await active.tokenIssuedAt
+        guard current(operation), active === client, let savedIdentity, let credential, credential.identity == savedIdentity,
+              let issuedAt, lastSaveIssuedAt.map({ issuedAt.timeIntervalSince($0) >= BeszelClient.renewalInterval }) ?? true else { return }
+        lastSaveIssuedAt = issuedAt
+        try? store.save(credential)
     }
     public func disconnect() async { await disconnect(forgetAll: true) }
     private func disconnect(forgetAll: Bool) async {
