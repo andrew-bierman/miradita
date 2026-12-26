@@ -454,7 +454,9 @@ final class DashboardMobileUITests: XCTestCase {
         try await resetHub()
         let app = launchStandardBoard()
         try submitSignIn(to: app, password: "synthetic-wrong-password", remember: false)
-        reveal(app.staticTexts["The server rejected sign-in. Check your existing Beszel email and password."], in: app)
+        let rejection = app.descendants(matching: .any).matching(identifier: "sign-in-error").firstMatch
+        reveal(rejection, in: app)
+        XCTAssertEqual(rejection.label, "The server rejected sign-in. Check your existing Beszel email and password.")
         capture("mobile-hub-rejected")
         XCTAssertTrue(app.navigationBars["Connect to Beszel"].exists, "The form must stay open for correction")
         let email = app.textFields["Beszel account email"]
@@ -812,7 +814,18 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
+        waitUntilHittable(advanced)
         advanced.tap()
+        let expanded = NSPredicate(format: "label == %@", "Hide advanced options")
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expanded, object: advanced)], timeout: 3) != .completed,
+           advanced.exists && advanced.isHittable {
+            advanced.tap()
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expanded, object: advanced)], timeout: 5),
+                .completed,
+                "Advanced options must expand"
+            )
+        }
         let action = app.buttons[identifier]
         reveal(action, in: app)
         action.tap()
