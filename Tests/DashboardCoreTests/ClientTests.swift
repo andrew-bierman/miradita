@@ -351,6 +351,27 @@ final class ClientTests: XCTestCase {
             catch { XCTAssertEqual(error as? DashboardError, expected) }
         }
     }
+    func testAlertsIncludeAnActiveOneOlderThanTheNewestPage() async throws {
+        let client = makeClient()
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            XCTAssertTrue(request.url!.path.contains("alerts_history"))
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+            XCTAssertEqual(query.first { $0.name == "perPage" }?.value, "50")
+            let ended = #"{"id":"a2","system":"host1","name":"CPU","value":88,"created":"2026-10-15 12:00:00.000Z","resolved":"2026-10-15 12:30:00.000Z"}"#
+            let active = #"{"id":"a1","system":"host1","name":"Disk","value":91.5,"created":"2026-10-01 12:00:00.000Z","resolved":""}"#
+            let filter = query.first { $0.name == "filter" }?.value
+            if let filter { XCTAssertEqual(filter, "resolved = ''") }
+            return (200, Data(#"{"totalPages":\#(filter == nil ? 2 : 1),"items":[\#(filter == nil ? ended : active)]}"#.utf8))
+        }
+        try await client.signIn(email: "fixture", password: "fixture")
+        let alerts = try await client.alerts()
+        XCTAssertEqual(alerts.map(\.id), ["a2", "a1"])
+        XCTAssertEqual(alerts.map(\.isActive), [false, true])
+        XCTAssertEqual(alerts[0].endedAt, PBDate.parse("2026-10-15 12:30:00.000Z"))
+        XCTAssertNil(alerts[1].endedAt)
+        XCTAssertEqual(alerts[1].value, 91.5)
+    }
     func testTimeoutIsActionable() async {
         StubProtocol.state.set { _ in throw URLError(.timedOut) }
         do { try await makeClient().signIn(email: "x", password: "x"); XCTFail("Expected timeout") }

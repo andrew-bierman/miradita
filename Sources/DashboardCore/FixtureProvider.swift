@@ -22,6 +22,12 @@ public struct FixtureProvider: DashboardProvider {
                                 archive: FixtureArchive(index: index, latest: sample))
         }
     }
+    public func alerts() async throws -> [HubAlert] {
+        guard scenario == .down else { return [] }
+        return [HubAlert(id: "sample-status", hostID: "fixture-1", name: "Status", value: nil, startedAt: now.addingTimeInterval(-600), isActive: true),
+                HubAlert(id: "sample-cpu", hostID: "fixture-0", name: "CPU", value: 88, startedAt: now.addingTimeInterval(-18_000),
+                         endedAt: now.addingTimeInterval(-16_200), isActive: false)]
+    }
     static func metrics(index: Int, tick: Int) -> HostMetrics {
         let gib = 1_073_741_824.0, mib = 1_048_576.0
         let wave = 1 + sin(Double(tick) / 3) * 0.3

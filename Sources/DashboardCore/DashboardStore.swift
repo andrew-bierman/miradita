@@ -9,6 +9,11 @@ import Observation
     public private(set) var lastSuccess: Date?
     public private(set) var isDemo = true
     public private(set) var generation = 0
+    public private(set) var alerts: [HubAlert] = []
+    /// True when the latest alert read failed, so `alerts` is what the app knew before.
+    public private(set) var alertsUnavailable = false
+    /// When the current provider took over. Sample data is as old as this, however long it stays on screen.
+    public private(set) var startedAt = Date()
     private var provider: any DashboardProvider
     private var activeRefresh: Task<[HostSnapshot], Error>?
     private var refreshSequence = 0
@@ -24,6 +29,20 @@ import Observation
         loading = false
         lastSuccess = nil
         needsSignIn = false
+        alerts = []
+        alertsUnavailable = false
+        startedAt = Date()
+    }
+    /// Stops updates until someone signs in. Real computers stay on screen as last known; sample ones go.
+    public func requireSignIn() {
+        let kept = isDemo ? [] : hosts, keptAlerts = isDemo ? [] : alerts, success = isDemo ? nil : lastSuccess
+        use(SignedOutProvider(), demo: false)
+        hosts = kept
+        alerts = keptAlerts
+        alertsUnavailable = true
+        lastSuccess = success
+        needsSignIn = true
+        error = DashboardError.authentication.localizedDescription
     }
     public func refresh() async {
         guard !Task.isCancelled, !needsSignIn else { return }
@@ -51,11 +70,20 @@ import Observation
             hosts = snapshot
             lastSuccess = Date()
             error = nil
+            loading = false
+            await refreshAlerts(from: activeProvider, generation: requestGeneration, sequence: sequence)
         } catch {
             guard generation == requestGeneration, refreshSequence == sequence, !Task.isCancelled else { return }
             if error as? DashboardError == .authentication { needsSignIn = true }
             self.error = (error as? DashboardError)?.localizedDescription ?? "Refresh failed. Retrying automatically."
         }
+    }
+    /// A failed read keeps the earlier alerts and never fails the refresh.
+    private func refreshAlerts(from provider: any DashboardProvider, generation requested: Int, sequence: Int) async {
+        let loaded = try? await provider.alerts()
+        guard generation == requested, refreshSequence == sequence, !Task.isCancelled else { return }
+        if let loaded { alerts = loaded }
+        alertsUnavailable = loaded == nil
     }
     public func poll() async {
         while !Task.isCancelled {
@@ -63,6 +91,11 @@ import Observation
             do { try await Task.sleep(for: .seconds(30)) } catch { return }
         }
     }
+}
+
+/// Stands in for a hub after its session ended. It has nothing to show and asks for nothing.
+private struct SignedOutProvider: DashboardProvider {
+    func fetch() async throws -> [HostSnapshot] { throw DashboardError.authentication }
 }
 
 /// The range one detail screen shows. A chart stays until its replacement has loaded.
