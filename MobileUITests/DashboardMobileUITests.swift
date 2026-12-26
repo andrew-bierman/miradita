@@ -551,10 +551,31 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["No hosts visible"].exists)
         capture("mobile-hub-expired-relaunch")
         app.tabBars.buttons["Dashboard"].tap()
+        // Forgetting works without a session, and brings the sample data back for good.
+        disconnectAndForget(app)
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        app.terminate(); app.launch()
+        XCTAssertTrue(sample.waitForExistence(timeout: 15))
+        try await switchHub(to: "healthy")
         try signIn(to: app, remember: true)
         XCTAssertFalse(expired.exists)
         XCTAssertTrue(server.label.contains("37%"))
         XCTAssertFalse(server.label.contains("STALE • Last known"))
+    }
+
+    /// Versions before this one did not record that someone had signed in.
+    @MainActor func testHubSessionRejectedAtLaunchAfterAnUpdateShowsNoSampleComputers() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: true)
+        app.terminate()
+        try await switchHub(to: "expired")
+        app.launchArguments = ["-beszel.has-signed-in.v1", "NO"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Sign in again"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["host-fixture-0"].waitForExistence(timeout: 5), "A rejected session must not turn into sample computers")
+        capture("mobile-hub-rejected-at-launch")
     }
 
     @MainActor func testHubAlertAppearsOpensItsComputerAndMovesToRecent() async throws {
@@ -865,7 +886,7 @@ final class DashboardMobileUITests: XCTestCase {
     /// keeps that between tests.
     @MainActor private func forgetAfterTest(_ app: XCUIApplication) {
         addTeardownBlock { @MainActor in
-            app.terminate(); app.launch()
+            app.terminate(); app.launchArguments = []; app.launch()
             if !app.buttons["host-fixture-0"].waitForExistence(timeout: 5) { self.disconnectAndForget(app) }
             app.terminate()
         }
