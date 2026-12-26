@@ -4467,6 +4467,282 @@
           }
         }
       }
+    },
+    "Up": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up"
+          }
+        }
+      }
+    },
+    "Down": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Down"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused"
+          }
+        }
+      }
+    },
+    "Pending": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
+          }
+        }
+      }
+    },
+    "Retry": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
+    "History range": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History range"
+          }
+        }
+      }
+    },
+    "1 hour": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hour"
+          }
+        }
+      }
+    },
+    "12 hours": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 hours"
+          }
+        }
+      }
+    },
+    "24 hours": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 hours"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 days"
+          }
+        }
+      }
+    },
+    "30 days": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days"
+          }
+        }
+      }
+    },
+    "1h": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1h"
+          }
+        }
+      }
+    },
+    "12h": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12h"
+          }
+        }
+      }
+    },
+    "24h": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24h"
+          }
+        }
+      }
+    },
+    "7d": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7d"
+          }
+        }
+      }
+    },
+    "30d": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30d"
+          }
+        }
+      }
+    },
+    "Peak %@ at %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peak %@ at %@"
+          }
+        }
+      }
+    },
+    "%@ could not be loaded. Still showing %@. %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ could not be loaded. Still showing %@. %@"
+          }
+        }
+      }
+    },
+    "This range could not be loaded.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This range could not be loaded."
+          }
+        }
+      }
+    },
+    "Last known values": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known values"
+          }
+        }
+      }
+    },
+    "%@ %@ \u00b7 CPU %@ \u00b7 RAM %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ \u00b7 CPU %@ \u00b7 RAM %@"
+          }
+        }
+      }
+    },
+    "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples."
+          }
+        }
+      }
+    },
+    "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

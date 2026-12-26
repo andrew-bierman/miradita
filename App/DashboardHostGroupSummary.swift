@@ -33,13 +33,13 @@ struct DashboardHostGroupSummary: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(host.name).font(.callout).lineLimit(1)
                     if compact {
-                        Text("\(host.status == "up" ? "Up" : "Down") · CPU \(MetricFormatting.percent(host.cpu, locale: locale)) · RAM \(MetricFormatting.percent(host.memory, locale: locale))")
+                        Text("\(Image(systemName: host.state.systemImage)) \(host.state.title(locale: locale)) · CPU \(MetricFormatting.percent(host.cpu, locale: locale)) · RAM \(MetricFormatting.percent(host.memory, locale: locale))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                             .lineLimit(1)
                     } else {
-                        Text(host.status == "up" ? "Up" : "Down").font(.caption).foregroundStyle(.secondary)
+                        Label(host.state.title(locale: locale), systemImage: host.state.systemImage).font(.caption).foregroundStyle(.secondary)
                         Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale))").font(.caption).monospacedDigit()
                         Text("RAM \(MetricFormatting.percent(host.memory, locale: locale))").font(.caption).monospacedDigit()
                     }

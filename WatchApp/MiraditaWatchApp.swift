@@ -28,7 +28,7 @@ private struct WatchDashboard: View {
                     } label: {
                         VStack(alignment: .leading) {
                             Text(host.name).font(.headline)
-                            Text(host.status == "up" ? "Up" : "Down • Last known values")
+                            Label(host.state == .up ? host.state.title() : "\(host.state.title()) • \(String(localized: "Last known values"))", systemImage: host.state.systemImage)
                             Text("CPU \(MetricFormatting.percent(host.cpu)) • RAM \(MetricFormatting.percent(host.memory))").font(.caption)
                             if host.isStale(at: Date()) { Text("Stale sample").font(.caption) }
                         }
@@ -64,7 +64,7 @@ private struct WatchHostDetail: View {
         List {
             if let host = store.hosts.first(where: { $0.id == hostID }) {
                 Section("Sample data") {
-                    Text(host.status == "up" ? "Up" : "Down • Last known values")
+                    Label(host.state == .up ? host.state.title() : "\(host.state.title()) • \(String(localized: "Last known values"))", systemImage: host.state.systemImage)
                     if host.isStale(at: Date()) { Text("Stale sample") }
                     if let date = host.sampledAt {
                         Text(date, format: .dateTime.hour().minute().second())

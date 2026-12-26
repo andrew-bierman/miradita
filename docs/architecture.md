@@ -6,7 +6,7 @@
 
 Adapters preserve supported data within explicit payload, pagination, inspection and history bounds. Selection controls presentation, not permission to silently discard retained fields. Typed values distinguish zero, null, unavailable, unsupported and stale/last-good state. Credential-like data is suppressed; arbitrary authenticated strings must not enter diagnostic exports.
 
-Direct Beszel sessions and Homepage requests are separate clients/acceptance paths. Loaded Beszel one-minute history is bounded; arbitrary historical ranges and unimplemented provider surfaces are not implied by chart choices. Homepage customapi/typed Beszel projections require matching configured bindings. Live Homepage settings extraction and full deployed layout/provider fidelity remain open. Native group/service order is not a claim that Homepage web columns, tabs, headers, links or refresh rules have been imported. Live Homarr remains disabled.
+Direct Beszel sessions and Homepage requests are separate clients/acceptance paths. Refreshes load at most 60 one-minute Beszel samples for each computer. Detailed metrics loads 12 hours, 24 hours, 7 days or 30 days on demand, from the hub's own averaged records; unimplemented provider surfaces are not implied by chart choices. Homepage customapi/typed Beszel projections require matching configured bindings. Live Homepage settings extraction and full deployed layout/provider fidelity remain open. Native group/service order is not a claim that Homepage web columns, tabs, headers, links or refresh rules have been imported. Live Homarr remains disabled.
 
 ## Source authorization
 

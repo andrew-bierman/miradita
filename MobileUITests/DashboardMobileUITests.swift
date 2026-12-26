@@ -595,6 +595,140 @@ final class DashboardMobileUITests: XCTestCase {
         capture("mobile-hub-history-failing")
     }
 
+    @MainActor func testHubPausedComputerIsNeverCalledDown() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        // Sized cards say the state in words. The next test finds another board and resets it.
+        let app = XCUIApplication()
+        app.launchArguments = ["--dashboard-json", #"{"version":1,"title":"Paused acceptance","columns":2,"cards":[{"id":"hosts","type":"hosts","size":"medium","binding":{"source":"beszel"}}]}"#,
+                               "--deployment-json", #"{"version":1,"sources":[]}"#]
+        app.launch()
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 15))
+        try signIn(to: app, remember: false)
+        try await switchHub(to: "paused")
+        refreshFromSettings(app)
+        let studio = app.buttons["host-hubstudio000001"]
+        let paused = expectation(for: NSPredicate(format: "label CONTAINS 'Paused'"), evaluatedWith: studio)
+        await fulfillment(of: [paused], timeout: 30)
+        // Whole words only: a symbol's spoken name may contain "down".
+        let words = studio.label.components(separatedBy: CharacterSet(charactersIn: ",•\n")).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        XCTAssertFalse(words.contains("down"), studio.label)
+        capture("mobile-hub-paused")
+    }
+
+    /// Opens a computer's detailed metrics from the dashboard.
+    @MainActor private func openDetails(of hostID: String, in app: XCUIApplication) {
+        let host = app.buttons["host-" + hostID]
+        for _ in 0..<18 where !host.isHittable { app.scrollViews.firstMatch.swipeDown() }
+        reveal(host, in: app); host.tap()
+        let detail = app.buttons["detailed-metrics"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        reveal(detail, in: app); detail.tap()
+        XCTAssertTrue(app.staticTexts["BESZEL DETAILS • Live source"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func chooseRange(_ title: String, in app: XCUIApplication) {
+        let picker = app.descendants(matching: .any).matching(identifier: "detail-range-picker").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        // A segment may be named by its short text or its spoken text.
+        let segment = picker.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", title, String(title.filter { !" ".contains($0) }.prefix { $0.isNumber }) + (title.hasSuffix("days") ? "d" : "h"))).firstMatch
+        XCTAssertTrue(segment.waitForExistence(timeout: 5), "No \(title) segment")
+        segment.tap()
+    }
+
+    @MainActor func testHubLongHistoryShowsWhenLastNightsPeakWas() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        openDetails(of: "hubserver000001", in: app)
+        var counts = try await hubState().counts
+        XCTAssertNil(counts["stats_20m_200"], "Longer history must load only when someone asks for it")
+
+        chooseRange("24 hours", in: app)
+        let peak = app.staticTexts["detail-chart-peak"]
+        let shown = expectation(for: NSPredicate { _, _ in
+            // Times may use a narrow no-break space before AM.
+            peak.exists && peak.label.components(separatedBy: .whitespaces).joined(separator: " ") == "Peak 91% at 3:12 AM"
+        }, evaluatedWith: nil)
+        await fulfillment(of: [shown], timeout: 20)
+        counts = try await hubState().counts
+        XCTAssertEqual(counts["stats_20m_200"], 1)
+        capture("mobile-hub-24-hours")
+
+        let picker = app.buttons["detail-metric-picker"]
+        picker.tap()
+        app.buttons["Memory utilization"].firstMatch.tap()
+        let title = app.staticTexts["detail-selected-metric"]
+        XCTAssertTrue(title.wait(for: \.label, toEqual: "Memory utilization", timeout: 5))
+        chooseRange("7 days", in: app)
+        XCTAssertTrue(peak.waitForExistence(timeout: 10))
+        let averaged = expectation(for: NSPredicate { _, _ in peak.exists && peak.label.hasPrefix("Peak 52% at ") }, evaluatedWith: nil)
+        await fulfillment(of: [averaged], timeout: 20)
+        XCTAssertEqual(title.label, "Memory utilization", "Changing range must keep the chosen metric")
+        counts = try await hubState().counts
+        XCTAssertEqual(counts["stats_120m_200"], 1)
+        capture("mobile-hub-7-days")
+    }
+
+    @MainActor func testHubFailedRangeKeepsChartAndRetries() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        openDetails(of: "hubstudio000001", in: app)
+        chooseRange("24 hours", in: app)
+        let averaged = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Each point is an average")).firstMatch
+        XCTAssertTrue(averaged.waitForExistence(timeout: 20))
+
+        try await switchHub(to: "history-failing")
+        chooseRange("30 days", in: app)
+        let error = app.descendants(matching: .any).matching(identifier: "detail-range-error").firstMatch
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        XCTAssertTrue(error.label.contains("30 days could not be loaded. Still showing 24 hours."), error.label)
+        XCTAssertTrue(app.staticTexts["detail-chart-peak"].exists, "A failure must keep the previous chart")
+        capture("mobile-hub-range-failed")
+
+        try await switchHub(to: "healthy")
+        let retry = app.buttons["detail-range-retry"]
+        reveal(retry, in: app); retry.tap()
+        XCTAssertTrue(error.wait(for: \.exists, toEqual: false, timeout: 20), "Retry must load the range")
+        // The message also goes away while the retry runs, so wait for the hub's answer.
+        var counts = try await hubState().counts
+        for _ in 0..<20 where counts["stats_480m_200"] == nil {
+            try await Task.sleep(for: .milliseconds(500))
+            counts = try await hubState().counts
+        }
+        XCTAssertGreaterThan(counts["stats_480m_500", default: 0], 0)
+        XCTAssertGreaterThan(counts["stats_480m_200", default: 0], 0)
+        XCTAssertTrue(app.staticTexts["detail-chart-peak"].waitForExistence(timeout: 10))
+        XCTAssertFalse(error.exists, "The retried range must stay loaded")
+    }
+
+    @MainActor func testRangePickerAccessibilityAtLargestTextAndRightToLeft() throws {
+        continueAfterFailure = false
+        let standard = launchStandardBoard()
+        standard.terminate()
+        for arguments in [["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+                          ["--preview-rtl", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]] {
+            let app = XCUIApplication()
+            app.launchArguments = arguments
+            app.launch()
+            let host = app.buttons["host-fixture-0"]
+            XCTAssertTrue(host.waitForExistence(timeout: 10))
+            reveal(host, in: app); host.tap()
+            let detail = app.buttons["detailed-metrics"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 5))
+            reveal(detail, in: app); detail.tap()
+            let picker = app.descendants(matching: .any).matching(identifier: "detail-range-picker").firstMatch
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            reveal(picker, in: app)
+            capture("mobile-range-picker-accessibility")
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .textClipped])
+            app.terminate()
+        }
+    }
+
     private static let hubEmail = "hub-e2e@example.invalid"
 
     private struct HubState: Decodable {

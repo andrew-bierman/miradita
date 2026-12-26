@@ -149,8 +149,9 @@ struct DashboardHostSummary: View {
                 Spacer(minLength: 4)
                 if size != .small {
                     StatusBadgePill(
-                        text: stale ? String(localized: "Last known sample", locale: locale) : host.status == "up" ? String(localized: "Up", locale: locale) : String(localized: "Down", locale: locale),
-                        tint: stale || host.status != "up" ? .orange : .green
+                        text: stale && host.state == .up ? String(localized: "Last known sample", locale: locale) : host.state.title(locale: locale),
+                        systemImage: stale && host.state == .up ? "clock.badge.exclamationmark" : host.state.systemImage,
+                        tint: stale || host.state != .up ? .orange : .green
                     )
                 }
             }
@@ -159,7 +160,9 @@ struct DashboardHostSummary: View {
             if size == .small || isDemo {
                 HStack {
                     if size == .small {
-                        Text(stale ? "Last known sample" : host.status == "up" ? "Up" : "Down").foregroundStyle(stale ? .orange : .secondary)
+                        Label(stale && host.state == .up ? String(localized: "Last known sample", locale: locale) : host.state.title(locale: locale),
+                              systemImage: stale && host.state == .up ? "clock.badge.exclamationmark" : host.state.systemImage)
+                            .foregroundStyle(stale || host.state != .up ? .orange : .secondary)
                     }
                     if isDemo { Text("DEMO DATA").foregroundStyle(.secondary) }
                 }.font(.caption2)
