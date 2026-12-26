@@ -10,6 +10,8 @@ import Observation
     public private(set) var isDemo = true
     public private(set) var generation = 0
     public private(set) var alerts: [HubAlert] = []
+    /// False until this provider's alerts have been read once. The computers arrive first.
+    public private(set) var alertsLoaded = false
     /// True when the latest alert read failed, so `alerts` is what the app knew before.
     public private(set) var alertsUnavailable = false
     /// When the current provider took over. Sample data is as old as this, however long it stays on screen.
@@ -30,6 +32,7 @@ import Observation
         lastSuccess = nil
         needsSignIn = false
         alerts = []
+        alertsLoaded = false
         alertsUnavailable = false
         startedAt = Date()
     }
@@ -82,7 +85,7 @@ import Observation
     private func refreshAlerts(from provider: any DashboardProvider, generation requested: Int, sequence: Int) async {
         let loaded = try? await provider.alerts()
         guard generation == requested, refreshSequence == sequence, !Task.isCancelled else { return }
-        if let loaded { alerts = loaded }
+        if let loaded { alerts = loaded; alertsLoaded = true }
         alertsUnavailable = loaded == nil
     }
     public func poll() async {

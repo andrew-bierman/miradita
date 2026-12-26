@@ -33,6 +33,7 @@ final class AttentionTests: XCTestCase {
             .init(hosts: [], hostsLoaded: false),
             .init(hosts: [host("a")], hostsInterrupted: true),
             .init(hosts: [host("a")], alertsUnavailable: true),
+            .init(hosts: [host("a")], alertsLoaded: false),
             .init(hosts: [host("a", "pending")]),
             .init(hosts: [host("a", "new-state")]),
             .init(hosts: [], sources: [AttentionSource(id: "s", title: "S", snapshot: nil)]),
@@ -106,6 +107,52 @@ final class AttentionTests: XCTestCase {
             XCTAssertEqual(report.active.count, count, scenario.rawValue)
             XCTAssertTrue(report.gaps.isEmpty)
         }
+    }
+
+    func testSourceThatNeedsSignInAndLastKnownChecksAreMarked() {
+        let checks = WidgetValue.health([.init(id: "c", title: "Array", detail: "", state: .critical)])
+        let report = Attention.evaluate(.init(hosts: [], sources: [source("s", checks, issue: .authentication), source("old", checks, age: 900)]), now: now)
+        XCTAssertEqual(Set(report.active.map(\.id)), ["source-s", "source-s-c", "source-old-c"])
+        XCTAssertEqual(report.active.first { $0.id == "source-s" }?.reason, .sourceSignIn)
+        XCTAssertTrue(report.active.filter { $0.id != "source-s" }.allSatisfy(\.isLastKnown))
+        XCTAssertEqual(report.gaps.map(\.cause), [.unreachable, .old])
+    }
+    func testStatusAlertFromAnEarlierReadIsLastKnown() {
+        let report = Attention.evaluate(.init(hosts: [host("a")], alerts: [alert("s", on: "a", "Status")], alertsUnavailable: true), now: now)
+        XCTAssertEqual(report.active.map(\.isLastKnown), [true])
+    }
+
+    private actor GatedAlerts: DashboardProvider {
+        private var waiting: CheckedContinuation<Void, Never>?
+        var isWaiting: Bool { waiting != nil }
+        func answer() { waiting?.resume(); waiting = nil }
+        func fetch() async throws -> [HostSnapshot] { try await FixtureProvider(now: Date()).fetch() }
+        func alerts() async throws -> [HubAlert] {
+            await withCheckedContinuation { waiting = $0 }
+            return [HubAlert(id: "x", hostID: "fixture-0", name: "CPU", value: 90, startedAt: nil, isActive: true)]
+        }
+    }
+    @MainActor func testComputersAloneNeverReadAllClearAndLateAlertsOfAnotherAccountAreDropped() async {
+        let provider = GatedAlerts(), store = DashboardStore()
+        func report() -> AttentionReport {
+            Attention.evaluate(.init(hosts: store.hosts, hostsLoaded: store.lastSuccess != nil, alerts: store.alerts,
+                                     alertsLoaded: store.alertsLoaded, alertsUnavailable: store.alertsUnavailable), now: Date())
+        }
+        store.use(provider, demo: false)
+        let first = Task { await store.refresh() }
+        while !(await provider.isWaiting) { await Task.yield() }
+        XCTAssertEqual(store.hosts.count, 2)
+        XCTAssertFalse(report().isAllClear, "The alerts have not been read yet")
+        XCTAssertEqual(report().gaps.map(\.cause), [.notLoaded])
+        await provider.answer(); await first.value
+        XCTAssertEqual(report().active.map(\.id), ["alert-x"]); XCTAssertTrue(report().gaps.isEmpty)
+
+        let second = Task { await store.refresh() }
+        while !(await provider.isWaiting) { await Task.yield() }
+        store.use(FixtureProvider(scenario: .empty), demo: false)
+        await provider.answer(); await second.value
+        XCTAssertTrue(store.alerts.isEmpty, "Another account must show none of the old alerts")
+        XCTAssertFalse(store.alertsLoaded)
     }
 
     private actor AlertProvider: DashboardProvider {

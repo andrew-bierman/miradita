@@ -584,13 +584,16 @@ struct DashboardView: View {
     }
     private var attentionList: some View { AttentionView(report: { attentionReport(at: $0) }, store: store) }
     private func attentionReport(at now: Date) -> AttentionReport {
-        Attention.evaluate(AttentionInput(
+        // Only sources that a card shows are read, so only those can be judged.
+        let shown = Set(liveSources.map(\.id))
+        return Attention.evaluate(AttentionInput(
             hosts: store.hosts,
             hostsLoaded: store.lastSuccess != nil,
             hostsInterrupted: store.error != nil,
             alerts: store.alerts,
+            alertsLoaded: store.alertsLoaded,
             alertsUnavailable: store.alertsUnavailable,
-            sources: policy.allows(.homepage) ? deployment.configuration.sources.map {
+            sources: policy.allows(.homepage) ? deployment.configuration.sources.filter { shown.contains($0.id) }.map {
                 AttentionSource(id: $0.id, title: $0.title, snapshot: operational.snapshots[$0.id])
             } : [],
             hostsAsOf: store.isDemo ? store.startedAt : nil
@@ -695,10 +698,11 @@ struct DashboardView: View {
             selectedServer = try? ServerAddress(identity.origin.absoluteString)
             savedServerOrigin = identity.origin.absoluteString
         }
-        if session.client != nil { hasSignedIn = true }
+        // A rejected saved session also proves an earlier sign-in, from before this was recorded.
+        if session.client != nil || session.ending == .expired { hasSignedIn = true }
         else if session.ending == .forgotten { hasSignedIn = false }
         if let client = session.client { store.use(client, demo: false) }
-        else if hasSignedIn || session.canRetryRestore { store.requireSignIn() }
+        else if hasSignedIn || session.ending == .expired || session.canRetryRestore { store.requireSignIn() }
         else { useDemo() }
     }
     private func isMissingSource(_ cardID: String) -> Bool { configuration.ownedLayout.ownership.missingSourceCards[cardID] != nil }

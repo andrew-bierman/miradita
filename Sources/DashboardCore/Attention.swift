@@ -115,15 +115,16 @@ public struct AttentionInput: Sendable {
     /// True while the hub cannot be read, so every computer is last known.
     public var hostsInterrupted: Bool
     public var alerts: [HubAlert]
+    public var alertsLoaded: Bool
     public var alertsUnavailable: Bool
     public var sources: [AttentionSource]
     /// Set for sample computers, which are judged at this time so that they never grow old.
     public var hostsAsOf: Date?
     public init(hosts: [HostSnapshot], hostsLoaded: Bool = true, hostsInterrupted: Bool = false,
-                alerts: [HubAlert] = [], alertsUnavailable: Bool = false,
+                alerts: [HubAlert] = [], alertsLoaded: Bool = true, alertsUnavailable: Bool = false,
                 sources: [AttentionSource] = [], hostsAsOf: Date? = nil) {
         self.hosts = hosts; self.hostsLoaded = hostsLoaded; self.hostsInterrupted = hostsInterrupted
-        self.alerts = alerts; self.alertsUnavailable = alertsUnavailable; self.sources = sources; self.hostsAsOf = hostsAsOf
+        self.alerts = alerts; self.alertsLoaded = alertsLoaded; self.alertsUnavailable = alertsUnavailable; self.sources = sources; self.hostsAsOf = hostsAsOf
     }
 }
 
@@ -148,6 +149,7 @@ public enum Attention {
         if input.hostsInterrupted { gaps.append(.init(id: "computers", subject: .computers, cause: .unreachable)) }
         else if !input.hostsLoaded { gaps.append(.init(id: "computers", subject: .computers, cause: .notLoaded)) }
         if input.alertsUnavailable { gaps.append(.init(id: "alerts", subject: .alerts, cause: .unreachable)) }
+        else if !input.alertsLoaded { gaps.append(.init(id: "alerts", subject: .alerts, cause: .notLoaded)) }
 
         // Beszel's Status alert and a computer that is down are the same problem.
         var statusAlerts: [String: HubAlert] = [:]
