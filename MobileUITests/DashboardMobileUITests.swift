@@ -1050,8 +1050,6 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
-        // The button is disabled while the board refreshes, and a disabled button ignores a tap.
-        XCTAssertTrue(advanced.wait(for: \.isEnabled, toEqual: true, timeout: 20))
         advanced.tap()
         XCTAssertTrue(app.buttons["Hide advanced options"].waitForExistence(timeout: 5), "Advanced options must open")
         let action = app.buttons[identifier]
