@@ -49,6 +49,8 @@ COMPUTERS = (
     {"id": "hubtravel000001", "name": "Hub Travel", "cpu": 12.0, "mp": 28.0, "dp": 74.0},
 )
 AFFECTED = COMPUTERS[1]["id"]
+# The affected computer's reading while its history fails, so a new value beside an old chart is visible.
+FAILING_CPU = 63.0
 
 
 def wire_date(date):
@@ -73,10 +75,11 @@ def system_rows(scenario, now):
         status, updated = "up", now
         if computer["id"] == AFFECTED and scenario in ("down", "paused"):
             status, updated = scenario, now - timedelta(minutes=10)
+        cpu = FAILING_CPU if computer["id"] == AFFECTED and scenario == "history-failing" else computer["cpu"]
         rows.append({
             "id": computer["id"], "name": computer["name"], "status": status,
             "created": wire_date(now - timedelta(days=90)), "updated": wire_date(updated),
-            "info": {"cpu": computer["cpu"], "mp": computer["mp"], "dp": computer["dp"],
+            "info": {"cpu": cpu, "mp": computer["mp"], "dp": computer["dp"],
                      "bb": 2048, "u": 172_800, "v": "0.21.0", "la": [0.8, 0.6, 0.4]},
         })
     return rows

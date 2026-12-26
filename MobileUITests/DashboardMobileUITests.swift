@@ -523,6 +523,76 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(server.label.contains("STALE • Last known"))
     }
 
+    @MainActor func testHubExpiredSessionAsksToSignInAgainAndRecovers() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: true)
+        addTeardownBlock { @MainActor in
+            if app.buttons["host-hubserver000001"].waitForExistence(timeout: 5) { self.disconnectAndForget(app) }
+            app.terminate()
+        }
+        // The hub now answers lists with 200 and no items, exactly like an account with no computers.
+        try await switchHub(to: "expired")
+        refreshFromSettings(app)
+        let expired = app.staticTexts["session-error"]
+        XCTAssertTrue(expired.waitForExistence(timeout: 30))
+        XCTAssertTrue(expired.label.contains("expired or was revoked"), expired.label)
+        XCTAssertFalse(app.staticTexts["No hosts visible"].exists, "An expired session must not look like an empty account")
+        let rejected = try await hubState().counts
+        XCTAssertGreaterThan(rejected["refresh_401", default: 0], 0)
+        capture("mobile-hub-expired")
+
+        app.terminate(); app.launch()
+        XCTAssertFalse(app.buttons["host-hubserver000001"].waitForExistence(timeout: 10), "A rejected session must not restore")
+        try signIn(to: app, remember: true)
+        XCTAssertFalse(expired.exists)
+        XCTAssertTrue(app.buttons["host-hubserver000001"].label.contains("37%"))
+    }
+
+    @MainActor func testHubAccountWithoutComputersStaysSignedIn() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        try await switchHub(to: "empty")
+        refreshFromSettings(app)
+        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["session-error"].exists)
+        let counts = try await hubState().counts
+        XCTAssertGreaterThan(counts["refresh_200", default: 0], 0, "The hub must confirm the session before the app says there are no computers")
+        try await switchHub(to: "healthy")
+        refreshFromSettings(app)
+        XCTAssertTrue(app.buttons["host-hubserver000001"].waitForExistence(timeout: 30), "The same session must recover")
+    }
+
+    @MainActor func testHubOneFailedHistoryKeepsReadingsAndOldChart() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        let studio = app.buttons["host-hubstudio000001"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 20))
+        XCTAssertTrue(studio.label.contains("24%"), studio.label)
+
+        try await switchHub(to: "history-failing")
+        refreshFromSettings(app)
+        let updated = expectation(for: NSPredicate(format: "label CONTAINS '63%'"), evaluatedWith: studio)
+        await fulfillment(of: [updated], timeout: 30)
+        XCTAssertFalse(studio.label.contains("STALE • Last known"), "A fresh reading must not be marked stale")
+        XCTAssertFalse(app.staticTexts["Showing last known values — connection interrupted"].exists)
+        let server = app.buttons["host-hubserver000001"]
+        XCTAssertTrue(server.label.contains("37%"))
+        XCTAssertFalse(server.label.contains("STALE • Last known"))
+
+        reveal(studio, in: app); studio.tap()
+        let notice = app.descendants(matching: .any).matching(identifier: "history-unavailable").firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertTrue(notice.label.contains("last loaded samples"), notice.label)
+        XCTAssertFalse(app.staticTexts["No history available"].exists, "The earlier chart must stay")
+        capture("mobile-hub-history-failing")
+    }
+
     private static let hubEmail = "hub-e2e@example.invalid"
 
     private struct HubState: Decodable {
@@ -547,6 +617,7 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func switchHub(to scenario: String) async throws { try await hubControl("scenario?name=" + scenario) }
     @MainActor private func hubState() async throws -> HubState { try await hubControl("state", method: "GET") }
 
+    /// Types every value like a person would, then presses Connect.
     /// The app keeps the last server address, so replace the one an earlier test typed.
     @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
         let previous = server.value as? String ?? ""
@@ -558,7 +629,6 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertEqual(server.value as? String, address)
     }
 
-    /// Types every value like a person would, then presses Connect.
     @MainActor private func submitSignIn(to app: XCUIApplication, password: String, remember: Bool) throws {
         let origin = try hubOrigin()
         openSettings(app)
