@@ -454,7 +454,8 @@ final class DashboardMobileUITests: XCTestCase {
         try await resetHub()
         let app = launchStandardBoard()
         try submitSignIn(to: app, password: "synthetic-wrong-password", remember: false)
-        reveal(app.staticTexts["The server rejected sign-in. Check your existing Beszel email and password."], in: app)
+        // The dashboard behind the sheets repeats this message, so look only in the form.
+        reveal(app.collectionViews.staticTexts["The server rejected sign-in. Check your existing Beszel email and password."], in: app)
         capture("mobile-hub-rejected")
         XCTAssertTrue(app.navigationBars["Connect to Beszel"].exists, "The form must stay open for correction")
         let email = app.textFields["Beszel account email"]
@@ -946,7 +947,10 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
+        // The button is disabled while the board refreshes, and a disabled button ignores a tap.
+        XCTAssertTrue(advanced.wait(for: \.isEnabled, toEqual: true, timeout: 20))
         advanced.tap()
+        XCTAssertTrue(app.buttons["Hide advanced options"].waitForExistence(timeout: 5), "Advanced options must open")
         let action = app.buttons[identifier]
         reveal(action, in: app)
         action.tap()
@@ -1000,7 +1004,8 @@ final class DashboardMobileUITests: XCTestCase {
             dragContentUp(in: app)
         }
         capture("mobile-reveal-failure")
-        XCTFail("Could not reveal \(element)")
+        // The log is the only evidence a hosted run keeps. It holds synthetic data only.
+        XCTFail("Could not reveal \(element)\n\(app.debugDescription)")
     }
 
     @MainActor private func dragContentUp(in app: XCUIApplication) {
