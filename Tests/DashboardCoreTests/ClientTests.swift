@@ -278,6 +278,8 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(after.map(\.cpu), [20, 20, 20])
         XCTAssertEqual(after.map(\.historyUnavailable), [false, true, false])
         XCTAssertEqual(after.map { $0.history.map(\.cpu) }, [[20], [10], [20]])
+        XCTAssertNotNil(before[1].metrics)
+        XCTAssertNil(after[1].metrics, "Detailed readings from an old sample must not look current")
         XCTAssertEqual(after[1].sampledAt, PBDate.parse("2026-10-15 12:05:00.000Z"), "A fresh reading must not look as old as its chart")
         let stillFailing = try await client.fetch()
         XCTAssertEqual(stillFailing[1].history.map(\.cpu), [10], "The old chart stays for as long as its history fails")

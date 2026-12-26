@@ -121,9 +121,10 @@ public actor BeszelClient: DashboardProvider {
             let loaded = histories[record.id]
             let history = loaded ?? lastHistory[record.id] ?? []
             if loaded != nil || !history.isEmpty { kept[record.id] = history }
-            // Older samples must not make fresh readings from the systems list look stale.
+            // Older samples must not make fresh readings from the systems list look stale, and their
+            // detailed readings must not look current.
             let sampledAt = (loaded == nil ? nil : history.last?.date) ?? record.updated.flatMap(PBDate.parse)
-            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: history.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil))
+            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: loaded?.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil))
         }
         lastHistory = kept
         return hosts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
