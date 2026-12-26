@@ -51,6 +51,9 @@ class Handler(BaseHTTPRequestHandler):
         print(json.dumps({'route': route, 'status': status, 'count': self.server.counts[route + '_' + str(status)]}), flush=True)
 
     def do_POST(self):
+        if urlsplit(self.path).path == '/api/collections/users/auth-refresh':
+            valid = self.headers.get('Authorization') == TOKEN
+            self.reply(200 if valid else 401, payload('auth') if valid else {}, 'refresh'); return
         if urlsplit(self.path).path != '/api/collections/users/auth-with-password':
             self.reply(404, {}, 'unknown'); return
         try:
