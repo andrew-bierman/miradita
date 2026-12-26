@@ -233,6 +233,7 @@ struct ConfigurationView: View {
             #endif
         }
         .formStyle(.grouped)
+        .configurationReadableWidth()
         .editorTitle(String(localized: "Dashboard setup", locale: locale))
         #if os(tvOS)
         .background(.background)
@@ -351,6 +352,18 @@ struct ConfigurationView: View {
     }
 }
 
+private extension View {
+    /// Long-form setup content keeps a readable measure on iPad and iPhone Duo
+    /// instead of stretching edge to edge; tvOS keeps its 10-foot full width.
+    @ViewBuilder func configurationReadableWidth() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        frame(maxWidth: 720)
+        #endif
+    }
+}
+
 struct DeploymentView: View {
     let store: DeploymentStore
     let connections: SourceConnectionCoordinator
@@ -446,6 +459,7 @@ struct DeploymentView: View {
             #endif
         }
         .formStyle(.grouped)
+        .configurationReadableWidth()
         .editorTitle(String(localized: "Source configuration"))
         #if !os(tvOS)
         .toolbar {
@@ -530,6 +544,7 @@ private struct BoardImportReportView: View {
             #endif
         }
         .foregroundStyle(.primary)
+        .configurationReadableWidth()
         .editorTitle(String(localized: "Import coverage"))
         #if !os(tvOS)
         .toolbar {
