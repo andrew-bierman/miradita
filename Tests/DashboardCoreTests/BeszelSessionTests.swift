@@ -178,7 +178,7 @@ private final class RequestCounter: @unchecked Sendable {
         SessionStub.set { _ in
             started.fulfill()
             guard release.wait(timeout: .now() + 5) == .success else { throw URLError(.timedOut) }
-            return (200, #"{"items":[],"totalPages":0}"#)
+            return (200, #"{"token":"late-token","record":{"id":"account-a"}}"#)
         }
         let relaunched = coordinator(storage)
         let pending = Task { await relaunched.restore() }
@@ -187,6 +187,7 @@ private final class RequestCounter: @unchecked Sendable {
         release.signal(); await pending.value
         XCTAssertNil(relaunched.client); XCTAssertNil(relaunched.identity)
         XCTAssertNil(try storage.loadSelected()); XCTAssertNil(relaunched.error)
+        XCTAssertEqual(storage.saves, 1, "Only the sign-in may have saved")
     }
     func testReplacementUsesNewAccountAndLateOldClientDisposalDoesNotForgetIt() async throws {
         success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
@@ -244,6 +245,20 @@ private final class RequestCounter: @unchecked Sendable {
         XCTAssertEqual(renewals.count, 2)
         XCTAssertEqual(try storage.loadSelected()?.token, "renewed-2")
         XCTAssertNil(session.error)
+    }
+    func testSessionRestoredOfflineRenewsAndSavesOnceTheHubAnswers() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        await coordinator(storage, now: clock.now).signIn(server: server, email: "fixture", password: "synthetic")
+        SessionStub.set { _ in throw URLError(.notConnectedToInternet) }
+        let session = coordinator(storage, now: clock.now)
+        await session.restore()
+        XCTAssertNotNil(session.client); XCTAssertNotNil(session.error)
+        XCTAssertEqual(try storage.loadSelected()?.token, "signed-in")
+        hub(renewals: renewals)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertNil(session.error)
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-1")
     }
     func testRenewalWithoutRememberWritesNothing() async throws {
         let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()

@@ -279,6 +279,8 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(after.map(\.historyUnavailable), [false, true, false])
         XCTAssertEqual(after.map { $0.history.map(\.cpu) }, [[20], [10], [20]])
         XCTAssertEqual(after[1].sampledAt, PBDate.parse("2026-10-15 12:05:00.000Z"), "A fresh reading must not look as old as its chart")
+        let stillFailing = try await client.fetch()
+        XCTAssertEqual(stillFailing[1].history.map(\.cpu), [10], "The old chart stays for as long as its history fails")
         threeComputers(cpu: 30) { _ in 200 }
         let recovered = try await client.fetch()
         XCTAssertFalse(recovered.contains { $0.historyUnavailable })
@@ -292,6 +294,14 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(hosts[2].cpu, 10)
         XCTAssertTrue(hosts[2].historyUnavailable)
         XCTAssertTrue(hosts[2].history.isEmpty)
+    }
+    func testMoreComputersThanRequestsAtOnceAllLoad() async throws {
+        let client = makeClient(), ids = (10...24).map { "host\($0)" }
+        threeComputers(cpu: 10, ids: ids) { _ in 200 }
+        try await client.signIn(email: "fixture", password: "fixture")
+        let hosts = try await client.fetch()
+        XCTAssertEqual(hosts.map(\.id), ids)
+        XCTAssertFalse(hosts.contains { $0.historyUnavailable || $0.history.isEmpty })
     }
     func testEveryHistoryFailingFailsTheRefresh() async throws {
         let client = makeClient()
