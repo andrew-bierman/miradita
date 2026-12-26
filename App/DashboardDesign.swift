@@ -207,7 +207,7 @@ struct DashboardFoldMetrics: Equatable, Sendable {
             let divisions = proxy.reservedRegions(kind: .division, options: .includeInactive)
             guard let region = divisions.first(where: { region in
                 let frame = region.frame
-                return frame.height > frame.width || frame.width == 0
+                return frame.height > frame.width
             }) else { return }
             hasDivision = true
             let frame = region.frame
@@ -229,6 +229,7 @@ struct DashboardFoldMetrics: Equatable, Sendable {
 /// camera/fold insets are respected and no card crosses the hinge.
 struct DashboardReflowLayout: Layout {
     var spacing: CGFloat
+    var minimumCardWidth: CGFloat = 320
     var fold: DashboardFoldMetrics = DashboardFoldMetrics()
     var direction: LayoutDirection = .leftToRight
 
@@ -271,16 +272,21 @@ struct DashboardReflowLayout: Layout {
                 let rightStart = max(min(resolvedWidth - clampedRightMargin, rightEdge + gutter / 2), 0)
                 let leftWidth = leftEnd - clampedLeftMargin
                 let rightWidth = resolvedWidth - clampedRightMargin - rightStart
-                if leftWidth >= 1, rightWidth >= 1 {
+                if leftWidth >= minimumCardWidth, rightWidth >= minimumCardWidth {
                     let fullX = min(clampedLeftMargin, rightStart)
                     let fullWidth = max(leftEnd, resolvedWidth - clampedRightMargin) - fullX
                     return Metrics(leftX: clampedLeftMargin, leftWidth: leftWidth,
                                    rightX: rightStart, rightWidth: rightWidth,
                                    fullX: fullX, fullWidth: fullWidth, columns: 2)
                 }
+                // A fold with sides too narrow for readable cards keeps one
+                // column inside the region margins instead of straddling the fold.
+                let singleWidth = max(0, resolvedWidth - clampedLeftMargin - clampedRightMargin)
+                return Metrics(leftX: clampedLeftMargin, leftWidth: singleWidth, rightX: clampedLeftMargin,
+                               rightWidth: 0, fullX: clampedLeftMargin, fullWidth: singleWidth, columns: 1)
             }
         }
-        guard resolvedWidth >= 320 + gap else {
+        guard resolvedWidth >= 2 * minimumCardWidth + gap else {
             return Metrics(leftX: 0, leftWidth: resolvedWidth, rightX: 0, rightWidth: 0,
                            fullX: 0, fullWidth: resolvedWidth, columns: 1)
         }

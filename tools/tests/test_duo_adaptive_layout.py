@@ -32,6 +32,7 @@ class SharedReflowLayoutTests(unittest.TestCase):
         self.assertIn("region.margins", design)
         # Inactive divisions anchor the split; only an active fold widens the gutter.
         self.assertRegex(design, r"let\s+gutter\s*=\s*fold\.isActive\s*\?\s*gap\s*:\s*0")
+        self.assertRegex(design, r"guard\s+resolvedWidth\s*>=\s*2\s*\*\s*minimumCardWidth\s*\+\s*gap")
         self.assertRegex(design, r"direction\s*==\s*\.rightToLeft\s*\?\s*resolvedWidth\s*-\s*trailing\s*:\s*leading")
         self.assertRegex(design, r"direction\s*==\s*\.rightToLeft\s*\?\s*fold\.trailingMargin\s*:\s*fold\.leadingMargin")
 
