@@ -93,6 +93,15 @@ def start_fixture(script_path, scratch, log_name, extra_args=()):
     raise SystemExit(f"Fixture server {script_path.name} did not report its origin (exit={server.poll()}): {log.read_text().strip()}")
 
 
+def run_iOS_tests(root, scratch, device, platform, dry_run=False):
+    # The signed-in journeys use a loopback-only hub that follows PocketBase's rules.
+    environment = None
+    if not dry_run:
+        origin = start_fixture(root / "scripts/fixtures/beszel_hub.py", scratch, "hub-fixture.log")
+        environment = {"TEST_RUNNER_MIRADITA_HUB_ORIGIN": origin}
+    run_tests(root, scratch, device, platform, fixture_env=environment, dry_run=dry_run)
+
+
 def run_tvOS_fixtures(root, scratch, device, platform, dry_run=False):
     # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
     session_origin = start_fixture(root / "tools/test-beszel-session-server.py", scratch, "session-fixture.log", ("--duration", "1800"))
@@ -110,6 +119,14 @@ def run_tvOS_fixtures(root, scratch, device, platform, dry_run=False):
         fixture_env={"TEST_RUNNER_MIRADITA_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_FLOW_FIXTURE_ORIGIN": flow_origin},
         result_name="flow.xcresult", dry_run=dry_run,
     )
+
+
+def run_simulator_journeys(root, scratch, device, platform, dry_run=False):
+    if platform == "iOS":
+        run_iOS_tests(root, scratch, device, platform, dry_run=dry_run)
+        return
+    run_tests(root, scratch, device, platform, dry_run=dry_run)
+    run_tvOS_fixtures(root, scratch, device, platform, dry_run=dry_run)
 
 
 def interrupt(signum, frame):
@@ -138,15 +155,13 @@ for platform in ([args.platform] if args.platform else PLATFORMS):
             continue
         if args.dry_run:
             device = f"<{SIMULATOR_DEVICES[platform]} UDID>"
-            run_tests(root, scratch, device, platform, dry_run=True)
-            if platform == "tvOS":
-                try:
-                    run_tvOS_fixtures(root, scratch, device, platform, dry_run=True)
-                finally:
-                    for server in fixtures:
-                        server.terminate()
-                        server.wait()
-                    fixtures.clear()
+            try:
+                run_simulator_journeys(root, scratch, device, platform, dry_run=True)
+            finally:
+                for server in fixtures:
+                    server.terminate()
+                    server.wait()
+                fixtures.clear()
             continue
         device = subprocess.check_output([
             "xcrun", "simctl", "create", "Miradita-E2E", f"com.apple.CoreSimulator.SimDeviceType.{SIMULATOR_DEVICES[platform]}",
@@ -154,9 +169,7 @@ for platform in ([args.platform] if args.platform else PLATFORMS):
         try:
             # A still-booting simulator can reject the first app launch ("unknown to FrontBoard").
             subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, stdout=subprocess.DEVNULL, timeout=300)
-            run_tests(root, scratch, device, platform)
-            if platform == "tvOS":
-                run_tvOS_fixtures(root, scratch, device, platform)
+            run_simulator_journeys(root, scratch, device, platform)
         finally:
             for server in fixtures:
                 server.terminate()
