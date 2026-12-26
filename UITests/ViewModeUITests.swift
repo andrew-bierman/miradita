@@ -426,6 +426,37 @@ final class ViewModeUITests: XCTestCase {
         #endif
     }
 
+    @MainActor func testAttentionStripIsPassiveInViewAndOpensItsComputerInEdit() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--release-capabilities", "--demo-scene", "Host down", "--dashboard-json", #"{"version":1,"title":"Attention acceptance","columns":2,"cards":[{"id":"hosts","type":"hosts","binding":{"source":"beszel"}}]}"#, "--deployment-json", #"{"version":1,"sources":[]}"#, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let strip = app.descendants(matching: .any).matching(identifier: "attention-strip").firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 15))
+        XCTAssertTrue(strip.label.contains("Needs attention: 1") && strip.label.contains("Workstation"), strip.label)
+        assertCleanView(app)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists, "View must have no focused button")
+        capture(app, "Synthetic attention strip in View")
+
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["dashboard-edit-done"].waitForExistence(timeout: 5))
+        try select(app.buttons["attention-strip"])
+        let row = app.descendants(matching: .any).matching(identifier: "attention-host-fixture-1").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Critical") && row.label.contains("Down"), row.label)
+        capture(app, "Synthetic attention list")
+        try select(row)
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["attention-strip"].waitForExistence(timeout: 5))
+        #else
+        throw XCTSkip("Disposable simulator only")
+        #endif
+    }
+
     @MainActor func testCandidateLightDarkAccessibilityAndSettings() throws {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false

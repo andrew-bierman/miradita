@@ -57,7 +57,7 @@ jobs:
       # One platform's failure must not hide the others' results.
       fail-fast: false
       matrix:
-        platform: [iOS, tvOS, macOS]
+        platform: [iOS, tvOS, macOS, watchOS]
     runs-on: macos-26
     timeout-minutes: 75
     env:

@@ -21,6 +21,7 @@ On December 15, 2026, the engineering baseline was [38fb5db](https://github.com/
 
 ## Later work
 
+- Decide whether iPhone and Mac may use plain HTTP to a DNS name such as `http://beszel.lan`. They allow local networking only, and the app now says which addresses work. Apple TV allows any address. [Platform backlog](https://github.com/andrew-bierman/miradita/issues/14)
 - Expand activity and queue provider coverage after the live provider contract is proved. Retain draft fixture widget work for independent review. [Provider backlog](https://github.com/andrew-bierman/miradita/issues/5) · [Widget prototype](https://github.com/andrew-bierman/miradita/pull/24)
 - Complete broader Apple accessibility and localization checks, [demo detail verification](demo-coverage.md) and generalized layout acceptance. Keep current-candidate defects with the launch blockers above. [Native polish](https://github.com/andrew-bierman/miradita/issues/11) · [Demo coverage](https://github.com/andrew-bierman/miradita/issues/17) · [Saved layouts](https://github.com/andrew-bierman/miradita/issues/21)
 - Keep iCloud sync, Homarr live support, Home Assistant, Android and the iPad storefront workflow outside the first tvOS launch. [iCloud design](https://github.com/andrew-bierman/miradita/issues/20) · [Platform backlog](https://github.com/andrew-bierman/miradita/issues/14) · [iPad workflow draft](https://github.com/andrew-bierman/miradita/pull/28)

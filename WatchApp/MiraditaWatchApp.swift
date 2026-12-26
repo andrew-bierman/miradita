@@ -44,6 +44,7 @@ private struct WatchDashboard: View {
                         ForEach(DemoScenario.allCases) { item in Text(item.rawValue).tag(item) }
                     }
                     .pickerStyle(.navigationLink)
+                    .accessibilityIdentifier("Demo scenes")
                 }
             }
             .navigationTitle(AppIdentity.displayName)
