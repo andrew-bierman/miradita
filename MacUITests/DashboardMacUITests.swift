@@ -66,6 +66,27 @@ final class DashboardMacUITests: XCTestCase {
     }
 
     @MainActor
+    func testKeyboardReachesTheComputerThatNeedsAttentionAndReturns() {
+        let app = launchFixtures(extra: ["--demo-scene", "Host down"])
+        let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar-attention").firstMatch
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 5))
+        // Give the sidebar focus once, then use only the keyboard.
+        app.outlines.firstMatch.staticTexts["At a glance"].firstMatch.click()
+        app.typeKey(.downArrow, modifierFlags: [])
+        let row = app.descendants(matching: .any).matching(identifier: "attention-host-fixture-1").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Down must select Attention in the sidebar")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Critical", "Workstation")).firstMatch.exists)
+        capture("mac-attention")
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5), "Return must open the selected computer")
+        app.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].wait(for: \.exists, toEqual: false, timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testSettingsAndAboutActionsStayReachableWhileScrolling() {
         let app = launchFixtures()
         openSettings(app)
@@ -156,14 +177,14 @@ final class DashboardMacUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchFixtures() -> XCUIApplication {
+    private func launchFixtures(extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         // NSArgumentDomain overrides saved Data values for this process only.
         // No test saves configuration or imports any network source.
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-dashboard.configuration.v1", "fixture-only",
-                               "-dashboard.deployment.v1", "fixture-only"]
+                               "-dashboard.deployment.v1", "fixture-only"] + extra
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 10))

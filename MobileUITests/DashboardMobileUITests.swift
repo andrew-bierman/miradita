@@ -27,8 +27,11 @@ final class DashboardMobileUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchStandardBoard()
         selectScene("Host down", in: app)
-        reveal(app.staticTexts["DOWN"], in: app)
-        XCTAssertTrue(app.staticTexts["DOWN"].isHittable)
+        reveal(app.staticTexts["Down"], in: app)
+        XCTAssertTrue(app.staticTexts["Down"].isHittable)
+        let strip = app.buttons["attention-strip"]
+        for _ in 0..<18 where !strip.isHittable { app.scrollViews.firstMatch.swipeDown() }
+        XCTAssertTrue(strip.label.contains("Workstation • Down"), strip.label)
         selectScene("Stale", in: app)
         XCTAssertTrue(app.staticTexts["STALE • Last known"].firstMatch.waitForExistence(timeout: 5))
         selectScene("Connection error", in: app)
@@ -37,6 +40,7 @@ final class DashboardMobileUITests: XCTestCase {
         selectScene("No hosts", in: app)
         XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 5))
         selectScene("Healthy", in: app)
+        XCTAssertTrue(strip.wait(for: \.exists, toEqual: false, timeout: 10), "Healthy sample data needs no attention")
         XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["No hosts visible"].exists)
         XCTAssertFalse(app.staticTexts["Server unreachable. Check your connection; retrying automatically."].exists)
@@ -473,13 +477,6 @@ final class DashboardMobileUITests: XCTestCase {
         continueAfterFailure = false
         try await resetHub()
         let app = launchStandardBoard()
-        // A failure part-way must not leave a saved session for the sample-data tests.
-        addTeardownBlock { @MainActor in
-            app.terminate()
-            app.launch()
-            if app.buttons["host-hubserver000001"].waitForExistence(timeout: 10) { self.disconnectAndForget(app) }
-            app.terminate()
-        }
         try signIn(to: app, remember: true)
         app.terminate()
         app.launch()
@@ -523,15 +520,12 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(server.label.contains("STALE • Last known"))
     }
 
-    @MainActor func testHubExpiredSessionAsksToSignInAgainAndRecovers() async throws {
+    @MainActor func testHubExpiredSessionKeepsComputersAndAsksToSignInAgain() async throws {
         continueAfterFailure = false
         try await resetHub()
         let app = launchStandardBoard()
         try signIn(to: app, remember: true)
-        addTeardownBlock { @MainActor in
-            if app.buttons["host-hubserver000001"].waitForExistence(timeout: 5) { self.disconnectAndForget(app) }
-            app.terminate()
-        }
+        let server = app.buttons["host-hubserver000001"], sample = app.buttons["host-fixture-0"]
         // The hub now answers lists with 200 and no items, exactly like an account with no computers.
         try await switchHub(to: "expired")
         refreshFromSettings(app)
@@ -539,15 +533,92 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(expired.waitForExistence(timeout: 30))
         XCTAssertTrue(expired.label.contains("expired or was revoked"), expired.label)
         XCTAssertFalse(app.staticTexts["No hosts visible"].exists, "An expired session must not look like an empty account")
+        XCTAssertTrue(server.label.contains("37%"), "The last known computers must stay")
+        XCTAssertTrue(server.label.contains("STALE • Last known"), "and must be marked: \(server.label)")
+        XCTAssertFalse(sample.exists, "Sample computers must not stand in for real ones")
+        XCTAssertTrue(app.buttons["Sign in again"].exists)
         let rejected = try await hubState().counts
         XCTAssertGreaterThan(rejected["refresh_401", default: 0], 0)
         capture("mobile-hub-expired")
 
         app.terminate(); app.launch()
-        XCTAssertFalse(app.buttons["host-hubserver000001"].waitForExistence(timeout: 10), "A rejected session must not restore")
+        let again = app.buttons["Sign in again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 20))
+        XCTAssertFalse(server.exists, "A rejected session must not restore")
+        XCTAssertFalse(sample.waitForExistence(timeout: 5), "Sample computers must not return before the session is forgotten")
+        app.tabBars.buttons["Computers"].tap()
+        XCTAssertTrue(app.buttons["computers-sign-in-again"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["No hosts visible"].exists)
+        capture("mobile-hub-expired-relaunch")
+        app.tabBars.buttons["Dashboard"].tap()
         try signIn(to: app, remember: true)
         XCTAssertFalse(expired.exists)
-        XCTAssertTrue(app.buttons["host-hubserver000001"].label.contains("37%"))
+        XCTAssertTrue(server.label.contains("37%"))
+        XCTAssertFalse(server.label.contains("STALE • Last known"))
+    }
+
+    @MainActor func testHubAlertAppearsOpensItsComputerAndMovesToRecent() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        let strip = app.buttons["attention-strip"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 20))
+        XCTAssertTrue(strip.label.contains("Needs attention: 1"), strip.label)
+
+        try await hubControl("alert?name=raised")
+        refreshFromSettings(app)
+        let two = expectation(for: NSPredicate(format: "label CONTAINS 'Needs attention: 2'"), evaluatedWith: strip)
+        await fulfillment(of: [two], timeout: 30)
+        XCTAssertTrue(strip.label.contains("Hub Studio • Memory 93%"), "The newest alert leads: \(strip.label)")
+        let tab = app.tabBars.buttons["Attention"]
+        XCTAssertEqual(tab.value as? String, "2 items")
+        capture("mobile-hub-attention-strip")
+
+        // Two presses: the strip, then the computer.
+        for _ in 0..<18 where !strip.isHittable { app.scrollViews.firstMatch.swipeDown() }
+        strip.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "attention-alert-hubalertraised1").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Warning") && row.label.contains("Memory 93%") && row.label.contains("Since "), row.label)
+        XCTAssertTrue(app.staticTexts["Recent"].exists, "The alert that ended earlier must be listed")
+        capture("mobile-hub-attention-list")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["BESZEL HISTORY"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Hub Studio'")).firstMatch.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        try await hubControl("alert?name=resolved")
+        refreshFromSettings(app)
+        let one = expectation(for: NSPredicate(format: "label CONTAINS 'Needs attention: 1'"), evaluatedWith: strip)
+        await fulfillment(of: [one], timeout: 30)
+        tab.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains(" to "), "An ended alert must show when it started and ended: \(row.label)")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "attention-all-clear").firstMatch.exists)
+        capture("mobile-hub-attention-recent")
+    }
+
+    @MainActor func testHubOutageIsNamedAndNeverAllClear() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        try await switchHub(to: "empty")
+        refreshFromSettings(app)
+        let tab = app.tabBars.buttons["Attention"], clear = app.descendants(matching: .any).matching(identifier: "attention-all-clear").firstMatch
+        tab.tap()
+        XCTAssertTrue(clear.waitForExistence(timeout: 30))
+        app.tabBars.buttons["Dashboard"].tap()
+        try await switchHub(to: "offline")
+        refreshFromSettings(app)
+        tab.tap()
+        let gap = app.descendants(matching: .any).matching(identifier: "attention-gap-computers").firstMatch
+        XCTAssertTrue(gap.waitForExistence(timeout: 30))
+        XCTAssertFalse(clear.exists, "The app must not say All clear while the hub is unreachable")
+        capture("mobile-hub-attention-offline")
     }
 
     @MainActor func testHubAccountWithoutComputersStaysSignedIn() async throws {
@@ -782,11 +853,22 @@ final class DashboardMobileUITests: XCTestCase {
     }
 
     @MainActor private func signIn(to app: XCUIApplication, remember: Bool) throws {
+        forgetAfterTest(app)
         try submitSignIn(to: app, password: "synthetic-hub-only", remember: remember)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Sign-in must return to Settings")
         waitUntilHittable(app.navigationBars["Settings"].buttons["settings-close"])
         closeSettings(app)
         XCTAssertTrue(app.buttons["host-hubserver000001"].waitForExistence(timeout: 20))
+    }
+
+    /// Someone who signed in sees no sample data until they forget the session, and the simulator
+    /// keeps that between tests.
+    @MainActor private func forgetAfterTest(_ app: XCUIApplication) {
+        addTeardownBlock { @MainActor in
+            app.terminate(); app.launch()
+            if !app.buttons["host-fixture-0"].waitForExistence(timeout: 5) { self.disconnectAndForget(app) }
+            app.terminate()
+        }
     }
 
     @MainActor private func disconnectAndForget(_ app: XCUIApplication) {
