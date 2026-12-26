@@ -8,13 +8,25 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate, Sendable {
 public actor BeszelClient: DashboardProvider {
     private let baseURL: URL
     private let session: URLSession
+    private let now: @Sendable () -> Date
     private var token: String?
+    private var identity: SessionIdentity?
+    /// When the hub last issued this session's token. Nil until the hub has confirmed a restored one.
+    private(set) var tokenIssuedAt: Date?
+    /// True only after the hub itself rejected this session's token.
     public private(set) var authenticationInvalidated = false
+    /// The token the hub rejected. Another window or device may have saved a newer one since.
+    private(set) var rejectedToken: String?
+    static let renewalInterval: TimeInterval = 12 * 60 * 60
+    private static let maximumConcurrentRequests = 6
+    /// The last history each computer answered with, shown while its history request fails.
+    private var lastHistory: [String: [MetricPoint]] = [:]
     public init(baseURL: URL) throws {
         try self.init(server: ServerAddress(baseURL.absoluteString))
     }
     public init(server: ServerAddress) throws {
         self.baseURL = server.url
+        self.now = { Date() }
         let config = URLSessionConfiguration.ephemeral
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
         config.urlCache = nil
@@ -24,79 +36,170 @@ public actor BeszelClient: DashboardProvider {
         config.timeoutIntervalForResource = 30
         self.session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     }
-    init(session: URLSession, server: ServerAddress) {
+    init(session: URLSession, server: ServerAddress, now: @escaping @Sendable () -> Date = { Date() }) {
         self.baseURL = server.url
         self.session = session
+        self.now = now
     }
     public func signIn(email: String, password: String) async throws {
         struct Auth: Decodable { let token: String }
-        var request = URLRequest(url: baseURL.appendingPathComponent("api/collections/users/auth-with-password"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["identity": email, "password": password])
-        let auth: Auth = try await send(request)
+        let auth: Auth = try await sendPassword(email: email, password: password)
         guard !auth.token.isEmpty else { throw DashboardError.authentication }
         token = auth.token
+        identity = nil
+        tokenIssuedAt = now()
     }
     /// Authentication intended for persistence requires the server's stable account identity.
     public func authenticate(email: String, password: String) async throws -> SessionCredential {
         struct Auth: Decodable { struct Record: Decodable { let id: String }; let token: String; let record: Record }
-        var request = URLRequest(url: baseURL.appendingPathComponent("api/collections/users/auth-with-password"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["identity": email, "password": password])
-        let auth: Auth = try await send(request)
+        let auth: Auth = try await sendPassword(email: email, password: password)
         let identity = try SessionIdentity(origin: baseURL, accountID: auth.record.id)
         let credential = try SessionCredential(identity: identity, token: auth.token)
         try Task.checkCancellation()
         token = credential.token
+        self.identity = identity
+        tokenIssuedAt = now()
         authenticationInvalidated = false
         return credential
     }
     public func restore(_ credential: SessionCredential) throws {
         guard credential.identity.origin == baseURL else { throw DashboardError.unsafeURL }
         token = credential.token
+        identity = credential.identity
+        tokenIssuedAt = nil
         authenticationInvalidated = false
     }
+    /// Asks the hub for a new token. This is the only proof that a session is valid: PocketBase
+    /// answers a list request with an expired token as a guest, with 200 and no items.
+    /// Only a 401 here ends the session. Any other failure keeps the current token.
     public func validateSession() async throws {
+        struct Auth: Decodable { struct Record: Decodable { let id: String }; let token: String; let record: Record? }
+        guard let sent = token else { throw DashboardError.authentication }
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/collections/users/auth-refresh"))
+        request.httpMethod = "POST"
+        request.setValue(sent, forHTTPHeaderField: "Authorization")
+        let auth: Auth
+        do { auth = try await send(request) }
+        catch DashboardError.http(401) {
+            // A sign-out or a newer token may have replaced the one the hub rejected.
+            if token == sent { token = nil; rejectedToken = sent; authenticationInvalidated = true }
+            throw DashboardError.authentication
+        }
+        guard !auth.token.isEmpty, identity == nil || auth.record?.id == identity?.accountID else { throw DashboardError.invalidResponse }
         guard token != nil else { throw DashboardError.authentication }
-        let _: RecordPage<SystemRecord> = try await get("systems", query: [URLQueryItem(name: "perPage", value: "1")])
+        token = auth.token
+        tokenIssuedAt = now()
+    }
+    func renewIfDue() async throws {
+        if let tokenIssuedAt, now().timeIntervalSince(tokenIssuedAt) < Self.renewalInterval { return }
+        try await validateSession()
+    }
+    /// The token to remember, once the account behind it is known.
+    var credential: SessionCredential? {
+        guard let identity, let token else { return nil }
+        return try? SessionCredential(identity: identity, token: token)
     }
     public func signOut() {
         token = nil
+        identity = nil
         session.invalidateAndCancel()
     }
     public func fetch() async throws -> [HostSnapshot] {
         guard token != nil else { throw DashboardError.authentication }
+        let records = try await systems()
+        // An expired session looks exactly like an account with no computers.
+        if records.isEmpty { try await validateSession() }
+        for record in records {
+            guard record.id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw DashboardError.invalidResponse }
+        }
+        let histories = try await recentHistories(of: records.map(\.id))
+        try Task.checkCancellation()
+        // Rebuilt from the current list, so a computer removed from the hub leaves nothing behind.
+        var kept: [String: [MetricPoint]] = [:]
+        var hosts: [HostSnapshot] = []
+        for record in records {
+            let loaded = histories[record.id]
+            let history = loaded ?? lastHistory[record.id] ?? []
+            if loaded != nil || !history.isEmpty { kept[record.id] = history }
+            // Older samples must not make fresh readings from the systems list look stale, and their
+            // detailed readings must not look current.
+            let sampledAt = (loaded == nil ? nil : history.last?.date) ?? record.updated.flatMap(PBDate.parse)
+            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: loaded?.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil))
+        }
+        lastHistory = kept
+        return hosts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    /// Loads every computer's history, a few at a time. A computer whose request fails is left out.
+    /// A rejected session, or every request failing, still fails the refresh.
+    private func recentHistories(of ids: [String]) async throws -> [String: [MetricPoint]] {
+        var loaded: [String: [MetricPoint]] = [:]
+        var firstFailure: (any Error)?
+        try await withThrowingTaskGroup(of: (String, Result<[MetricPoint], any Error>).self) { group in
+            var waiting = ids[...]
+            func startNext() {
+                guard let id = waiting.popFirst() else { return }
+                group.addTask {
+                    do { return (id, .success(try await self.recentHistory(of: id))) }
+                    catch let error as CancellationError { throw error }
+                    catch DashboardError.authentication { throw DashboardError.authentication }
+                    catch { return (id, .failure(error)) }
+                }
+            }
+            for _ in 0..<Self.maximumConcurrentRequests { startNext() }
+            while let (id, result) = try await group.next() {
+                switch result {
+                case .success(let history): loaded[id] = history
+                case .failure(let error): firstFailure = firstFailure ?? error
+                }
+                startNext()
+            }
+        }
+        if loaded.isEmpty, let firstFailure { throw firstFailure }
+        return loaded
+    }
+    private func recentHistory(of id: String) async throws -> [MetricPoint] {
+        let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
+            URLQueryItem(name: "filter", value: "system = '\(id)' && type = '1m'"),
+            URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "60")
+        ])
+        return result.items.compactMap { row -> MetricPoint? in
+            guard let date = PBDate.parse(row.created) else { return nil }
+            return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: row.stats.metrics)
+        }.sorted { $0.date < $1.date }
+    }
+    private func systems() async throws -> [SystemRecord] {
         var records: [SystemRecord] = []
         var page = 1
         while true {
             let result: RecordPage<SystemRecord> = try await get("systems", query: [URLQueryItem(name: "page", value: "\(page)"), URLQueryItem(name: "perPage", value: "100")])
             records += result.items
-            if page >= result.totalPages { break }
+            if page >= result.totalPages { return records }
             page += 1
         }
-        var hosts: [HostSnapshot] = []
-        for record in records {
-            guard record.id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw DashboardError.invalidResponse }
-            let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
-                URLQueryItem(name: "filter", value: "system = '\(record.id)' && type = '1m'"),
-                URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "60")
-            ])
-            let history = result.items.compactMap { row -> MetricPoint? in
-                guard let date = PBDate.parse(row.created) else { return nil }
-                return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: row.stats.metrics)
-            }.sorted { $0.date < $1.date }
-            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: history.last?.date ?? record.updated.flatMap(PBDate.parse), cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: history.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la)))
-        }
-        return hosts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     private func get<T: Decodable>(_ collection: String, query: [URLQueryItem]) async throws -> T {
+        guard let token else { throw DashboardError.authentication }
         var components = URLComponents(url: baseURL.appendingPathComponent("api/collections/\(collection)/records"), resolvingAgainstBaseURL: false)!
         components.queryItems = query
         var request = URLRequest(url: components.url!)
         request.setValue(token, forHTTPHeaderField: "Authorization")
-        return try await send(request)
+        do { return try await send(request) }
+        catch DashboardError.http(401) {
+            // PocketBase never answers a list with 401, so something between may have. Ask the hub itself.
+            try await validateSession()
+            throw DashboardError.http(401)
+        }
+    }
+    private func sendPassword<T: Decodable>(email: String, password: String) async throws -> T {
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/collections/users/auth-with-password"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["identity": email, "password": password])
+        do { return try await send(request) }
+        catch DashboardError.http(let status) where status == 400 || status == 401 {
+            token = nil
+            throw DashboardError.authentication
+        }
     }
     private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
         let data: Data
@@ -106,11 +209,6 @@ public actor BeszelClient: DashboardProvider {
         catch let error as URLError { throw DashboardError.transport(error.code.rawValue) }
         catch { throw DashboardError.unavailable }
         guard let http = response as? HTTPURLResponse else { throw DashboardError.invalidResponse }
-        if http.statusCode == 401 || (request.httpMethod == "POST" && http.statusCode == 400) {
-            if http.statusCode == 401 { authenticationInvalidated = true }
-            token = nil
-            throw DashboardError.authentication
-        }
         guard (200..<300).contains(http.statusCode) else { throw DashboardError.http(http.statusCode) }
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw DashboardError.invalidResponse }

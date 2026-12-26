@@ -80,6 +80,7 @@ struct HostMetricsDetail: View {
                 if let date = host.history.last?.date {
                     Text("Detailed sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))").font(.caption).foregroundStyle(.secondary)
                 } else { Text("Detailed sample time unavailable").font(.caption).foregroundStyle(.secondary) }
+                if host.historyUnavailable { HistoryUnavailableNotice(hasSamples: !host.history.isEmpty) }
                 history
                 if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.").foregroundStyle(.secondary) }
                 #if os(tvOS)
@@ -375,5 +376,19 @@ struct HostMetricsDetail: View {
         let maximum = max(1, points.map(\.value).max() ?? 1)
         let padded = maximum + max(abs(minimum), maximum) * 0.1
         return minimum...(padded.isFinite ? padded : maximum)
+    }
+}
+
+/// Says that this refresh could not load history, so a chart beside current readings may be older.
+struct HistoryUnavailableNotice: View {
+    let hasSamples: Bool
+    var body: some View {
+        Label {
+            if hasSamples { Text("History could not be updated. The chart shows the last loaded samples.") }
+            else { Text("History could not be loaded. Retrying automatically.") }
+        } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+            .font(.callout)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("history-unavailable")
     }
 }

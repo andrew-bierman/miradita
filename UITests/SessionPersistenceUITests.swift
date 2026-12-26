@@ -85,6 +85,7 @@ final class SessionPersistenceUITests: XCTestCase {
         try Self.assertConnectionSummary(app, connected: true)
         let restored = try await counters(origin)
         XCTAssertEqual(restored["auth_200"], 1, "Restoration must reuse the session without another password login")
+        XCTAssertGreaterThan(restored["refresh_200", default: 0], signedIn["refresh_200", default: 0], "Restoration must renew the session")
         XCTAssertGreaterThan(restored["systems_200", default: 0], firstSystems)
         try Self.forgetFixtureIfPresent(app)
         XCTAssertTrue(Self.host("fixture-0", in: app).waitForExistence(timeout: 10))
