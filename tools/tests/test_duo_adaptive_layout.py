@@ -57,8 +57,7 @@ class SharedReflowLayoutTests(unittest.TestCase):
     def test_layout_editor_uses_width_aware_columns_on_touch_and_desktop(self):
         editor = source("App/DashboardLayoutEditor.swift")
         self.assertIn("#if !os(tvOS)", editor)
-        self.assertIn("editorMinimumCardWidth", editor)
-        self.assertRegex(editor, r"let\s+minimumCardWidth:\s*Double\?\s*=\s*editorMinimumCardWidth\(for:")
+        self.assertRegex(editor, r"let\s+minimumCardWidth:\s*Double\?\s*=\s*DashboardPresentationRules\.touchMinimumCardWidth\(for:")
         self.assertRegex(editor, r"LazyVGrid\(columns:\s*Array\(repeating:\s*GridItem\(\.flexible\(\),\s*spacing:\s*24,\s*alignment:\s*\.top\),\s*count:\s*columns\)")
 
 

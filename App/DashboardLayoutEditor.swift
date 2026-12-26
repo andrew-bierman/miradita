@@ -41,7 +41,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                 let minimumCardWidth: Double? = nil
                 #else
                 let availableWidth = geometry.size.width - 40
-                let minimumCardWidth: Double? = editorMinimumCardWidth(for: draft.current.resolvedVisualDensity)
+                let minimumCardWidth: Double? = DashboardPresentationRules.touchMinimumCardWidth(for: draft.current.resolvedVisualDensity)
                 #endif
                 let columns = rules.columnCount(availableWidth: availableWidth, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: minimumCardWidth)
                 ScrollViewReader { scroll in
@@ -332,16 +332,6 @@ struct DashboardLayoutEditor<CardContent: View>: View {
             .onMoveCommand { direction in move(direction) }
             #endif
     }
-    #if !os(tvOS)
-    /// Matches the dashboard runtime's readable card minimum for touch and desktop editors.
-    private func editorMinimumCardWidth(for density: DashboardConfiguration.VisualDensity) -> Double {
-        switch density {
-        case .compact: 280
-        case .standard: 320
-        case .comfortable: 380
-        }
-    }
-    #endif
     #if os(tvOS)
     /// Fits two grid rows (one Large card) with the first section's guidance and headline.
     /// `geometry` already excludes the navigation bar and overscan safe area.
