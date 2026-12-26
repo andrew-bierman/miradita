@@ -23,30 +23,42 @@ struct DashboardSettingsView<Destination: View>: View {
     @ViewBuilder let destination: (Route) -> Destination
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var confirmDisconnect = false
     @State private var selectedRoute: Route?
 
     var body: some View {
         #if os(iOS)
-        // Selection drives the detail column so links in the sidebar show beside
-        // the list on regular width (iPhone Duo inner display, iPad) while the
-        // split view still collapses to a stack on compact iPhone.
-        NavigationSplitView {
-            settingsList
-                .navigationSplitViewColumnWidth(min: 260, ideal: 300)
-        } detail: {
-            if let selectedRoute {
-                destination(selectedRoute)
-                    .environment(\.settingsDetailDismiss) {
-                        self.selectedRoute = nil
+        // Regular width (iPhone Duo inner display, iPad) uses a split view so
+        // settings stay beside the detail column; compact iPhone uses a stack
+        // so native back/dismiss pops destinations cleanly without dismissing
+        // the sheet or leaving the detail placeholder on top.
+        if horizontalSizeClass == .regular {
+            NavigationSplitView {
+                settingsList
+                    .navigationSplitViewColumnWidth(min: 260, ideal: 300)
+            } detail: {
+                if let selectedRoute {
+                    destination(selectedRoute)
+                        .environment(\.settingsDetailDismiss) {
+                            self.selectedRoute = nil
+                        }
+                } else {
+                    ContentUnavailableView(
+                        "Settings",
+                        systemImage: "gearshape",
+                        description: Text("Choose a setting to configure the dashboard.")
+                    )
+                    .navigationTitle("Settings")
+                }
+            }
+        } else {
+            NavigationStack(path: compactPath) {
+                settingsList
+                    .navigationDestination(for: Route.self) {
+                        destination($0)
+                            .environment(\.settingsDetailDismiss, nil)
                     }
-            } else {
-                ContentUnavailableView(
-                    "Settings",
-                    systemImage: "gearshape",
-                    description: Text("Choose a setting to configure the dashboard.")
-                )
-                .navigationTitle("Settings")
             }
         }
         #else
@@ -57,11 +69,18 @@ struct DashboardSettingsView<Destination: View>: View {
         #endif
     }
 
-    /// On iOS the split view turns list rows into sidebar selection; the
-    /// other platforms keep their stack-driven NavigationLink behavior.
+    private var compactPath: Binding<[Route]> {
+        Binding(
+            get: { selectedRoute.map { [$0] } ?? [] },
+            set: { selectedRoute = $0.last }
+        )
+    }
+
+    /// On regular-width iOS the split view turns list rows into sidebar
+    /// selection; compact iPhone and other platforms keep stack navigation.
     private var splitSelection: Binding<Route?>? {
         #if os(iOS)
-        return $selectedRoute
+        return horizontalSizeClass == .regular ? $selectedRoute : nil
         #else
         return nil
         #endif
