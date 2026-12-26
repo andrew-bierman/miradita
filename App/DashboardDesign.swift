@@ -192,6 +192,7 @@ struct DashboardFoldMetrics: Equatable, Sendable {
     var leadingEdge: CGFloat?
     var trailingEdge: CGFloat?
     var isActive = false
+    var divisionHeight: CGFloat = 0
     var leadingMargin: CGFloat = 0
     var trailingMargin: CGFloat = 0
 
@@ -213,6 +214,7 @@ struct DashboardFoldMetrics: Equatable, Sendable {
             let frame = region.frame
             leadingEdge = frame.minX - horizontalInset
             trailingEdge = frame.maxX - horizontalInset
+            divisionHeight = frame.height
             let margins = region.margins
             leadingMargin = max(0, margins.leading)
             trailingMargin = max(0, margins.trailing)
@@ -253,57 +255,47 @@ struct DashboardReflowLayout: Layout {
 
     private func metrics(for width: CGFloat) -> Metrics {
         let resolvedWidth = max(0, width)
-        // Region frames are already layout-direction relative (the query
-        // mirrors by default). Apply margins only while the fold is active.
-        let leadingMargin = fold.isActive ? min(max(0, fold.leadingMargin), resolvedWidth / 2) : 0
-        let trailingMargin = fold.isActive ? min(max(0, fold.trailingMargin), resolvedWidth / 2) : 0
-        let contentStart = leadingMargin
-        let contentWidth = max(0, resolvedWidth - leadingMargin - trailingMargin)
-        let single = Metrics(
-            leftX: direction == .rightToLeft ? trailingMargin : contentStart,
-            leftWidth: contentWidth, rightX: 0, rightWidth: 0,
-            fullX: direction == .rightToLeft ? trailingMargin : contentStart,
-            fullWidth: contentWidth, columns: 1)
-        if fold.hasDivision, let leading = fold.leadingEdge, let trailing = fold.trailingEdge,
-           trailing > leading {
-            // Match DashboardPresentationRules.reflowRegions: inactive divisions
-            // anchor columns with the normal spacing, active folds widen the
-            // gutter to clear the hinge, and asymmetric margins shape each side.
-            let divisionWidth = trailing - leading
-            let gutter = fold.isActive
-                ? max(gap, divisionWidth + DashboardPresentationRules.activeFoldPadding)
-                : gap
-            let upper = resolvedWidth - trailingMargin
-            let midX = min(max((leading + trailing) / 2, leadingMargin), max(leadingMargin, upper))
-            let leadingEnd = min(max(midX - gutter / 2, leadingMargin), max(leadingMargin, upper))
-            let trailingStart = min(max(midX + gutter / 2, leadingMargin), max(leadingMargin, upper))
-            let leadingWidth = max(0, leadingEnd - leadingMargin)
-            let trailingWidth = max(0, resolvedWidth - trailingMargin - trailingStart)
-            if leadingWidth > 0, trailingWidth > 0,
-               leadingWidth >= minimumCardWidth, trailingWidth >= minimumCardWidth {
-                if direction == .rightToLeft {
-                    return Metrics(leftX: trailingMargin, leftWidth: trailingWidth,
-                                   rightX: resolvedWidth - leadingEnd, rightWidth: leadingWidth,
-                                   fullX: trailingMargin, fullWidth: contentWidth, columns: 2)
-                }
-                return Metrics(leftX: contentStart, leftWidth: leadingWidth,
-                               rightX: trailingStart, rightWidth: trailingWidth,
-                               fullX: contentStart, fullWidth: contentWidth, columns: 2)
-            }
-            return single
+        let division: DashboardDivisionGeometry? = {
+            guard fold.hasDivision,
+                  let leading = fold.leadingEdge, let trailing = fold.trailingEdge,
+                  trailing > leading else { return nil }
+            return DashboardDivisionGeometry(
+                minX: Double(leading), maxX: Double(trailing),
+                minY: 0, maxY: Double(fold.divisionHeight),
+                isActive: fold.isActive,
+                leadingMargin: Double(fold.leadingMargin),
+                trailingMargin: Double(fold.trailingMargin))
+        }()
+        let rules = DashboardPresentationRules(density: .compact, visualDensity: .standard)
+        let regions = rules.reflowRegions(
+            width: Double(resolvedWidth),
+            minimumCardWidth: Double(minimumCardWidth),
+            spacing: Double(gap),
+            division: division)
+        let fullX = direction == .rightToLeft
+            ? resolvedWidth - CGFloat(regions.contentStart + regions.contentWidth)
+            : CGFloat(regions.contentStart)
+        let fullWidth = CGFloat(regions.contentWidth)
+        guard regions.columnCount == 2 else {
+            return Metrics(leftX: fullX, leftWidth: fullWidth, rightX: 0, rightWidth: 0,
+                           fullX: fullX, fullWidth: fullWidth, columns: 1)
         }
-        guard minimumCardWidth > 0, contentWidth >= 2 * minimumCardWidth + gap else { return single }
-        let leadingWidth = (contentWidth - gap) / 2
-        let trailingStart = contentStart + leadingWidth + gap
-        let trailingWidth = max(0, contentWidth - gap - leadingWidth)
+        // Core regions use layout-direction coordinates; mirror them once into
+        // physical left/right so unequal fold sides stay anchored.
+        let leftX: CGFloat
+        let leftWidth = CGFloat(direction == .rightToLeft ? regions.trailingWidth : regions.leadingWidth)
+        let rightX: CGFloat
+        let rightWidth = CGFloat(direction == .rightToLeft ? regions.leadingWidth : regions.trailingWidth)
         if direction == .rightToLeft {
-            return Metrics(leftX: trailingMargin, leftWidth: trailingWidth,
-                           rightX: resolvedWidth - leadingWidth, rightWidth: leadingWidth,
-                           fullX: trailingMargin, fullWidth: contentWidth, columns: 2)
+            leftX = resolvedWidth - CGFloat(regions.trailingStart + regions.trailingWidth)
+            rightX = resolvedWidth - CGFloat(regions.leadingStart + regions.leadingWidth)
+        } else {
+            leftX = CGFloat(regions.leadingStart)
+            rightX = CGFloat(regions.trailingStart)
         }
-        return Metrics(leftX: contentStart, leftWidth: leadingWidth,
-                       rightX: trailingStart, rightWidth: trailingWidth,
-                       fullX: contentStart, fullWidth: contentWidth, columns: 2)
+        return Metrics(leftX: leftX, leftWidth: leftWidth,
+                       rightX: rightX, rightWidth: rightWidth,
+                       fullX: fullX, fullWidth: fullWidth, columns: 2)
     }
 
     private func placements(for subviews: Subviews, width: CGFloat) -> ([Placement], CGFloat) {

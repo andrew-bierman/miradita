@@ -30,13 +30,14 @@ class SharedReflowLayoutTests(unittest.TestCase):
         self.assertIn("reservedRegions(kind: .division, options: .includeInactive)", design)
         self.assertIn("region.isActive", design)
         self.assertIn("region.margins", design)
-        # Inactive divisions anchor the split with normal spacing; only an active
-        # fold widens the gutter, matching DashboardPresentationRules.reflowRegions.
-        self.assertRegex(
-            design,
-            r"fold\.isActive\s*\?\s*max\(gap,\s*divisionWidth\s*\+\s*DashboardPresentationRules\.activeFoldPadding\)\s*:\s*gap",
-        )
-        self.assertRegex(design, r"guard\s+minimumCardWidth\s*>\s*0,\s*contentWidth\s*>=\s*2\s*\*\s*minimumCardWidth\s*\+\s*gap")
+        # Fold math lives in Core; App passes the fold geometry through directly.
+        self.assertIn("rules.reflowRegions(", design)
+        self.assertIn("minimumCardWidth: Double(minimumCardWidth)", design)
+        self.assertIn("spacing: Double(gap)", design)
+        self.assertIn("division: division", design)
+        self.assertRegex(design, r"maxY:\s*Double\(fold\.divisionHeight\)")
+        self.assertNotIn("activeFoldPadding", design)
+        self.assertNotRegex(design, r"2\s*\*\s*minimumCardWidth\s*\+\s*gap")
         self.assertRegex(design, r"direction\s*==\s*\.rightToLeft")
 
     def test_card_grid_keeps_compact_and_accessibility_single_column_path(self):
