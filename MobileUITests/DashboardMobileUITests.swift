@@ -879,7 +879,8 @@ final class DashboardMobileUITests: XCTestCase {
             dragContentUp(in: app)
         }
         capture("mobile-reveal-failure")
-        XCTFail("Could not reveal \(element)")
+        // The log is the only evidence a hosted run keeps. It holds synthetic data only.
+        XCTFail("Could not reveal \(element)\n\(app.debugDescription)")
     }
 
     @MainActor private func dragContentUp(in app: XCUIApplication) {
