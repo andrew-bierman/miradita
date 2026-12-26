@@ -234,7 +234,7 @@ final class DashboardMobileUITests: XCTestCase {
         app.buttons["settings-connection"].tap()
         let server = app.textFields["beszel-server"]
         XCTAssertTrue(server.waitForExistence(timeout: 5))
-        server.tap(); server.typeText("https://public.example.invalid/not-a-root")
+        replaceServer(server, with: "https://public.example.invalid/not-a-root")
         let email = app.textFields["Beszel account email"]
         email.tap(); email.typeText("fixture@example.invalid")
         let password = app.secureTextFields["Password"]
@@ -547,6 +547,17 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func switchHub(to scenario: String) async throws { try await hubControl("scenario?name=" + scenario) }
     @MainActor private func hubState() async throws -> HubState { try await hubControl("state", method: "GET") }
 
+    /// The app keeps the last server address, so replace the one an earlier test typed.
+    @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
+        let previous = server.value as? String ?? ""
+        server.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        if previous.hasPrefix("http://127.0.0.1:") {
+            server.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+        }
+        server.typeText(address)
+        XCTAssertEqual(server.value as? String, address)
+    }
+
     /// Types every value like a person would, then presses Connect.
     @MainActor private func submitSignIn(to app: XCUIApplication, password: String, remember: Bool) throws {
         let origin = try hubOrigin()
@@ -555,14 +566,7 @@ final class DashboardMobileUITests: XCTestCase {
         reveal(connection, in: app); connection.tap()
         let server = app.textFields["beszel-server"]
         XCTAssertTrue(server.waitForExistence(timeout: 5))
-        // The app keeps the last server address, so replace the one an earlier test typed.
-        let previous = server.value as? String ?? ""
-        server.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        if previous.hasPrefix("http://127.0.0.1:") {
-            server.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
-        }
-        server.typeText(origin)
-        XCTAssertEqual(server.value as? String, origin)
+        replaceServer(server, with: origin)
         let email = app.textFields["Beszel account email"]
         reveal(email, in: app); email.tap(); email.typeText(Self.hubEmail)
         let secret = app.secureTextFields["Password"]
