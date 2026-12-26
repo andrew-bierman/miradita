@@ -22,6 +22,7 @@ Optional interactive serving: put dedicated synthetic `SYNTHETIC_PASSWORD` (at l
 | Route | Behavior |
 |---|---|
 | POST `/api/collections/users/auth-with-password` | JSON identity/password; token and record.id on success; HTTP400 on bad login |
+| POST `/api/collections/users/auth-refresh` | A valid token returns a new token and record.id; HTTP401 otherwise |
 | GET `/api/collections/systems/records` | Two synthetic hosts, bounded page/perPage; perPage1 supports session validation |
 | GET `/api/collections/system_stats/records` | Exact current system/type1m filter, sort=-created, perPage up to 60; varying minute-aligned history |
 | GET `/api/services` | One group, overview Beszel, selected-host Beszel, customapi queue |
@@ -35,7 +36,7 @@ The opt-in production Swift integration is implemented against disposable loopba
 
 From the repository root, after `npm run check` has generated the ignored bundle, run `MIRADITA_LOCAL_WORKER_TEST=1 swift test --scratch-path .build/package-tests --cache-path .build/package-cache --filter OperationalSourceAuthorizationIntegrationTests`. Respect the local storage policy; where applicable, invoke this checkout’s reviewed `tools/build.py` guard with external scratch/cache/log paths. Hosted CI uses portable commands. The runner supplies public synthetic fixture values in memory; it never reads private credentials. The helper starts loopback only and disposes workerd after the test.
 
-No arbitrary history ranges, containers, SSO/MFA, token refresh or real Homepage server-side superuser authentication is emulated. This does not prove compatibility with actual Beszel or Homepage deployments.
+No arbitrary history ranges, containers, SSO/MFA or real Homepage server-side superuser authentication is emulated. This does not prove compatibility with actual Beszel or Homepage deployments.
 
 HMAC-SHA256 session tokens expire in 24 hours and survive service-instance replacement with the same signing key. Password comparison hashes both sides then uses timing-safe fixed-length comparison. Forget is app-local deletion; no individual server-token revocation exists. Signing-key rotation invalidates all sessions; password rotation alone does not. No request/password/token logging is implemented. Bodies have a streamed 4 KiB cap.
 
