@@ -360,10 +360,14 @@ struct DashboardReflowCardGrid<Content: View>: View {
     #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dashboardVisualDensity) private var visualDensity
     let spacing: CGFloat
-    var minimumCardWidth: CGFloat = 320
     @ViewBuilder let content: () -> Content
     @State private var fold = DashboardFoldMetrics()
+
+    private var minimumCardWidth: CGFloat {
+        CGFloat(DashboardPresentationRules.touchMinimumCardWidth(for: visualDensity))
+    }
 
     var body: some View {
         #if os(macOS)

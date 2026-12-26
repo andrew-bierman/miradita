@@ -60,6 +60,7 @@ class SharedReflowLayoutTests(unittest.TestCase):
         )
         # macOS relies on the layout width guard instead of a size class.
         self.assertIn("minimumCardWidth: minimumCardWidth", design)
+        self.assertIn("DashboardPresentationRules.touchMinimumCardWidth(for: visualDensity)", design)
 
     def test_owned_card_screens_use_shared_reflow(self):
         gallery = source("App/WidgetGallery.swift")
