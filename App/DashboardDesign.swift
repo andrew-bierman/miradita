@@ -172,6 +172,231 @@ struct StatusBadgePill: View {
     }
 }
 
+/// A card's preferred column in a two-column reflow. `nil` spans the full width.
+struct DashboardColumnKey: LayoutValueKey {
+    static let defaultValue: Int? = nil
+}
+
+extension View {
+    /// Assigns a card to a 0-based column for `DashboardReflowLayout`.
+    func dashboardColumn(_ column: Int?) -> some View {
+        layoutValue(key: DashboardColumnKey.self, value: column)
+    }
+}
+
+/// Vertical fold geometry in the laid-out view's local coordinate space.
+/// Inactive divisions still report `hasDivision` so columns do not jump while folding.
+struct DashboardFoldDivision: Equatable, Sendable {
+    var hasDivision = false
+    var leadingEdge: CGFloat?
+    var trailingEdge: CGFloat?
+    var isActive = false
+    var leadingMargin: CGFloat = 0
+    var trailingMargin: CGFloat = 0
+
+    static let none = DashboardFoldDivision()
+}
+
+#if os(iOS) && compiler(>=6.4)
+@available(iOS 27.1, *)
+private func dashboardFoldDivision(from proxy: GeometryProxy) -> DashboardFoldDivision {
+    // Keep only vertical divisions for column layouts, including zero-width
+    // inactive regions so an even split survives the fold state changing.
+    let divisions = proxy.reservedRegions(kind: .division, options: .includeInactive)
+    guard let division = divisions.first(where: { region in
+        let frame = region.frame
+        return frame.height > frame.width || frame.width == 0
+    }) else { return .none }
+    let frame = division.frame
+    guard division.isActive, frame.width > 0, frame.height > 0 else {
+        return DashboardFoldDivision(hasDivision: true)
+    }
+    let margins = division.margins
+    return DashboardFoldDivision(
+        hasDivision: true,
+        leadingEdge: frame.minX,
+        trailingEdge: frame.maxX,
+        isActive: true,
+        leadingMargin: max(0, margins.leading),
+        trailingMargin: max(0, margins.trailing)
+    )
+}
+#endif
+
+/// Row-major two-column reflow for scrolling card screens on iPhone Duo's inner
+/// display and other regular-width contexts. Each child reads its column from
+/// `DashboardColumnKey`; children without a column span the full width. Rows use
+/// their tallest card height so reading and VoiceOver order stay single-column
+/// order, and the gutter can sit over an active vertical fold.
+struct DashboardReflowLayout: Layout {
+    var spacing: CGFloat
+    var fold: DashboardFoldDivision = .none
+    var direction: LayoutDirection = .leftToRight
+
+    private var gap: CGFloat { max(0, spacing) }
+
+    private struct Segment {
+        let leadingStart: CGFloat
+        let trailingStart: CGFloat
+        let leadingWidth: CGFloat
+        let trailingWidth: CGFloat
+        let contentStart: CGFloat
+        let contentWidth: CGFloat
+        let columns: Int
+    }
+
+    private struct Slot {
+        let index: Int
+        let column: Int?
+        let width: CGFloat
+        let height: CGFloat
+    }
+
+    private struct Row {
+        var slots: [Slot] = []
+        var height: CGFloat = 0
+
+        mutating func append(_ slot: Slot) {
+            slots.append(slot)
+            height = max(height, slot.height)
+        }
+    }
+
+    private func segment(for width: CGFloat) -> Segment {
+        let resolvedWidth = max(0, width)
+        // An active fold sizes each side separately so asymmetric camera/fold
+        // margins are respected and no card spans the reserved division.
+        if fold.isActive, let leading = fold.leadingEdge, let trailing = fold.trailingEdge {
+            let leadingMargin = min(max(0, fold.leadingMargin), resolvedWidth / 2)
+            let trailingMargin = min(max(0, fold.trailingMargin), resolvedWidth / 2)
+            let leadingEnd = min(max(leadingMargin, leading - gap / 2), resolvedWidth)
+            let trailingStart = max(min(resolvedWidth - trailingMargin, trailing + gap / 2), 0)
+            let leadingWidth = leadingEnd - leadingMargin
+            let trailingWidth = resolvedWidth - trailingMargin - trailingStart
+            if leadingWidth >= 1, trailingWidth >= 1 {
+                return Segment(leadingStart: leadingMargin, trailingStart: trailingStart,
+                               leadingWidth: leadingWidth, trailingWidth: trailingWidth,
+                               contentStart: leadingMargin,
+                               contentWidth: resolvedWidth - leadingMargin - trailingMargin, columns: 2)
+            }
+        }
+        let contentStart = fold.isActive ? min(max(0, fold.leadingMargin), resolvedWidth / 2) : 0
+        let trailingInset = fold.isActive ? min(max(0, fold.trailingMargin), resolvedWidth / 2) : 0
+        let contentWidth = max(0, resolvedWidth - contentStart - trailingInset)
+        guard contentWidth >= 320 + gap else {
+            return Segment(leadingStart: contentStart, trailingStart: contentStart,
+                           leadingWidth: contentWidth, trailingWidth: 0,
+                           contentStart: contentStart, contentWidth: contentWidth, columns: 1)
+        }
+        let leadingWidth = max(0, (contentWidth - gap) / 2)
+        let trailingWidth = max(0, contentWidth - gap - leadingWidth)
+        return Segment(leadingStart: contentStart, trailingStart: contentStart + leadingWidth + gap,
+                       leadingWidth: leadingWidth, trailingWidth: trailingWidth,
+                       contentStart: contentStart, contentWidth: contentWidth, columns: 2)
+    }
+
+    private func rows(for subviews: Subviews, width: CGFloat, segment: Segment) -> [Row] {
+        var result: [Row] = []
+        var pending = Row()
+        func flush() {
+            if !pending.slots.isEmpty {
+                result.append(pending)
+                pending = Row()
+            }
+        }
+        for (index, subview) in subviews.enumerated() {
+            let requested = subview[DashboardColumnKey.self]
+            if let requested, segment.columns == 2 {
+                let column = requested == 1 ? 1 : 0
+                if pending.slots.contains(where: { $0.column == column }) { flush() }
+                let cellWidth = column == 0 ? segment.leadingWidth : segment.trailingWidth
+                let height = subview.sizeThatFits(ProposedViewSize(width: cellWidth, height: nil)).height
+                pending.append(Slot(index: index, column: column, width: cellWidth, height: height))
+                if pending.slots.count == 2 { flush() }
+            } else {
+                flush()
+                let height = subview.sizeThatFits(ProposedViewSize(width: segment.contentWidth, height: nil)).height
+                var row = Row()
+                row.append(Slot(index: index, column: nil, width: segment.contentWidth, height: height))
+                result.append(row)
+            }
+        }
+        flush()
+        return result
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width: CGFloat
+        if let proposed = proposal.width {
+            width = max(0, proposed)
+        } else {
+            width = max(0, subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0)
+        }
+        let segment = segment(for: width)
+        let laidOutRows = rows(for: subviews, width: width, segment: segment)
+        let height = laidOutRows.map(\.height).reduce(0, +) + CGFloat(max(0, laidOutRows.count - 1)) * gap
+        return CGSize(width: width, height: max(0, height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let segment = segment(for: bounds.width)
+        let laidOutRows = rows(for: subviews, width: bounds.width, segment: segment)
+        var y = bounds.minY
+        for row in laidOutRows {
+            for slot in row.slots {
+                let localX: CGFloat
+                if let column = slot.column, segment.columns == 2 {
+                    localX = column == 0 ? segment.leadingStart : segment.trailingStart
+                } else {
+                    localX = segment.contentStart
+                }
+                let x = direction == .rightToLeft
+                    ? bounds.maxX - localX - slot.width
+                    : bounds.minX + localX
+                subviews[slot.index].place(
+                    at: CGPoint(x: x, y: y),
+                    anchor: .topLeading,
+                    proposal: ProposedViewSize(width: slot.width, height: row.height)
+                )
+            }
+            y += row.height + gap
+        }
+    }
+}
+
+/// Two-column card reflow on regular-width, non-accessibility contexts with a
+/// single-column LazyVStack fallback for compact iPhone and Dynamic Type sizes.
+struct DashboardReflowCardGrid<Content: View>: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.layoutDirection) private var layoutDirection
+    let spacing: CGFloat
+    @ViewBuilder let content: () -> Content
+    @State private var fold = DashboardFoldDivision.none
+
+    var body: some View {
+        if horizontalSizeClass != .compact && !dynamicTypeSize.isAccessibilitySize {
+            DashboardReflowLayout(spacing: spacing, fold: fold, direction: layoutDirection) {
+                content()
+            }
+            .onGeometryChange(for: DashboardFoldDivision.self) { proxy in
+                #if os(iOS) && compiler(>=6.4)
+                if #available(iOS 27.1, *) {
+                    return dashboardFoldDivision(from: proxy)
+                }
+                #endif
+                return DashboardFoldDivision.none
+            } action: { division in
+                if division != fold { fold = division }
+            }
+        } else {
+            LazyVStack(alignment: .leading, spacing: spacing) {
+                content()
+            }
+        }
+    }
+}
+
 /// Soft tinted icon tile for host headers and metric cards.
 struct DashboardIconBadge: View {
     let systemImage: String

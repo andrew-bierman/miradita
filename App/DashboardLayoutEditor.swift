@@ -36,7 +36,14 @@ struct DashboardLayoutEditor<CardContent: View>: View {
         GeometryReader { geometry in
             if let draft {
                 let rules = DashboardPresentationRules(density: .compact, visualDensity: draft.current.resolvedVisualDensity)
-                let columns = rules.columnCount(availableWidth: geometry.size.width - 128, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+                #if os(tvOS)
+                let availableWidth = geometry.size.width - 128
+                let minimumCardWidth: Double? = nil
+                #else
+                let availableWidth = geometry.size.width - 40
+                let minimumCardWidth: Double? = editorMinimumCardWidth(for: draft.current.resolvedVisualDensity)
+                #endif
+                let columns = rules.columnCount(availableWidth: availableWidth, requestedColumns: draft.current.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: minimumCardWidth)
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 32) {
@@ -74,7 +81,10 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                                         }
                                     }
                                     #else
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300))], spacing: 24) {
+                                    // Mirror the runtime column ceiling and readable minimum so
+                                    // iPhone Duo's inner display gets two columns while compact
+                                    // iPhone and Dynamic Type stay one column.
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24, alignment: .top), count: columns), spacing: 24) {
                                         ForEach(section.cardIDs, id: \.self) { id in
                                             if let card = draft.current.cards.first(where: { $0.id == id }) {
                                                 editingCard(card, configuration: draft.current).frame(minHeight: 260)
@@ -322,6 +332,16 @@ struct DashboardLayoutEditor<CardContent: View>: View {
             .onMoveCommand { direction in move(direction) }
             #endif
     }
+    #if !os(tvOS)
+    /// Matches the dashboard runtime's readable card minimum for touch and desktop editors.
+    private func editorMinimumCardWidth(for density: DashboardConfiguration.VisualDensity) -> Double {
+        switch density {
+        case .compact: 280
+        case .standard: 320
+        case .comfortable: 380
+        }
+    }
+    #endif
     #if os(tvOS)
     /// Fits two grid rows (one Large card) with the first section's guidance and headline.
     /// `geometry` already excludes the navigation bar and overscan safe area.

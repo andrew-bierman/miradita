@@ -9,21 +9,29 @@ struct WidgetGallery: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text("COMPATIBILITY DEMO • Fixtures only").font(.caption).foregroundStyle(.secondary)
                 Text("Shared native cards for metrics, statistics, and status lists. Each card owns its freshness and error state.").foregroundStyle(.secondary)
+                #if os(tvOS)
                 LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: minimumWidth), alignment: .top)], alignment: .leading, spacing: 24) {
                     ForEach(WidgetFixtures.samples(now: now), id: \.config.id) { snapshot in
                         WidgetCard(snapshot: snapshot, now: now, isDemo: true, presentationDate: now)
                     }
                 }
+                #else
+                let samples = WidgetFixtures.samples(now: now)
+                // Regular-width inner displays reflow into two columns with the
+                // gutter over a fold; compact iPhone and Dynamic Type stay single-column.
+                DashboardReflowCardGrid(spacing: 24) {
+                    ForEach(samples, id: \.config.id) { snapshot in
+                        WidgetCard(snapshot: snapshot, now: now, isDemo: true, presentationDate: now)
+                            .dashboardColumn((samples.firstIndex { $0.config.id == snapshot.config.id } ?? 0) % 2)
+                    }
+                }
+                #endif
             }.padding(padding)
         }.editorTitle(String(localized: "Widget patterns"))
     }
-    private var minimumWidth: CGFloat {
-        #if os(tvOS)
-        640
-        #else
-        280
-        #endif
-    }
+    #if os(tvOS)
+    private var minimumWidth: CGFloat { 640 }
+    #endif
     private var padding: CGFloat {
         #if os(tvOS)
         64
@@ -97,8 +105,11 @@ struct HealthyDemoView: View {
                         }
                         .focusSection()
                         #else
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: DashboardStyle.spacing)], spacing: DashboardStyle.spacing) {
-                            ForEach(section.cardIDs, id: \.self) { id in demoItem(id: id) }
+                        DashboardReflowCardGrid(spacing: DashboardStyle.spacing) {
+                            ForEach(section.cardIDs, id: \.self) { id in
+                                demoItem(id: id)
+                                    .dashboardColumn((section.cardIDs.firstIndex(of: id) ?? 0) % 2)
+                            }
                         }
                         #endif
                     }
@@ -111,10 +122,12 @@ struct HealthyDemoView: View {
         #if !os(tvOS)
         .background(DashboardCanvasBackdrop(appearance: DashboardAppearance()))
         #endif
+        #if os(tvOS)
         .background(GeometryReader { geometry in
             Color.clear.onAppear { width = geometry.size.width }
                 .onChange(of: geometry.size.width) { _, value in width = value }
         })
+        #endif
         .editorTitle(String(localized: "Healthy demo", locale: locale))
         .accessibilityIdentifier("healthy-demo-screen")
     }
@@ -398,8 +411,16 @@ struct WidgetCard: View {
             }
         }
         .lineLimit(widgetSize == nil ? nil : 2)
-        .padding(presentationRules.cardPadding).frame(maxWidth: .infinity, maxHeight: widgetSize == nil ? nil : .infinity, alignment: .topLeading)
+        .padding(presentationRules.cardPadding).frame(maxWidth: .infinity, maxHeight: cardMaxHeight, alignment: .topLeading)
         .dashboardCardSurface()
+    }
+    /// Cards accept their reflow row's tallest height so two-column rows align cleanly.
+    private var cardMaxHeight: CGFloat? {
+        #if os(tvOS)
+        widgetSize == nil ? nil : .infinity
+        #else
+        .infinity
+        #endif
     }
     private var totalValueCount: Int {
         switch snapshot.value {
