@@ -58,10 +58,10 @@ def wire_date(date):
 
 def peak_date(now):
     """The latest 03:12 in this machine's time zone. A simulator uses the same zone."""
-    local = now.astimezone()
-    peak = local.replace(hour=3, minute=12, second=0, microsecond=0)
-    if peak > local:
-        peak = (local - timedelta(days=1)).replace(hour=3, minute=12, second=0, microsecond=0)
+    # Wall-clock dates have no offset, so 03:12 stays 03:12 on either side of a clock change.
+    peak = now.astimezone().replace(tzinfo=None, hour=3, minute=12, second=0, microsecond=0)
+    if peak.astimezone() > now:
+        peak -= timedelta(days=1)
     return peak.astimezone(timezone.utc)
 
 

@@ -2,10 +2,12 @@
 from datetime import datetime, timedelta, timezone
 import http.client
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -122,6 +124,23 @@ class HubTests(unittest.TestCase):
             _, page = self.list("system_stats", token, perPage=100, sort="-created",
                                 filter=f"system = '{hub.COMPUTERS[1]['id']}' && type = '{kind}'")
             self.assertEqual((page["totalItems"], page["totalPages"]), (rows, 1), kind)
+
+    def test_peak_is_at_the_same_wall_clock_time_across_clock_changes(self):
+        previous = os.environ.get("TZ")
+
+        def restore():
+            os.environ.pop("TZ", None) if previous is None else os.environ.update(TZ=previous)
+            time.tzset()
+        self.addCleanup(restore)
+        os.environ["TZ"] = "America/New_York"
+        time.tzset()
+        # Just after each clock change, the latest 03:12 is still the day before, at the old offset.
+        for now, expected in (("2026-03-08T07:05:00+00:00", "2026-03-07T03:12:00-05:00"),
+                              ("2026-03-08T12:00:00+00:00", "2026-03-08T03:12:00-04:00"),
+                              ("2026-11-01T07:30:00+00:00", "2026-10-31T03:12:00-04:00"),
+                              ("2026-11-01T18:00:00+00:00", "2026-11-01T03:12:00-05:00")):
+            with self.subTest(now=now):
+                self.assertEqual(hub.peak_date(datetime.fromisoformat(now)), datetime.fromisoformat(expected))
 
     def test_known_peak_is_the_highest_value_of_the_last_24_hours(self):
         token = self.token()
