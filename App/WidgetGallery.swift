@@ -22,7 +22,7 @@ struct WidgetGallery: View {
                 DashboardReflowCardGrid(spacing: 24) {
                     ForEach(samples, id: \.config.id) { snapshot in
                         WidgetCard(snapshot: snapshot, now: now, isDemo: true, presentationDate: now)
-                            .dashboardColumn((samples.firstIndex { $0.config.id == snapshot.config.id } ?? 0) % 2)
+                            .dashboardReflowColumn((samples.firstIndex { $0.config.id == snapshot.config.id } ?? 0) % 2)
                     }
                 }
                 #endif
@@ -108,7 +108,7 @@ struct HealthyDemoView: View {
                         DashboardReflowCardGrid(spacing: DashboardStyle.spacing) {
                             ForEach(section.cardIDs, id: \.self) { id in
                                 demoItem(id: id)
-                                    .dashboardColumn((section.cardIDs.firstIndex(of: id) ?? 0) % 2)
+                                    .dashboardReflowColumn((section.cardIDs.firstIndex(of: id) ?? 0) % 2)
                             }
                         }
                         #endif
@@ -411,16 +411,8 @@ struct WidgetCard: View {
             }
         }
         .lineLimit(widgetSize == nil ? nil : 2)
-        .padding(presentationRules.cardPadding).frame(maxWidth: .infinity, maxHeight: cardMaxHeight, alignment: .topLeading)
+        .padding(presentationRules.cardPadding).frame(maxWidth: .infinity, maxHeight: widgetSize == nil ? nil : .infinity, alignment: .topLeading)
         .dashboardCardSurface()
-    }
-    /// Cards accept their reflow row's tallest height so two-column rows align cleanly.
-    private var cardMaxHeight: CGFloat? {
-        #if os(tvOS)
-        widgetSize == nil ? nil : .infinity
-        #else
-        .infinity
-        #endif
     }
     private var totalValueCount: Int {
         switch snapshot.value {

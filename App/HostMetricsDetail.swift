@@ -93,7 +93,7 @@ struct HostMetricsDetail: View {
                 DashboardReflowCardGrid(spacing: 16) {
                     ForEach(orderedSections) { section in
                         metricSectionCard(section)
-                            .dashboardColumn((orderedSections.firstIndex(of: section) ?? 0) % 2)
+                            .dashboardReflowColumn((orderedSections.firstIndex(of: section) ?? 0) % 2)
                     }
                 }
                 #endif
@@ -120,11 +120,7 @@ struct HostMetricsDetail: View {
             sectionContent(section)
         }
         .padding(sectionPadding)
-        #if os(tvOS)
         .frame(maxWidth: .infinity, alignment: .leading)
-        #else
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        #endif
         .dashboardCardSurface()
         #if os(tvOS)
         .accessibilityElement(children: .combine)
