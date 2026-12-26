@@ -360,29 +360,51 @@ struct DashboardReflowLayout: Layout {
 }
 
 /// Two-column card reflow on regular-width, non-accessibility contexts with a
-/// single-column LazyVStack fallback for compact iPhone and Dynamic Type sizes.
+/// single-column fallback for compact iPhone, narrow regular windows and
+/// Dynamic Type sizes.
 struct DashboardReflowCardGrid<Content: View>: View {
+    #if !os(macOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.layoutDirection) private var layoutDirection
     let spacing: CGFloat
+    var minimumCardWidth: CGFloat = 320
     @ViewBuilder let content: () -> Content
     @State private var fold = DashboardFoldMetrics()
 
     var body: some View {
-        if horizontalSizeClass != .compact && !dynamicTypeSize.isAccessibilitySize {
-            DashboardReflowLayout(spacing: spacing, fold: fold, direction: layoutDirection) {
-                content()
-            }
-            .onGeometryChange(for: DashboardFoldMetrics.self) { proxy in
-                DashboardFoldMetrics(reading: proxy)
-            } action: { metrics in
-                if metrics != fold { fold = metrics }
-            }
+        #if os(macOS)
+        // macOS windows resize freely and have no horizontal size class; the
+        // layout's own width guard picks one or two readable columns.
+        if !dynamicTypeSize.isAccessibilitySize {
+            reflow
         } else {
-            LazyVStack(alignment: .leading, spacing: spacing) {
-                content()
-            }
+            singleColumn
+        }
+        #else
+        if horizontalSizeClass != .compact && !dynamicTypeSize.isAccessibilitySize {
+            reflow
+        } else {
+            singleColumn
+        }
+        #endif
+    }
+
+    private var reflow: some View {
+        DashboardReflowLayout(spacing: spacing, minimumCardWidth: minimumCardWidth, fold: fold, direction: layoutDirection) {
+            content()
+        }
+        .onGeometryChange(for: DashboardFoldMetrics.self) { proxy in
+            DashboardFoldMetrics(reading: proxy)
+        } action: { metrics in
+            if metrics != fold { fold = metrics }
+        }
+    }
+
+    private var singleColumn: some View {
+        LazyVStack(alignment: .leading, spacing: spacing) {
+            content()
         }
     }
 }

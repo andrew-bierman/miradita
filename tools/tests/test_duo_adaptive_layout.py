@@ -47,6 +47,19 @@ class SharedReflowLayoutTests(unittest.TestCase):
         )
         self.assertIn("LazyVStack(alignment: .leading, spacing: spacing)", design)
 
+    def test_card_grid_compiles_without_horizontal_size_class_on_macos(self):
+        design = source("App/DashboardDesign.swift")
+        # horizontalSizeClass is unavailable on macOS; only reference it inside
+        # the non-macOS environment declaration and branch.
+        self.assertIn("#if !os(macOS)\n    @Environment(\\.horizontalSizeClass)", design)
+        self.assertIn("#if os(macOS)", design)
+        self.assertRegex(
+            design,
+            r"#if os\(macOS\)[\s\S]*?if !dynamicTypeSize\.isAccessibilitySize \{\s*reflow\s*\} else \{\s*singleColumn\s*\}",
+        )
+        # macOS relies on the layout width guard instead of a size class.
+        self.assertIn("minimumCardWidth: minimumCardWidth", design)
+
     def test_owned_card_screens_use_shared_reflow(self):
         gallery = source("App/WidgetGallery.swift")
         self.assertIn("DashboardReflowCardGrid", gallery)
@@ -73,6 +86,11 @@ class SettingsWideLayoutTests(unittest.TestCase):
         self.assertIn("navigationSplitViewColumnWidth(min: 260, ideal: 300)", settings)
         self.assertNotRegex(settings, r"navigationSplitViewColumnWidth\([^)]*\bmax:")
         self.assertRegex(settings, r"#else\s+NavigationStack\s*\{")
+        # Selection drives the detail column instead of pushing destinations
+        # into the sidebar's own stack on regular width.
+        self.assertIn("List(selection: splitSelection)", settings)
+        self.assertRegex(settings, r"#if os\(iOS\)\s+return \$selectedRoute\s+#else\s+return nil")
+        self.assertRegex(settings, r"if let selectedRoute \{\s*destination\(selectedRoute\)")
 
     def test_settings_identifiers_are_preserved(self):
         settings = source("App/DashboardSettingsView.swift")

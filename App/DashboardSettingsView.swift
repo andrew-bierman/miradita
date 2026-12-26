@@ -24,23 +24,27 @@ struct DashboardSettingsView<Destination: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var confirmDisconnect = false
+    @State private var selectedRoute: Route?
 
     var body: some View {
         #if os(iOS)
-        // NavigationSplitView collapses to a stack on compact iPhone and shows
-        // settings beside the pushed destination on iPhone Duo's inner display.
-        // The container stays the same across size classes, preserving pushes.
+        // Selection drives the detail column so links in the sidebar show beside
+        // the list on regular width (iPhone Duo inner display, iPad) while the
+        // split view still collapses to a stack on compact iPhone.
         NavigationSplitView {
             settingsList
-                .navigationDestination(for: Route.self) { destination($0) }
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
-            ContentUnavailableView(
-                "Settings",
-                systemImage: "gearshape",
-                description: Text("Choose a setting to configure the dashboard.")
-            )
-            .navigationTitle("Settings")
+            if let selectedRoute {
+                destination(selectedRoute)
+            } else {
+                ContentUnavailableView(
+                    "Settings",
+                    systemImage: "gearshape",
+                    description: Text("Choose a setting to configure the dashboard.")
+                )
+                .navigationTitle("Settings")
+            }
         }
         #else
         NavigationStack {
@@ -50,8 +54,18 @@ struct DashboardSettingsView<Destination: View>: View {
         #endif
     }
 
+    /// On iOS the split view turns list rows into sidebar selection; the
+    /// other platforms keep their stack-driven NavigationLink behavior.
+    private var splitSelection: Binding<Route?>? {
+        #if os(iOS)
+        return $selectedRoute
+        #else
+        return nil
+        #endif
+    }
+
     private var settingsList: some View {
-        List {
+        List(selection: splitSelection) {
             Section("Dashboard") {
                 Button("Refresh now", systemImage: "arrow.clockwise") {
                     if !isRefreshing { refresh() }
