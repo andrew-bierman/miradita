@@ -409,13 +409,12 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(connect.isEnabled, "An empty form cannot connect")
         let email = app.textFields["Beszel account email"]
         reveal(email, in: app)
-        email.tap(); email.typeText("fixture@example.invalid")
+        enterText("fixture@example.invalid", into: email, placeholder: "Email")
         XCTAssertFalse(connect.isEnabled, "An email without a password cannot connect")
         let password = app.secureTextFields["Password"]
         reveal(password, in: app)
-        password.tap(); password.typeText("test-only-not-a-credential")
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: connect)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed, "A filled form must enable Connect")
+        enterText("test-only-not-a-credential", into: password, placeholder: "Password")
+        XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 10), "A filled form must enable Connect")
         // Never submitted: Cancel must work with the keyboard up and drop the entries.
         tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
@@ -455,6 +454,7 @@ final class DashboardMobileUITests: XCTestCase {
         let app = launchStandardBoard()
         try submitSignIn(to: app, password: "synthetic-wrong-password", remember: false)
         let rejection = app.descendants(matching: .any).matching(identifier: "sign-in-error").firstMatch
+        XCTAssertTrue(rejection.waitForExistence(timeout: 10), "Rejected sign-in must show an error")
         reveal(rejection, in: app)
         XCTAssertEqual(rejection.label, "The server rejected sign-in. Check your existing Beszel email and password.")
         capture("mobile-hub-rejected")
@@ -621,6 +621,16 @@ final class DashboardMobileUITests: XCTestCase {
 
     /// Types every value like a person would, then presses Connect.
     /// The app keeps the last server address, so replace the one an earlier test typed.
+    @MainActor private func enterText(_ text: String, into field: XCUIElement, placeholder: String) {
+        field.tap()
+        field.typeText(text)
+        if (field.value as? String) == placeholder || (field.value as? String ?? "").isEmpty {
+            field.tap()
+            field.typeText(text)
+        }
+        XCTAssertNotEqual(field.value as? String, placeholder, "\(field) must accept typed text")
+    }
+
     @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
         let previous = server.value as? String ?? ""
         server.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()

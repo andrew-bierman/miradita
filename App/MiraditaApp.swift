@@ -1247,6 +1247,7 @@ struct ConnectionView: View {
                     if let sessionError = session.error {
                         Label(sessionError, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
+                            .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("sign-in-error")
                     }
                     Button("Retry saved sign-in", action: retryRestore)
@@ -1294,6 +1295,7 @@ struct ConnectionView: View {
                 Section {
                     Label(sessionError, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
+                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("sign-in-error")
                 }
             }
