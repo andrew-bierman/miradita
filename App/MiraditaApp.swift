@@ -949,27 +949,29 @@ private struct MobileComputersSplitView: View {
                         description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale))
                     )
                 } else {
-                    List(store.hosts, selection: $selectedHostID) { host in
-                        HStack(spacing: 12) {
-                            DashboardIconBadge(
-                                systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
-                                tint: host.status == "up" && store.error == nil ? .accentColor : .orange
-                            )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(host.name).font(.headline)
-                                Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
+                    List(selection: $selectedHostID) {
+                        ForEach(store.hosts) { host in
+                            HStack(spacing: 12) {
+                                DashboardIconBadge(
+                                    systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
+                                    tint: host.status == "up" && store.error == nil ? .accentColor : .orange
+                                )
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(host.name).font(.headline)
+                                    Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .monospacedDigit()
+                                }
+                                Spacer(minLength: 8)
+                                StatusBadgePill(
+                                    text: localizedHostStatus(host.status, locale: locale),
+                                    tint: host.status == "up" && store.error == nil ? .green : .orange
+                                )
                             }
-                            Spacer(minLength: 8)
-                            StatusBadgePill(
-                                text: localizedHostStatus(host.status, locale: locale),
-                                tint: host.status == "up" && store.error == nil ? .green : .orange
-                            )
+                            .padding(.vertical, 2)
+                            .tag(host.id)
                         }
-                        .padding(.vertical, 2)
-                        .tag(host.id)
                     }
                     .refreshable { refresh() }
                 }
