@@ -227,4 +227,72 @@ final class DashboardAdaptiveLayoutTests: XCTestCase {
         XCTAssertEqual(standard.columnCount(availableWidth: 1180, requestedColumns: 3,
                                             minimumCardWidth: touchMinimum, division: horizontal), 3)
     }
+
+    func testReflowRegionsHonorsRuntimeSpacingOverride() {
+        let standard = DashboardPresentationRules(density: .standard)
+        // Runtime spacing (16 in the gallery) narrows the gutter and threshold
+        // even though the rules' own grid spacing is 24.
+        let tight = standard.reflowRegions(width: 600, minimumCardWidth: 280, spacing: 16)
+        XCTAssertEqual(tight.columnCount, 2)
+        XCTAssertEqual(tight.leadingWidth, 292)
+        XCTAssertEqual(tight.trailingStart, 308)
+        XCTAssertEqual(tight.trailingWidth, 292)
+        XCTAssertEqual(tight.gutter, 16)
+        XCTAssertFalse(tight.anchorsToDivision)
+
+        // Comfortable runtime spacing of 28 on standard rules.
+        let loose = standard.reflowRegions(width: 844, minimumCardWidth: 380, spacing: 28)
+        XCTAssertEqual(loose.columnCount, 2)
+        XCTAssertEqual(loose.leadingWidth, 408)
+        XCTAssertEqual(loose.trailingStart, 436)
+        XCTAssertEqual(loose.trailingWidth, 408)
+        XCTAssertEqual(loose.gutter, 28)
+
+        // Nil spacing keeps using the rules' gridSpacing for existing callers.
+        XCTAssertEqual(standard.reflowRegions(width: 600, minimumCardWidth: 280),
+                       standard.reflowRegions(width: 600, minimumCardWidth: 280, spacing: 24))
+        XCTAssertEqual(standard.reflowRegions(width: 844, minimumCardWidth: 320, division: nil).gutter, 24)
+
+        // Active folds use the wider of runtime spacing and fold clearance.
+        let division = DashboardDivisionGeometry(minX: 438, maxX: 462, minY: 0, maxY: 900, isActive: true)
+        let wideSpacing = standard.reflowRegions(width: 900, minimumCardWidth: 320,
+                                                 spacing: 40, division: division)
+        XCTAssertEqual(wideSpacing.columnCount, 2)
+        XCTAssertEqual(wideSpacing.leadingWidth, 430)
+        XCTAssertEqual(wideSpacing.trailingStart, 470)
+        XCTAssertEqual(wideSpacing.trailingWidth, 430)
+        XCTAssertEqual(wideSpacing.gutter, 40)
+        XCTAssertTrue(wideSpacing.anchorsToDivision)
+
+        let narrowSpacing = standard.reflowRegions(width: 900, minimumCardWidth: 320,
+                                                   spacing: 16, division: division)
+        XCTAssertEqual(narrowSpacing.columnCount, 2)
+        XCTAssertEqual(narrowSpacing.leadingWidth, 432)
+        XCTAssertEqual(narrowSpacing.trailingStart, 468)
+        XCTAssertEqual(narrowSpacing.trailingWidth, 432)
+        XCTAssertEqual(narrowSpacing.gutter, 36)
+        XCTAssertTrue(narrowSpacing.anchorsToDivision)
+
+        // Inactive folds keep their anchor and use the runtime spacing as gutter.
+        let inactive = DashboardDivisionGeometry(minX: 438, maxX: 462, minY: 0, maxY: 900, isActive: false)
+        let anchored = standard.reflowRegions(width: 900, minimumCardWidth: 320,
+                                              spacing: 16, division: inactive)
+        XCTAssertEqual(anchored.columnCount, 2)
+        XCTAssertEqual(anchored.leadingWidth, 442)
+        XCTAssertEqual(anchored.trailingStart, 458)
+        XCTAssertEqual(anchored.trailingWidth, 442)
+        XCTAssertEqual(anchored.gutter, 16)
+        XCTAssertTrue(anchored.anchorsToDivision)
+
+        // Negative or non-finite spacing clamps to zero instead of inverting columns.
+        for badSpacing in [-10.0, Double.nan, -Double.infinity] {
+            let clamped = standard.reflowRegions(width: 660, minimumCardWidth: 320,
+                                                 spacing: badSpacing)
+            XCTAssertEqual(clamped.columnCount, 2)
+            XCTAssertEqual(clamped.leadingWidth, 330)
+            XCTAssertEqual(clamped.trailingStart, 330)
+            XCTAssertEqual(clamped.trailingWidth, 330)
+            XCTAssertEqual(clamped.gutter, 0)
+        }
+    }
 }

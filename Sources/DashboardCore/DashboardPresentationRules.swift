@@ -173,14 +173,18 @@ public struct DashboardPresentationRules: Equatable, Sendable {
     }
 
     /// Resolves one- or two-column reflow geometry around an optional vertical
-    /// fold. Active folds widen the gutter to cover the division and respect
+    /// fold. `spacing` overrides `gridSpacing` when a caller supplies a runtime
+    /// spacing (for example 16 in a gallery or 28 for comfortable density).
+    /// Active folds widen the gutter to cover the division and respect
     /// asymmetric margins on each side; inactive divisions with a real frame keep
     /// their anchor while zero-sized or horizontal divisions fall back to an even
     /// split. Narrow content and non-finite widths stay single-column.
     public func reflowRegions(width: Double, minimumCardWidth: Double? = nil,
+                              spacing: Double? = nil,
                               division: DashboardDivisionGeometry? = nil) -> DashboardColumnRegions {
         let resolvedWidth = width.isFinite ? max(0, width) : 0
-        let spacing = gridSpacing.isFinite ? max(0, gridSpacing) : 0
+        let rawSpacing = spacing ?? gridSpacing
+        let gap = rawSpacing.isFinite ? max(0, rawSpacing) : 0
         let rawMinimum = minimumCardWidth ?? self.minimumCardWidth
         let minimum = rawMinimum.isFinite ? max(0, rawMinimum) : 0
         let vertical = division?.hasUsableFrame == true ? division : nil
@@ -193,8 +197,8 @@ public struct DashboardPresentationRules: Equatable, Sendable {
             leadingWidth: contentWidth, trailingStart: contentStart, trailingWidth: 0,
             contentStart: contentStart, contentWidth: contentWidth, gutter: 0, anchorsToDivision: false)
         if let vertical {
-            let activeGutter = max(spacing, vertical.width + Self.activeFoldPadding)
-            let gutter = isActive ? activeGutter : spacing
+            let activeGutter = max(gap, vertical.width + Self.activeFoldPadding)
+            let gutter = isActive ? activeGutter : gap
             let midX = dashboardClamped((vertical.minX + vertical.maxX) / 2,
                                         lower: leadingMargin, upper: resolvedWidth - trailingMargin)
             let leadingEnd = dashboardClamped(midX - gutter / 2,
@@ -211,13 +215,13 @@ public struct DashboardPresentationRules: Equatable, Sendable {
             }
             return single
         }
-        guard minimum > 0, contentWidth >= 2 * minimum + spacing else { return single }
-        let leadingWidth = (contentWidth - spacing) / 2
-        let trailingStart = contentStart + leadingWidth + spacing
-        let trailingWidth = max(0, contentWidth - spacing - leadingWidth)
+        guard minimum > 0, contentWidth >= 2 * minimum + gap else { return single }
+        let leadingWidth = (contentWidth - gap) / 2
+        let trailingStart = contentStart + leadingWidth + gap
+        let trailingWidth = max(0, contentWidth - gap - leadingWidth)
         return DashboardColumnRegions(columnCount: 2, leadingStart: contentStart,
             leadingWidth: leadingWidth, trailingStart: trailingStart, trailingWidth: trailingWidth,
-            contentStart: contentStart, contentWidth: contentWidth, gutter: spacing, anchorsToDivision: false)
+            contentStart: contentStart, contentWidth: contentWidth, gutter: gap, anchorsToDivision: false)
     }
 
     /// Inset used by fixed-size summary cards and their loading placeholders.
