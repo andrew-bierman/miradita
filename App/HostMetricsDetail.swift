@@ -87,13 +87,12 @@ struct HostMetricsDetail: View {
                     metricSectionCard(section)
                 }
                 #else
-                let orderedSections = sections
                 // Two-column reflow on regular-width displays keeps the section
                 // hierarchy readable; compact iPhone and Dynamic Type stay one column.
                 DashboardReflowCardGrid(spacing: 16) {
-                    ForEach(orderedSections) { section in
-                        metricSectionCard(section)
-                            .dashboardReflowColumn((orderedSections.firstIndex(of: section) ?? 0) % 2)
+                    ForEach(Array(sections.enumerated()), id: \.element.id) { pair in
+                        metricSectionCard(pair.element)
+                            .dashboardReflowColumn(pair.offset % 2)
                     }
                 }
                 #endif

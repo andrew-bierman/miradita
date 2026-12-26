@@ -16,13 +16,12 @@ struct WidgetGallery: View {
                     }
                 }
                 #else
-                let samples = WidgetFixtures.samples(now: now)
                 // Regular-width inner displays reflow into two columns with the
                 // gutter over a fold; compact iPhone and Dynamic Type stay single-column.
                 DashboardReflowCardGrid(spacing: 24) {
-                    ForEach(samples, id: \.config.id) { snapshot in
-                        WidgetCard(snapshot: snapshot, now: now, isDemo: true, presentationDate: now)
-                            .dashboardReflowColumn((samples.firstIndex { $0.config.id == snapshot.config.id } ?? 0) % 2)
+                    ForEach(Array(WidgetFixtures.samples(now: now).enumerated()), id: \.element.config.id) { pair in
+                        WidgetCard(snapshot: pair.element, now: now, isDemo: true, presentationDate: now)
+                            .dashboardReflowColumn(pair.offset % 2)
                     }
                 }
                 #endif
@@ -106,9 +105,9 @@ struct HealthyDemoView: View {
                         .focusSection()
                         #else
                         DashboardReflowCardGrid(spacing: DashboardStyle.spacing) {
-                            ForEach(section.cardIDs, id: \.self) { id in
-                                demoItem(id: id)
-                                    .dashboardReflowColumn((section.cardIDs.firstIndex(of: id) ?? 0) % 2)
+                            ForEach(Array(section.cardIDs.enumerated()), id: \.element) { pair in
+                                demoItem(id: pair.element)
+                                    .dashboardReflowColumn(pair.offset % 2)
                             }
                         }
                         #endif
