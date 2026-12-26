@@ -36,7 +36,7 @@ private struct VisionDashboard: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 12) {
                                     Label(host.name, systemImage: "desktopcomputer").font(.title2.bold())
-                                    Text(host.status == "up" ? "Up" : "Down • Last known values")
+                                    Label(host.state == .up ? host.state.title() : "\(host.state.title()) • \(String(localized: "Last known values"))", systemImage: host.state.systemImage)
                                     if host.isStale(at: Date()) { Text("Stale sample") }
                                     LabeledContent("CPU", value: MetricFormatting.value(host.cpu, unit: .percent))
                                     LabeledContent("Memory", value: MetricFormatting.value(host.memory, unit: .percent))
