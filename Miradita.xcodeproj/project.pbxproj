@@ -42,6 +42,7 @@
 		106A95C3018DA3B1268E11CD /* CardFieldSelectionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EB32CB3932C0C4F4393A44 /* CardFieldSelectionActions.swift */; };
 		1097973B9F3B4C4BE95263BD /* DashboardLayoutOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC040BEC101B8AF7F0F67B55 /* DashboardLayoutOwnership.swift */; };
 		11227EB5162EB344310BD93D /* ConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74C993D5CF0D36120959A569 /* ConfigurationView.swift */; };
+		50F56D02E4C5F1E4EB6C53B3 /* DashboardDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9C29CBDC3A783945C439B3 /* DashboardDesign.swift */; };
 		11CF609AC0916CDE5ECF290B /* DashboardDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9C29CBDC3A783945C439B3 /* DashboardDesign.swift */; };
 		120A974FBFA8B0DF0C831F05 /* DashboardConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F53A1D8A9CF591E1236DCF89 /* DashboardConfiguration.swift */; };
 		12255A3CDA49B75F949F9906 /* SourceDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4912B7D2F7EBA92B832B6195 /* SourceDocument.swift */; };
@@ -1319,6 +1320,7 @@
 				7C8FDA36102EAD94A950BC58 /* LayoutPresets.swift in Sources */,
 				09AB8A78F43EA239DD56B19D /* MetricFormatting.swift in Sources */,
 				2EEA3A7E1B01373A3045DEA9 /* MetricSeries.swift in Sources */,
+				50F56D02E4C5F1E4EB6C53B3 /* DashboardDesign.swift in Sources */,
 				45FFFB61249C624D65045F60 /* MiraditaVisionApp.swift in Sources */,
 				C996AA363DC6F52DC2116AFD /* Models.swift in Sources */,
 				0CF8D83A5566B1C14F5BFEEE /* NamedDashboardLayout.swift in Sources */,
