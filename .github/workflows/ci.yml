@@ -84,7 +84,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.native == 'true') }}
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
@@ -158,6 +158,8 @@ jobs:
           python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
       - name: Unsigned tvOS Release build
         run: xcodebuild -project Miradita.xcodeproj -scheme Miradita -configuration Release -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Unsigned visionOS Release build
+        run: xcodebuild -project Miradita.xcodeproj -scheme MiraditaVision -configuration Release -destination 'generic/platform=visionOS Simulator' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Verify export compliance in built tvOS app
         run: |
           plist=.build/DerivedData/Build/Products/Release-appletvsimulator/Miradita.app/Info.plist
