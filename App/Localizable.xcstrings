@@ -1275,18 +1275,6 @@
         }
       }
     },
-    "DOWN": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DOWN"
-          }
-        }
-      }
-    },
     "Dashboard configuration": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -3937,18 +3925,6 @@
         }
       }
     },
-    "UP": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UP"
-          }
-        }
-      }
-    },
     "Unable to connect.": {
       "extractionState": "manual",
       "localizations": {
@@ -4740,6 +4716,295 @@
           "stringUnit": {
             "state": "translated",
             "value": "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address."
+          }
+        }
+      }
+    },
+    "Attention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attention"
+          }
+        }
+      }
+    },
+    "Active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        }
+      }
+    },
+    "Recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        }
+      }
+    },
+    "All clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All clear"
+          }
+        }
+      }
+    },
+    "Could not check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not check"
+          }
+        }
+      }
+    },
+    "Not reporting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reporting"
+          }
+        }
+      }
+    },
+    "Source needs sign-in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source needs sign-in"
+          }
+        }
+      }
+    },
+    "Source could not be read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source could not be read"
+          }
+        }
+      }
+    },
+    "Beszel alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel alerts"
+          }
+        }
+      }
+    },
+    "Computers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers"
+          }
+        }
+      }
+    },
+    "The latest check failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The latest check failed"
+          }
+        }
+      }
+    },
+    "Not loaded yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not loaded yet"
+          }
+        }
+      }
+    },
+    "Its data is old": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its data is old"
+          }
+        }
+      }
+    },
+    "No report yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No report yet"
+          }
+        }
+      }
+    },
+    "Its state is unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its state is unknown"
+          }
+        }
+      }
+    },
+    "Its data is not supported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its data is not supported"
+          }
+        }
+      }
+    },
+    "Unknown computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown computer"
+          }
+        }
+      }
+    },
+    "Needs attention: %lld": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention: %lld"
+          }
+        }
+      }
+    },
+    "Nothing found, but not everything could be checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing found, but not everything could be checked"
+          }
+        }
+      }
+    },
+    "Beszel has recorded no alerts. Set alert limits in Beszel, and its alerts appear here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel has recorded no alerts. Set alert limits in Beszel, and its alerts appear here."
+          }
+        }
+      }
+    },
+    "Last known. The latest check failed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known. The latest check failed."
+          }
+        }
+      }
+    },
+    "Start time unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start time unknown"
+          }
+        }
+      }
+    },
+    "Since %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Since %@"
+          }
+        }
+      }
+    },
+    "%@ to %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Sign in to see your computers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to see your computers"
+          }
+        }
+      }
+    },
+    "Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
           }
         }
       }

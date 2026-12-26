@@ -83,7 +83,7 @@ struct DashboardView: View {
     private let policy: CapabilityPolicy
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
-    @State private var store = DashboardStore()
+    @State private var store = DashboardStore(provider: FixtureProvider(scenario: .atLaunch, now: Date()))
     let configuration: ConfigurationStore
     @State private var operational: OperationalStore
     let sourceConnections: SourceConnectionCoordinator
@@ -110,7 +110,7 @@ struct DashboardView: View {
     #else
     @State private var selectedServer: ServerAddress?
     #endif
-    @State private var scenario = DemoScenario.healthy
+    @State private var scenario = DemoScenario.atLaunch
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(policy: CapabilityPolicy = .current, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore) {
@@ -128,6 +128,7 @@ struct DashboardView: View {
     #if os(macOS)
     private enum MacSidebarItem: Hashable {
         case dashboard
+        case attention
         case host(String)
     }
     @State private var selectedSidebarItem: MacSidebarItem? = .dashboard
@@ -136,6 +137,7 @@ struct DashboardView: View {
     #if os(iOS)
     private enum MobileTab: Hashable {
         case dashboard
+        case attention
         case computers
     }
     @State private var selectedMobileTab: MobileTab = .dashboard
@@ -275,17 +277,21 @@ struct DashboardView: View {
                 Section("Overview") {
                     Label(configuration.configuration.title, systemImage: "square.grid.2x2")
                         .tag(MacSidebarItem.dashboard)
+                    Label("Attention", systemImage: "bell")
+                        .badge(attentionReport(at: Date()).active.count)
+                        .tag(MacSidebarItem.attention)
+                        .accessibilityIdentifier("sidebar-attention")
                 }
                 if !store.hosts.isEmpty {
                     Section("Computers") {
                         ForEach(store.hosts) { host in
-                            let healthy = host.status == "up" && !host.isStale(at: fixtureTime) && store.error == nil
+                            let healthy = host.state == .up && !host.isStale(at: fixtureTime) && store.error == nil
                             HStack(spacing: 8) {
                                 // Shape as well as colour, so status survives colour blindness and VoiceOver.
-                                Image(systemName: healthy ? "circle.fill" : "exclamationmark.triangle.fill")
+                                Image(systemName: host.state == .up && !healthy ? "exclamationmark.triangle.fill" : host.state.systemImage)
                                     .imageScale(.small)
-                                    .foregroundStyle(healthy ? Color.green : Color.orange)
-                                    .accessibilityLabel(healthy ? Text(localizedHostStatus(host.status, locale: locale)) : Text("Last known measurements"))
+                                    .foregroundStyle(healthy ? Color.green : host.state == .paused ? .secondary : .orange)
+                                    .accessibilityLabel(host.state == .up && !healthy ? Text("Last known measurements") : Text(host.state.title(locale: locale)))
                                 Text(host.name)
                                     .lineLimit(1)
                                 Spacer(minLength: 4)
@@ -305,6 +311,8 @@ struct DashboardView: View {
                     switch selectedSidebarItem ?? .dashboard {
                     case .dashboard:
                         dashboardScrollContent
+                    case .attention:
+                        attentionList
                     case .host(let hostID):
                         HostDetailView(store: store, hostID: hostID)
                     }
@@ -321,6 +329,10 @@ struct DashboardView: View {
                             .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
                     }
                 }
+                Tab("Attention", systemImage: "bell", value: MobileTab.attention) {
+                    NavigationStack { attentionList }
+                }
+                .badge(attentionReport(at: Date()).active.count)
                 Tab("Computers", systemImage: "desktopcomputer", value: MobileTab.computers) {
                     NavigationStack {
                         mobileComputersList
@@ -338,6 +350,11 @@ struct DashboardView: View {
                 }
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(MobileTab.dashboard)
+
+                NavigationStack { attentionList }
+                    .tabItem { Label("Attention", systemImage: "bell") }
+                    .badge(attentionReport(at: Date()).active.count)
+                    .tag(MobileTab.attention)
 
                 NavigationStack {
                     mobileComputersList
@@ -372,7 +389,7 @@ struct DashboardView: View {
                     HStack(spacing: 12) {
                         DashboardIconBadge(
                             systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
-                            tint: host.status == "up" && store.error == nil ? .accentColor : .orange
+                            tint: host.state == .up && store.error == nil ? .accentColor : .orange
                         )
                         VStack(alignment: .leading, spacing: 2) {
                             Text(host.name).font(.headline)
@@ -383,8 +400,8 @@ struct DashboardView: View {
                         }
                         Spacer(minLength: 8)
                         StatusBadgePill(
-                            text: localizedHostStatus(host.status, locale: locale),
-                            tint: host.status == "up" && store.error == nil ? .green : .orange
+                            text: host.state.title(locale: locale), systemImage: host.state.systemImage,
+                            tint: host.state == .up && store.error == nil ? .green : .orange
                         )
                     }
                     .padding(.vertical, 2)
@@ -441,6 +458,11 @@ struct DashboardView: View {
                 }
                 if hasHostCards && !store.loading && store.error == nil && store.hosts.isEmpty {
                     ContentUnavailableView("No hosts visible", systemImage: "desktopcomputer", description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale)))
+                }
+                let attention = attentionReport(at: Date())
+                if !attention.active.isEmpty {
+                    AttentionStrip(report: attention) { attentionList }
+                        .environment(\.dashboardCardsInteractive, dashboardCardsInteractive)
                 }
                 TimelineView(.periodic(from: .now, by: 10)) { context in
                     #if os(tvOS)
@@ -549,6 +571,20 @@ struct DashboardView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
         }
+    }
+    private var attentionList: some View { AttentionView(report: { attentionReport(at: $0) }, store: store) }
+    private func attentionReport(at now: Date) -> AttentionReport {
+        Attention.evaluate(AttentionInput(
+            hosts: store.hosts,
+            hostsLoaded: store.lastSuccess != nil,
+            hostsInterrupted: store.error != nil,
+            alerts: store.alerts,
+            alertsUnavailable: store.alertsUnavailable,
+            sources: policy.allows(.homepage) ? deployment.configuration.sources.map {
+                AttentionSource(id: $0.id, title: $0.title, snapshot: operational.snapshots[$0.id])
+            } : [],
+            hostsAsOf: store.isDemo ? store.startedAt : nil
+        ), now: now)
     }
     private var isPollingActive: Bool {
         #if os(macOS)
@@ -865,14 +901,14 @@ struct DashboardView: View {
                                         StatusBadgePill(text: String(localized: "DEMO DATA", locale: locale), tint: .secondary)
                                     }
                                     StatusBadgePill(
-                                        text: localizedHostStatus(host.status, locale: locale),
-                                        systemImage: host.status == "up" && !(host.isStale(at: now) || store.error != nil) ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
-                                        tint: host.status == "up" && !(host.isStale(at: now) || store.error != nil) ? .green : .orange
+                                        text: host.state.title(locale: locale),
+                                        systemImage: host.state.systemImage,
+                                        tint: host.state == .up && !(host.isStale(at: now) || store.error != nil) ? .green : .orange
                                     )
                                 }
                                 Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale))")
                                     .font(.title3.bold()).fontDesign(.rounded).monospacedDigit()
-                                Text("\(localizedHostStatus(host.status, locale: locale)) • \(host.isStale(at: now) || store.error != nil ? String(localized: "Stale", locale: locale) : host.status == "up" ? String(localized: "Current", locale: locale) : String(localized: "Last known sample", locale: locale))")
+                                Text("\(host.state.title(locale: locale)) • \(host.isStale(at: now) || store.error != nil ? String(localized: "Stale", locale: locale) : host.state == .up ? String(localized: "Current", locale: locale) : String(localized: "Last known sample", locale: locale))")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             .padding(DashboardStyle.cardPadding)
@@ -980,7 +1016,7 @@ struct HostCard: View {
     var detailed = false
     var isDemo = false
     var stale: Bool { interrupted || host.isStale(at: now) }
-    private var isHealthy: Bool { host.status == "up" && !stale }
+    private var isHealthy: Bool { host.state == .up && !stale }
     private var cpuHistoryPoints: [MetricSeriesPoint] {
         MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })
     }
@@ -1003,8 +1039,8 @@ struct HostCard: View {
                 }
                 Spacer(minLength: 8)
                 StatusBadgePill(
-                    text: localizedHostStatus(host.status, locale: locale),
-                    systemImage: host.status == "up" ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
+                    text: host.state.title(locale: locale),
+                    systemImage: host.state.systemImage,
                     tint: isHealthy ? .green : .orange
                 )
             }
@@ -1052,7 +1088,7 @@ struct HostCard: View {
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 HStack(spacing: 6) {
-                    Text(stale ? String(localized: "STALE • Last known", locale: locale) : host.status == "up" ? String(localized: "Current sample", locale: locale) : String(localized: "Last known sample", locale: locale))
+                    Text(stale ? String(localized: "STALE • Last known", locale: locale) : host.state == .up ? String(localized: "Current sample", locale: locale) : String(localized: "Last known sample", locale: locale))
                         .foregroundStyle(stale ? .orange : .secondary)
                     if let date = host.sampledAt {
                         Text("• \(MetricFormatting.timestamp(date, locale: locale))")
@@ -1524,14 +1560,17 @@ extension View {
     }
 }
 
-private func localizedHostStatus(_ status: String, locale: Locale) -> String {
-    switch status {
-    case "up": String(localized: "UP", locale: locale)
-    case "down": String(localized: "DOWN", locale: locale)
-    default: status
-    }
-}
 private extension DemoScenario {
+    /// Development builds can start in another sample scene, for platforms without a scene menu.
+    static var atLaunch: DemoScenario {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let flag = arguments.firstIndex(of: "--demo-scene"), arguments.indices.contains(flag + 1) {
+            return DemoScenario(rawValue: arguments[flag + 1]) ?? .healthy
+        }
+        #endif
+        return .healthy
+    }
     func localizedTitle(locale: Locale) -> String {
         switch self {
         case .healthy: String(localized: "Healthy", locale: locale)
