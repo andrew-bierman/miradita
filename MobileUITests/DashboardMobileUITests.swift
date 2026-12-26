@@ -409,11 +409,11 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(connect.isEnabled, "An empty form cannot connect")
         let email = app.textFields["Beszel account email"]
         reveal(email, in: app)
-        enterText("fixture@example.invalid", into: email, placeholder: "Email")
+        enterText("fixture@example.invalid", into: email)
         XCTAssertFalse(connect.isEnabled, "An email without a password cannot connect")
         let password = app.secureTextFields["Password"]
         reveal(password, in: app)
-        enterText("test-only-not-a-credential", into: password, placeholder: "Password")
+        enterText("test-only-not-a-credential", into: password)
         XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 10), "A filled form must enable Connect")
         // Never submitted: Cancel must work with the keyboard up and drop the entries.
         tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
@@ -619,18 +619,19 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func switchHub(to scenario: String) async throws { try await hubControl("scenario?name=" + scenario) }
     @MainActor private func hubState() async throws -> HubState { try await hubControl("state", method: "GET") }
 
-    /// Types every value like a person would, then presses Connect.
-    /// The app keeps the last server address, so replace the one an earlier test typed.
-    @MainActor private func enterText(_ text: String, into field: XCUIElement, placeholder: String) {
+    /// Types once. Text the app loses or a field that never takes focus must fail here, not be retyped.
+    @MainActor private func enterText(_ text: String, into field: XCUIElement) {
         field.tap()
+        let focus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [focus], timeout: 10), .completed, "\(field) must take keyboard focus")
         field.typeText(text)
-        if (field.value as? String) == placeholder || (field.value as? String ?? "").isEmpty {
-            field.tap()
-            field.typeText(text)
-        }
-        XCTAssertNotEqual(field.value as? String, placeholder, "\(field) must accept typed text")
+        // A secure field reports one bullet for each character.
+        let expected = field.elementType == .secureTextField ? String(repeating: "\u{2022}", count: text.count) : text
+        waitForValue(expected, on: field)
     }
 
+    /// Types every value like a person would, then presses Connect.
+    /// The app keeps the last server address, so replace the one an earlier test typed.
     @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
         let previous = server.value as? String ?? ""
         server.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
@@ -825,17 +826,14 @@ final class DashboardMobileUITests: XCTestCase {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
         waitUntilHittable(advanced)
-        advanced.tap()
-        let expanded = NSPredicate(format: "label == %@", "Hide advanced options")
-        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expanded, object: advanced)], timeout: 3) != .completed,
-           advanced.exists && advanced.isHittable {
-            advanced.tap()
-            XCTAssertEqual(
-                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expanded, object: advanced)], timeout: 5),
-                .completed,
-                "Advanced options must expand"
-            )
+        // A tap that lands while the list is still coasting only stops the scroll.
+        var frame = CGRect.null
+        for _ in 0..<25 where advanced.frame != frame {
+            frame = advanced.frame
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
         }
+        advanced.tap()
+        XCTAssertTrue(advanced.wait(for: \.label, toEqual: "Hide advanced options", timeout: 10), "One tap must open advanced options")
         let action = app.buttons[identifier]
         reveal(action, in: app)
         action.tap()
