@@ -30,4 +30,23 @@ Standalone field save captures the target layout/card/source and rejects stale t
 
 Named layouts and active selection remain device-local. Collection limits remain 16 layouts and an 8 MiB model envelope; tvOS additionally preflights the aggregate preferences domain against a conservative 480 KiB budget before mutation, including mirrors/backups/other settings. Oversized mutations fail visibly and preserve prior bytes rather than dropping evidence. Existing usable layouts remain readable after rejected migration/recovery.
 
-Miradita is the selected product name. Legacy technical asset/project names do not require a product rename. Compiled icon/Top Shelf/parallax acceptance remains pending. Other Apple-platform qualification, full live provider parity, enabled-accessibility/long-running physical checks and distribution remain separate work. Future iCloud synchronization has no approved design and is not a launch prerequisite in this scope. No sync entitlement or implicit credential synchronization is included.
+Miradita is the selected product name. Legacy technical asset/project names do not require a product rename. Compiled icon/Top Shelf/parallax acceptance remains pending. Other Apple-platform qualification, full live provider parity, enabled-accessibility/long-running physical checks and distribution remain separate work. iCloud sync is not a launch prerequisite in this scope.
+
+## iCloud sync
+
+Sync is gated by the `iCloudSync` capability: Release builds disable it and never open the iCloud store. In development builds it is off until enabled under Settings → Version History & Sync. Local stores stay authoritative, so editing never depends on iCloud or a network.
+
+| Shared | Kept on each device |
+| --- | --- |
+| Layout names, sections, cards, order, labels, appearance, paging | Active layout |
+| Source endpoints, fields and bindings, including private server URLs, in the user's own iCloud account | Columns and visual density, after a layout first arrives with its shared defaults |
+| Credential reference (ID, origin, method) for a newly arriving source | Credential reference for a source already on the device, while its server is unchanged |
+| | Import evidence, passwords, tokens, sessions and live telemetry |
+
+`DashboardSyncEngine` merges by stable layout and source ID against the last state both sides saw. iCloud key-value storage keeps only one of two competing writes, so each payload lists the latest write it includes from every device; a device missing from that list merges its changes again. If both sides edited one item, the iCloud version stays and the local version goes to Version History first. An edit outlives a concurrent deletion.
+
+A payload carries the ID of its data set. A different or missing data set pauses sync until the user chooses. Another account's data is never merged, and local data is never uploaded to it, without that choice. Unknown payload versions and unreadable local data stop sync without writing.
+
+The payload and its history share the 1 MB key-value quota. A larger collection reports an error and stays local; supporting the full 8 MiB collection would need a CloudKit transport.
+
+Before enabling sync in Release: give all platforms one shared key-value store identifier (the entitlements currently derive it from each target's bundle ID, so targets with different IDs do not share data), then verify signed phone/iPad ↔ Apple TV propagation, reconnect and account isolation.

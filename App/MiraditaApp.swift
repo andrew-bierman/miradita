@@ -62,6 +62,23 @@ private extension Notification.Name {
         #endif
     }
 }
+/// Reports saved changes to sync. It draws nothing: status and controls live in Settings.
+private struct DashboardSyncLifecycle: ViewModifier {
+    let sync: DashboardSyncEngine
+    let configuration: ConfigurationStore
+    let deployment: DeploymentStore
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .task { sync.start() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { sync.refresh() }
+            }
+            .onChange(of: configuration.layouts) { _, _ in sync.localConfigurationDidChange() }
+            .onChange(of: deployment.generation) { _, _ in sync.localConfigurationDidChange() }
+    }
+}
 struct DashboardView: View {
     private let policy: CapabilityPolicy
     @Environment(\.layoutDirection) private var layoutDirection
@@ -71,6 +88,7 @@ struct DashboardView: View {
     @State private var operational: OperationalStore
     let sourceConnections: SourceConnectionCoordinator
     let deployment: DeploymentStore
+    @State private var sync: DashboardSyncEngine
     @State private var activeSourceIdentity = ""
     @State private var previewError: String?
     @State private var viewMode: DashboardViewMode = .view
@@ -100,6 +118,10 @@ struct DashboardView: View {
         self.sourceConnections = sourceConnections
         self.deployment = deployment
         self.configuration = configuration
+        _sync = State(initialValue: DashboardSyncEngine.live(
+            policy: policy, configuration: configuration, deployment: deployment,
+            deviceName: { SyncHistorySettingsView.currentDeviceName }
+        ))
         _operational = State(initialValue: OperationalStore(provider: OperationalClient(authorization: sourceConnections.authorization)))
     }
     @State private var screenPage = 0
@@ -121,6 +143,7 @@ struct DashboardView: View {
 
     var body: some View {
         rootNavigation
+        .modifier(DashboardSyncLifecycle(sync: sync, configuration: configuration, deployment: deployment))
         #if os(macOS)
         // Menu commands are app-wide notifications; only the key window acts on them.
         .onReceive(NotificationCenter.default.publisher(for: .miraditaRefreshCommand)) { _ in
@@ -569,7 +592,7 @@ struct DashboardView: View {
         case .sources: DeploymentView(store: deployment, connections: sourceConnections)
         case .fields: SourceFieldSettingsView(deployment: deployment, configuration: configuration, snapshots: operational.snapshots)
         case .advanced: ConfigurationView(store: configuration, deployment: deployment, connections: sourceConnections)
-        case .syncHistory: SyncHistorySettingsView(configuration: configuration, deployment: deployment)
+        case .syncHistory: SyncHistorySettingsView(sync: sync)
         case .about: AboutPrivacyView()
         case .demo: HealthyDemoView()
         #if DEBUG

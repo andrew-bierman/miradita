@@ -395,6 +395,14 @@ public enum ConfigurationError: LocalizedError {
         mutateLayouts { try persist(layouts, activeID: id) }
     }
 
+    /// False while the stored collection is unreadable; an empty in-memory list is then not a deletion.
+    var hasReadableLayouts: Bool { !collectionUnreadable && !layouts.isEmpty }
+
+    /// Replaces the collection from sync or version history under the same conflict and budget checks as an edit.
+    func replaceLayouts(_ updated: [NamedDashboardLayout], activeLayoutID: String) throws {
+        try persist(updated, activeID: activeLayoutID)
+    }
+
     private func mutateLayouts(_ action: () throws -> Void) -> Bool {
         do { try action(); return true }
         catch { self.error = error.localizedDescription; return false }

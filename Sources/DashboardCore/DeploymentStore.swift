@@ -45,6 +45,18 @@ import Observation
             return false
         }
     }
+    /// False when stored sources cannot be decoded; the empty in-memory value is then not a deletion.
+    var hasReadableConfiguration: Bool {
+        guard defaults.object(forKey: Self.storageKey) != nil else { return true }
+        return defaults.data(forKey: Self.storageKey).flatMap { try? DeploymentConfiguration.decode($0) } != nil
+    }
+    /// Replaces the sources from sync or version history, throwing before anything is written.
+    func replace(with candidate: DeploymentConfiguration) throws {
+        guard matches(expectedGeneration: generation) else { throw SourceAuthorizationError.configurationChanged }
+        let data = try candidate.encoded()
+        _ = try preflight(data)
+        guard apply(data) else { throw ConfigurationError.invalid }
+    }
     func preflight(_ data: Data) throws -> DeploymentConfiguration {
         let candidate = try DeploymentConfiguration.decode(data)
         try UserDefaultsStorageBudget.validate(current: defaults.dictionaryRepresentation(), setting: [Self.storageKey: try candidate.encoded()], maximumBytes: storageBudgetBytes)

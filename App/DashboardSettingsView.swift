@@ -76,9 +76,11 @@ struct DashboardSettingsView<Destination: View>: View {
                               icon: "play.rectangle", route: .demo)
                     }
                 }
-                Section("iCloud") {
-                    entry("Version History & Sync", detail: "iCloud snapshots, restore, and Keychain sync",
-                          icon: "icloud.and.arrow.up", route: .syncHistory)
+                if policy.allows(.iCloudSync) {
+                    Section("iCloud") {
+                        entry("Version History & Sync", detail: "Share dashboards between your devices and restore earlier versions",
+                              icon: "icloud.and.arrow.up", route: .syncHistory)
+                    }
                 }
                 Section("Advanced") {
                     entry("Import & configuration", detail: "Preview a board before replacing your layout",
