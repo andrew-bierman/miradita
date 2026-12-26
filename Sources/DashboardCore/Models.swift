@@ -16,10 +16,72 @@ public struct HostSnapshot: Identifiable, Sendable {
     public var loadAverage: [Double]? = nil
     /// True when this refresh could not load history, so `history` holds the last loaded samples, if any.
     public var historyUnavailable = false
+    /// Loads samples older than `history`. Nil when the source keeps none.
+    public var archive: (any HostHistoryArchive)? = nil
+    public var state: HostState { HostState(status) }
     public func isStale(at now: Date) -> Bool {
         guard let sampledAt else { return true }
         return now.timeIntervalSince(sampledAt) > 180
     }
+}
+/// What the hub says about a computer. Each state has its own word and symbol, so color is never the only sign.
+public enum HostState: String, CaseIterable, Sendable {
+    case up, down, paused, pending, unknown
+    public init(_ status: String) { self = HostState(rawValue: status) ?? .unknown }
+    public func title(locale: Locale = .current) -> String {
+        switch self {
+        case .up: String(localized: "Up", locale: locale)
+        case .down: String(localized: "Down", locale: locale)
+        case .paused: String(localized: "Paused", locale: locale)
+        case .pending: String(localized: "Pending", locale: locale)
+        case .unknown: String(localized: "Unknown", locale: locale)
+        }
+    }
+    public var systemImage: String {
+        switch self {
+        case .up: "checkmark.circle.fill"
+        case .down: "xmark.octagon.fill"
+        case .paused: "pause.circle.fill"
+        case .pending: "clock.fill"
+        case .unknown: "questionmark.circle.fill"
+        }
+    }
+}
+/// How far back a chart looks. Beszel averages older samples into longer records, one type for each range.
+public enum HostHistoryRange: String, CaseIterable, Identifiable, Sendable {
+    case hour, halfDay, day, week, month
+    public var id: String { rawValue }
+    public var recordType: String {
+        switch self {
+        case .hour: "1m"
+        case .halfDay: "10m"
+        case .day: "20m"
+        case .week: "120m"
+        case .month: "480m"
+        }
+    }
+    public var sampleInterval: TimeInterval {
+        switch self {
+        case .hour: 60
+        case .halfDay: 600
+        case .day: 1_200
+        case .week: 7_200
+        case .month: 28_800
+        }
+    }
+    public var span: TimeInterval {
+        switch self {
+        case .hour: 3_600
+        case .halfDay: 43_200
+        case .day: 86_400
+        case .week: 604_800
+        case .month: 2_592_000
+        }
+    }
+}
+public protocol HostHistoryArchive: Sendable {
+    /// Samples in the range, oldest first.
+    func history(of hostID: String, range: HostHistoryRange) async throws -> [MetricPoint]
 }
 public struct MetricPoint: Identifiable, Sendable {
     public var id: Date { date }
@@ -41,7 +103,7 @@ public enum DashboardError: Error, LocalizedError, Equatable {
         case .unsafeURL: String(localized: "Use an HTTP or HTTPS server root without credentials, paths, queries or fragments.")
         case .transport(let code):
             if code == URLError.appTransportSecurityRequiresSecureConnection.rawValue {
-                "Connection blocked by this build's transport security policy (Network -1022). Use HTTPS or contact the developer."
+                String(localized: "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address.")
             } else {
                 "Could not reach the server (Network \(code)). Check this device's network access and retry."
             }
@@ -82,5 +144,11 @@ public enum PBDate {
         if let date = formatter.date(from: normalized) { return date }
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: normalized)
+    }
+    /// The format PocketBase stores, so dates in a filter compare as text.
+    static func string(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: date).replacingOccurrences(of: "T", with: " ")
     }
 }

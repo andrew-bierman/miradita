@@ -64,3 +64,31 @@ import Observation
         }
     }
 }
+
+/// The range one detail screen shows. A chart stays until its replacement has loaded.
+@MainActor @Observable public final class HostHistoryLoader {
+    public enum Phase: Equatable, Sendable { case ready, loading, failed(String) }
+    public private(set) var phase = Phase.ready
+    /// The range that `samples` covers, which is the last one that loaded.
+    public private(set) var shown = HostHistoryRange.hour
+    /// Samples of `shown`. Empty for the last hour, which every refresh already brings.
+    public private(set) var samples: [MetricPoint] = []
+    private var hostID: String?
+    private var sequence = 0
+    public init() {}
+    public func load(_ range: HostHistoryRange, of hostID: String, from archive: (any HostHistoryArchive)?) async {
+        sequence += 1
+        let current = sequence
+        if self.hostID != hostID { self.hostID = hostID; shown = .hour; samples = [] }
+        guard range != .hour, let archive else { shown = .hour; samples = []; phase = .ready; return }
+        phase = .loading
+        do {
+            let loaded = try await archive.history(of: hostID, range: range)
+            guard current == sequence, !Task.isCancelled else { return }
+            samples = loaded; shown = range; phase = .ready
+        } catch {
+            guard current == sequence, !Task.isCancelled else { return }
+            phase = .failed((error as? DashboardError)?.localizedDescription ?? String(localized: "This range could not be loaded."))
+        }
+    }
+}

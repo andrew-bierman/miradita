@@ -18,10 +18,11 @@ public struct FixtureProvider: DashboardProvider {
             let history = (0..<30).map { tick in
                 MetricPoint(date: sample.addingTimeInterval(Double(tick - 29) * 60), cpu: 23 + Double(index * 10) + sin(Double(tick) / 3) * 12, memory: 42 + Double(index * 14) + cos(Double(tick) / 5) * 4, metrics: Self.metrics(index: index, tick: tick))
             }
-            return HostSnapshot(id: "fixture-\(index)", name: name, status: scenario == .down && index == 1 ? "down" : "up", sampledAt: sample, cpu: 23 + Double(index * 10), memory: 42 + Double(index * 14), disk: 38 + Double(index * 20), bytesPerSecond: Double(2 + index) * 1_048_576, history: history, metrics: history.last?.metrics, uptimeSeconds: 172_800, agentVersion: "0.21.0", loadAverage: [0.8, 0.6, 0.4])
+            return HostSnapshot(id: "fixture-\(index)", name: name, status: scenario == .down && index == 1 ? "down" : "up", sampledAt: sample, cpu: 23 + Double(index * 10), memory: 42 + Double(index * 14), disk: 38 + Double(index * 20), bytesPerSecond: Double(2 + index) * 1_048_576, history: history, metrics: history.last?.metrics, uptimeSeconds: 172_800, agentVersion: "0.21.0", loadAverage: [0.8, 0.6, 0.4],
+                                archive: FixtureArchive(index: index, latest: sample))
         }
     }
-    private static func metrics(index: Int, tick: Int) -> HostMetrics {
+    static func metrics(index: Int, tick: Int) -> HostMetrics {
         let gib = 1_073_741_824.0, mib = 1_048_576.0
         let wave = 1 + sin(Double(tick) / 3) * 0.3
         var metrics = HostMetrics(memoryTotalBytes: 16 * gib, memoryUsedBytes: Double(7 + index) * gib,
@@ -49,5 +50,18 @@ public struct FixtureProvider: DashboardProvider {
         metrics.batteryState = .charging
         metrics.batteriesPercent = ["Demo battery": 85]
         return metrics
+    }
+}
+/// Sample history for every range, in the same shape a hub returns.
+struct FixtureArchive: HostHistoryArchive {
+    let index: Int
+    let latest: Date
+    func history(of hostID: String, range: HostHistoryRange) async throws -> [MetricPoint] {
+        let count = Int(range.span / range.sampleInterval)
+        return (0..<count).map { tick in
+            MetricPoint(date: latest.addingTimeInterval(Double(tick - count + 1) * range.sampleInterval),
+                        cpu: 23 + Double(index * 10) + sin(Double(tick) / 6) * 14, memory: 42 + Double(index * 14) + cos(Double(tick) / 9) * 6,
+                        metrics: FixtureProvider.metrics(index: index, tick: tick))
+        }
     }
 }
