@@ -14,6 +14,8 @@ Test controls, which need no token:
 - POST /__fixture__/reset forgets every token, count and scenario.
 - POST /__fixture__/scenario?name=NAME switches the scenario. "expired" also revokes every token
   issued so far, so a new sign-in works again.
+- POST /__fixture__/alert?name=raised starts a memory alert on the affected computer, and
+  name=resolved ends it.
 - GET /__fixture__/state returns the scenario, the request counts and the known 24 hour peak.
 """
 import argparse
@@ -132,6 +134,14 @@ def alert_rows(scenario, now):
     return rows
 
 
+def raised_rows(raised, resolved):
+    """The alert that /__fixture__/alert starts and ends."""
+    if raised is None:
+        return []
+    return [{"id": "hubalertraised1", "system": AFFECTED, "name": "Memory", "monitor_name": "", "value": 93.0,
+             "created": wire_date(raised), "resolved": wire_date(resolved) if resolved else ""}]
+
+
 CLAUSE = re.compile(r"\s*([a-z_]+)\s*(=|!=|>=|<=|>|<)\s*(?:'([^']*)'|\"([^\"]*)\")\s*")
 COMPARISONS = {
     "=": lambda a, b: a == b, "!=": lambda a, b: a != b, ">": lambda a, b: a > b,
@@ -171,6 +181,7 @@ class Hub:
 
     def reset(self):
         self.scenario = "healthy"
+        self.raised = self.resolved = None
         self.tokens = set()
         self.counts = Counter()
 
@@ -178,6 +189,12 @@ class Hub:
         self.scenario = scenario
         if scenario == "expired":
             self.tokens.clear()
+
+    def change_alert(self, name):
+        if name == "raised":
+            self.raised, self.resolved = datetime.now(timezone.utc), None
+        else:
+            self.resolved = datetime.now(timezone.utc)
 
     def issue_token(self):
         # The number keeps rising across resets, so an old token never becomes valid again.
@@ -276,6 +293,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.hub.reset()
             elif url.path == "/__fixture__/scenario" and name in SCENARIOS:
                 self.hub.switch(name)
+            elif url.path == "/__fixture__/alert" and (name == "raised" or name == "resolved" and self.hub.raised):
+                self.hub.change_alert(name)
             else:
                 name = None
         if name is None:
@@ -298,6 +317,7 @@ class Handler(BaseHTTPRequestHandler):
         with self.hub.lock:
             scenario = self.hub.scenario
             signed_in = self.token() in self.hub.tokens
+            raised = raised_rows(self.hub.raised, self.hub.resolved)
         if scenario == "offline":
             self.hang_up()
             return
@@ -316,6 +336,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
         # A guest passes no list rule, so PocketBase filters out every row.
         rows = self.LISTS[collection](scenario, datetime.now(timezone.utc)) if signed_in else []
+        if collection == "alerts_history" and signed_in:
+            rows += raised
         try:
             page = apply_query(rows, query)
         except ValueError:
