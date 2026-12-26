@@ -53,6 +53,11 @@ jobs:
   e2e:
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
+    strategy:
+      # One platform's failure must not hide the others' results.
+      fail-fast: false
+      matrix:
+        platform: [iOS, tvOS, macOS]
     runs-on: macos-26
     timeout-minutes: 75
     env:
@@ -61,5 +66,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Run iOS, tvOS, and macOS journeys
-        run: python3 scripts/e2e
+      - name: Run ${{ matrix.platform }} journeys
+        run: python3 scripts/e2e --platform ${{ matrix.platform }}
+
+  e2e-result:
+    # Branch protection requires a check named exactly "e2e"; matrix jobs report "e2e (iOS)" and so on.
+    # Skipped is allowed for the same reason as before: the change touches nothing these journeys cover.
+    name: e2e
+    needs: e2e
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every platform to pass
+        env:
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "Platform journeys: $RESULT"
+          test "$RESULT" = success || test "$RESULT" = skipped

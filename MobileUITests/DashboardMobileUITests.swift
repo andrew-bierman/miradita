@@ -234,7 +234,7 @@ final class DashboardMobileUITests: XCTestCase {
         app.buttons["settings-connection"].tap()
         let server = app.textFields["beszel-server"]
         XCTAssertTrue(server.waitForExistence(timeout: 5))
-        server.tap(); server.typeText("https://public.example.invalid/not-a-root")
+        replaceServer(server, with: "https://public.example.invalid/not-a-root")
         let email = app.textFields["Beszel account email"]
         email.tap(); email.typeText("fixture@example.invalid")
         let password = app.secureTextFields["Password"]
@@ -428,6 +428,185 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["At a glance"].waitForExistence(timeout: 5))
     }
 
+    // MARK: - Signed-in journeys against scripts/fixtures/beszel_hub.py
+
+    @MainActor func testHubSignInShowsComputersAndLiveHistory() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        for id in ["hubserver000001", "hubstudio000001", "hubtravel000001"] {
+            reveal(app.buttons["host-" + id], in: app)
+        }
+        XCTAssertFalse(app.buttons["host-fixture-0"].exists, "Sample computers must not mix with real ones")
+        capture("mobile-hub-computers")
+        let server = app.buttons["host-hubserver000001"]
+        for _ in 0..<18 where !server.isHittable { app.scrollViews.firstMatch.swipeDown() }
+        XCTAssertTrue(server.label.contains("37%"), "The card must show the hub's CPU reading, not \(server.label)")
+        server.tap()
+        XCTAssertTrue(app.staticTexts["BESZEL HISTORY"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["CPU & memory • Latest 60 samples"].exists)
+        capture("mobile-hub-history")
+    }
+
+    @MainActor func testHubRejectsWrongPasswordAndKeepsForm() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try submitSignIn(to: app, password: "synthetic-wrong-password", remember: false)
+        // The dashboard behind the sheets repeats this message, so look only in the form.
+        reveal(app.collectionViews.staticTexts["The server rejected sign-in. Check your existing Beszel email and password."], in: app)
+        capture("mobile-hub-rejected")
+        XCTAssertTrue(app.navigationBars["Connect to Beszel"].exists, "The form must stay open for correction")
+        let email = app.textFields["Beszel account email"]
+        for _ in 0..<6 where !email.exists { app.swipeDown() }
+        XCTAssertEqual(email.value as? String, Self.hubEmail)
+        XCTAssertFalse(app.navigationBars["Connect to Beszel"].buttons["sign-in-submit"].isEnabled, "The password must be cleared")
+        let counts = try await hubState().counts
+        XCTAssertEqual(counts["auth_400"], 1)
+        XCTAssertNil(counts["auth_200"])
+        tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
+        closeSettings(app)
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testHubRememberedSessionSurvivesRelaunchUntilForgotten() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        // A failure part-way must not leave a saved session for the sample-data tests.
+        addTeardownBlock { @MainActor in
+            app.terminate()
+            app.launch()
+            if app.buttons["host-hubserver000001"].waitForExistence(timeout: 10) { self.disconnectAndForget(app) }
+            app.terminate()
+        }
+        try signIn(to: app, remember: true)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["host-hubserver000001"].waitForExistence(timeout: 20), "The saved session must restore")
+        var counts = try await hubState().counts
+        XCTAssertEqual(counts["auth_200"], 1, "Restoring must not ask the hub for another password sign-in")
+
+        disconnectAndForget(app)
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 10))
+        let requests = try await hubState().counts
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["host-hubserver000001"].waitForExistence(timeout: 10), "A forgotten session must not restore")
+        counts = try await hubState().counts
+        XCTAssertEqual(counts, requests, "A forgotten session must send nothing to the hub")
+    }
+
+    @MainActor func testHubOutageKeepsLastValuesAndRecovers() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        let server = app.buttons["host-hubserver000001"]
+        XCTAssertTrue(server.label.contains("37%"))
+        let notice = app.staticTexts["Showing last known values — connection interrupted"]
+        XCTAssertFalse(notice.exists)
+
+        try await switchHub(to: "offline")
+        refreshFromSettings(app)
+        XCTAssertTrue(notice.waitForExistence(timeout: 30))
+        XCTAssertTrue(server.exists, "An outage must keep the last known computers")
+        XCTAssertTrue(server.label.contains("37%"), "An outage must keep the last known values")
+        XCTAssertTrue(server.label.contains("STALE • Last known"), "Old values must be marked")
+        capture("mobile-hub-outage")
+
+        try await switchHub(to: "healthy")
+        refreshFromSettings(app)
+        XCTAssertTrue(notice.wait(for: \.exists, toEqual: false, timeout: 45), "Recovery must clear the notice")
+        XCTAssertTrue(server.label.contains("37%"))
+        XCTAssertFalse(server.label.contains("STALE • Last known"))
+    }
+
+    private static let hubEmail = "hub-e2e@example.invalid"
+
+    private struct HubState: Decodable {
+        let scenario: String
+        let counts: [String: Int]
+    }
+
+    /// The runner starts the hub. A missing origin is a failure, never a skip.
+    @MainActor private func hubOrigin() throws -> String {
+        try XCTUnwrap(ProcessInfo.processInfo.environment["MIRADITA_HUB_ORIGIN"], "Run these tests with scripts/e2e")
+    }
+
+    @MainActor @discardableResult private func hubControl(_ route: String, method: String = "POST") async throws -> HubState {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: hubOrigin() + "/__fixture__/" + route)))
+        request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await URLSession.shared.data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "Hub fixture rejected \(route)")
+        return try JSONDecoder().decode(HubState.self, from: data)
+    }
+    @MainActor private func resetHub() async throws { try await hubControl("reset") }
+    @MainActor private func switchHub(to scenario: String) async throws { try await hubControl("scenario?name=" + scenario) }
+    @MainActor private func hubState() async throws -> HubState { try await hubControl("state", method: "GET") }
+
+    /// The app keeps the last server address, so replace the one an earlier test typed.
+    @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
+        let previous = server.value as? String ?? ""
+        server.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        if previous.hasPrefix("http://127.0.0.1:") {
+            server.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+        }
+        server.typeText(address)
+        XCTAssertEqual(server.value as? String, address)
+    }
+
+    /// Types every value like a person would, then presses Connect.
+    @MainActor private func submitSignIn(to app: XCUIApplication, password: String, remember: Bool) throws {
+        let origin = try hubOrigin()
+        openSettings(app)
+        let connection = app.buttons["settings-connection"]
+        reveal(connection, in: app); connection.tap()
+        let server = app.textFields["beszel-server"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        replaceServer(server, with: origin)
+        let email = app.textFields["Beszel account email"]
+        reveal(email, in: app); email.tap(); email.typeText(Self.hubEmail)
+        let secret = app.secureTextFields["Password"]
+        reveal(secret, in: app); secret.tap(); secret.typeText(password)
+        let toggle = app.switches["remember-beszel-session"]
+        reveal(toggle, in: app)
+        if toggle.value as? String != (remember ? "1" : "0") { flip(toggle, to: remember ? "1" : "0") }
+        tapBarButton("sign-in-submit", title: "Connect to Beszel", in: app)
+    }
+
+    @MainActor private func signIn(to app: XCUIApplication, remember: Bool) throws {
+        try submitSignIn(to: app, password: "synthetic-hub-only", remember: remember)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Sign-in must return to Settings")
+        waitUntilHittable(app.navigationBars["Settings"].buttons["settings-close"])
+        closeSettings(app)
+        XCTAssertTrue(app.buttons["host-hubserver000001"].waitForExistence(timeout: 20))
+    }
+
+    @MainActor private func disconnectAndForget(_ app: XCUIApplication) {
+        openSettings(app)
+        let disconnect = app.buttons["settings-disconnect"]
+        reveal(disconnect, in: app)
+        waitForValue("Ready", on: disconnect)
+        disconnect.tap()
+        let confirm = app.alerts.buttons["Disconnect and forget"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(disconnect.wait(for: \.exists, toEqual: false, timeout: 10))
+        closeSettings(app)
+    }
+
+    @MainActor private func refreshFromSettings(_ app: XCUIApplication) {
+        openSettings(app)
+        let refresh = app.buttons["settings-refresh"]
+        waitForValue("Ready", on: refresh)
+        refresh.tap()
+        closeSettings(app)
+    }
+
     /// Taps a control only through the named navigation bar, never a copy in the content.
     @MainActor private func tapBarButton(_ identifier: String, title: String, in app: XCUIApplication) {
         let button = app.navigationBars[title].buttons[identifier]
@@ -565,6 +744,7 @@ final class DashboardMobileUITests: XCTestCase {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
         advanced.tap()
+        XCTAssertTrue(app.buttons["Hide advanced options"].waitForExistence(timeout: 5), "Advanced options must open")
         let action = app.buttons[identifier]
         reveal(action, in: app)
         action.tap()
@@ -618,7 +798,8 @@ final class DashboardMobileUITests: XCTestCase {
             dragContentUp(in: app)
         }
         capture("mobile-reveal-failure")
-        XCTFail("Could not reveal \(element)")
+        // The log is the only evidence a hosted run keeps. It holds synthetic data only.
+        XCTFail("Could not reveal \(element)\n\(app.debugDescription)")
     }
 
     @MainActor private func dragContentUp(in app: XCUIApplication) {
