@@ -30,11 +30,14 @@ class SharedReflowLayoutTests(unittest.TestCase):
         self.assertIn("reservedRegions(kind: .division, options: .includeInactive)", design)
         self.assertIn("region.isActive", design)
         self.assertIn("region.margins", design)
-        # Inactive divisions anchor the split; only an active fold widens the gutter.
-        self.assertRegex(design, r"let\s+gutter\s*=\s*fold\.isActive\s*\?\s*gap\s*:\s*0")
-        self.assertRegex(design, r"guard\s+resolvedWidth\s*>=\s*2\s*\*\s*minimumCardWidth\s*\+\s*gap")
-        self.assertRegex(design, r"direction\s*==\s*\.rightToLeft\s*\?\s*resolvedWidth\s*-\s*trailing\s*:\s*leading")
-        self.assertRegex(design, r"direction\s*==\s*\.rightToLeft\s*\?\s*fold\.trailingMargin\s*:\s*fold\.leadingMargin")
+        # Inactive divisions anchor the split with normal spacing; only an active
+        # fold widens the gutter, matching DashboardPresentationRules.reflowRegions.
+        self.assertRegex(
+            design,
+            r"fold\.isActive\s*\?\s*max\(gap,\s*divisionWidth\s*\+\s*DashboardPresentationRules\.activeFoldPadding\)\s*:\s*gap",
+        )
+        self.assertRegex(design, r"guard\s+minimumCardWidth\s*>\s*0,\s*contentWidth\s*>=\s*2\s*\*\s*minimumCardWidth\s*\+\s*gap")
+        self.assertRegex(design, r"direction\s*==\s*\.rightToLeft")
 
     def test_card_grid_keeps_compact_and_accessibility_single_column_path(self):
         design = source("App/DashboardDesign.swift")

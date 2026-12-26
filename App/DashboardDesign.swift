@@ -207,7 +207,7 @@ struct DashboardFoldMetrics: Equatable, Sendable {
             let divisions = proxy.reservedRegions(kind: .division, options: .includeInactive)
             guard let region = divisions.first(where: { region in
                 let frame = region.frame
-                return frame.height > frame.width
+                return frame.height > frame.width && frame.width > 0 && frame.height > 0
             }) else { return }
             hasDivision = true
             let frame = region.frame
@@ -253,48 +253,57 @@ struct DashboardReflowLayout: Layout {
 
     private func metrics(for width: CGFloat) -> Metrics {
         let resolvedWidth = max(0, width)
-        if fold.hasDivision, let leading = fold.leadingEdge, let trailing = fold.trailingEdge {
-            // The region query mirrors in right-to-left layouts by default.
-            // Convert its directional edges and margins back to physical sides
-            // before splitting columns, so asymmetric sides stay anchored.
-            let leftEdge = direction == .rightToLeft ? resolvedWidth - trailing : leading
-            let rightEdge = direction == .rightToLeft ? resolvedWidth - leading : trailing
-            // Inactive divisions still anchor the split, but only an active fold
-            // widens the gutter by the layout spacing. A zero-sized region falls
-            // back to an even split below.
-            if rightEdge > leftEdge {
-                let gutter = fold.isActive ? gap : 0
-                let leftMargin = direction == .rightToLeft ? fold.trailingMargin : fold.leadingMargin
-                let rightMargin = direction == .rightToLeft ? fold.leadingMargin : fold.trailingMargin
-                let clampedLeftMargin = min(max(0, leftMargin), resolvedWidth / 2)
-                let clampedRightMargin = min(max(0, rightMargin), resolvedWidth / 2)
-                let leftEnd = min(max(clampedLeftMargin, leftEdge - gutter / 2), resolvedWidth)
-                let rightStart = max(min(resolvedWidth - clampedRightMargin, rightEdge + gutter / 2), 0)
-                let leftWidth = leftEnd - clampedLeftMargin
-                let rightWidth = resolvedWidth - clampedRightMargin - rightStart
-                if leftWidth >= minimumCardWidth, rightWidth >= minimumCardWidth {
-                    let fullX = min(clampedLeftMargin, rightStart)
-                    let fullWidth = max(leftEnd, resolvedWidth - clampedRightMargin) - fullX
-                    return Metrics(leftX: clampedLeftMargin, leftWidth: leftWidth,
-                                   rightX: rightStart, rightWidth: rightWidth,
-                                   fullX: fullX, fullWidth: fullWidth, columns: 2)
+        // Region frames are already layout-direction relative (the query
+        // mirrors by default). Apply margins only while the fold is active.
+        let leadingMargin = fold.isActive ? min(max(0, fold.leadingMargin), resolvedWidth / 2) : 0
+        let trailingMargin = fold.isActive ? min(max(0, fold.trailingMargin), resolvedWidth / 2) : 0
+        let contentStart = leadingMargin
+        let contentWidth = max(0, resolvedWidth - leadingMargin - trailingMargin)
+        let single = Metrics(
+            leftX: direction == .rightToLeft ? trailingMargin : contentStart,
+            leftWidth: contentWidth, rightX: 0, rightWidth: 0,
+            fullX: direction == .rightToLeft ? trailingMargin : contentStart,
+            fullWidth: contentWidth, columns: 1)
+        if fold.hasDivision, let leading = fold.leadingEdge, let trailing = fold.trailingEdge,
+           trailing > leading {
+            // Match DashboardPresentationRules.reflowRegions: inactive divisions
+            // anchor columns with the normal spacing, active folds widen the
+            // gutter to clear the hinge, and asymmetric margins shape each side.
+            let divisionWidth = trailing - leading
+            let gutter = fold.isActive
+                ? max(gap, divisionWidth + DashboardPresentationRules.activeFoldPadding)
+                : gap
+            let upper = resolvedWidth - trailingMargin
+            let midX = min(max((leading + trailing) / 2, leadingMargin), max(leadingMargin, upper))
+            let leadingEnd = min(max(midX - gutter / 2, leadingMargin), max(leadingMargin, upper))
+            let trailingStart = min(max(midX + gutter / 2, leadingMargin), max(leadingMargin, upper))
+            let leadingWidth = max(0, leadingEnd - leadingMargin)
+            let trailingWidth = max(0, resolvedWidth - trailingMargin - trailingStart)
+            if leadingWidth > 0, trailingWidth > 0,
+               leadingWidth >= minimumCardWidth, trailingWidth >= minimumCardWidth {
+                if direction == .rightToLeft {
+                    return Metrics(leftX: trailingMargin, leftWidth: trailingWidth,
+                                   rightX: resolvedWidth - leadingEnd, rightWidth: leadingWidth,
+                                   fullX: trailingMargin, fullWidth: contentWidth, columns: 2)
                 }
-                // A fold with sides too narrow for readable cards keeps one
-                // column inside the region margins instead of straddling the fold.
-                let singleWidth = max(0, resolvedWidth - clampedLeftMargin - clampedRightMargin)
-                return Metrics(leftX: clampedLeftMargin, leftWidth: singleWidth, rightX: clampedLeftMargin,
-                               rightWidth: 0, fullX: clampedLeftMargin, fullWidth: singleWidth, columns: 1)
+                return Metrics(leftX: contentStart, leftWidth: leadingWidth,
+                               rightX: trailingStart, rightWidth: trailingWidth,
+                               fullX: contentStart, fullWidth: contentWidth, columns: 2)
             }
+            return single
         }
-        guard resolvedWidth >= 2 * minimumCardWidth + gap else {
-            return Metrics(leftX: 0, leftWidth: resolvedWidth, rightX: 0, rightWidth: 0,
-                           fullX: 0, fullWidth: resolvedWidth, columns: 1)
+        guard minimumCardWidth > 0, contentWidth >= 2 * minimumCardWidth + gap else { return single }
+        let leadingWidth = (contentWidth - gap) / 2
+        let trailingStart = contentStart + leadingWidth + gap
+        let trailingWidth = max(0, contentWidth - gap - leadingWidth)
+        if direction == .rightToLeft {
+            return Metrics(leftX: trailingMargin, leftWidth: trailingWidth,
+                           rightX: resolvedWidth - leadingWidth, rightWidth: leadingWidth,
+                           fullX: trailingMargin, fullWidth: contentWidth, columns: 2)
         }
-        let leftWidth = max(0, (resolvedWidth - gap) / 2)
-        let rightWidth = max(0, resolvedWidth - gap - leftWidth)
-        return Metrics(leftX: 0, leftWidth: leftWidth,
-                       rightX: leftWidth + gap, rightWidth: rightWidth,
-                       fullX: 0, fullWidth: resolvedWidth, columns: 2)
+        return Metrics(leftX: contentStart, leftWidth: leadingWidth,
+                       rightX: trailingStart, rightWidth: trailingWidth,
+                       fullX: contentStart, fullWidth: contentWidth, columns: 2)
     }
 
     private func placements(for subviews: Subviews, width: CGFloat) -> ([Placement], CGFloat) {
