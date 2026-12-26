@@ -596,14 +596,21 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor func testHubPausedComputerIsNeverCalledDown() async throws {
         continueAfterFailure = false
         try await resetHub()
-        let app = launchStandardBoard()
+        // Sized cards say the state in words. The next test finds another board and resets it.
+        let app = XCUIApplication()
+        app.launchArguments = ["--dashboard-json", #"{"version":1,"title":"Paused acceptance","columns":2,"cards":[{"id":"hosts","type":"hosts","size":"medium","binding":{"source":"beszel"}}]}"#,
+                               "--deployment-json", #"{"version":1,"sources":[]}"#]
+        app.launch()
+        XCTAssertTrue(app.buttons["host-fixture-0"].waitForExistence(timeout: 15))
         try signIn(to: app, remember: false)
         try await switchHub(to: "paused")
         refreshFromSettings(app)
         let studio = app.buttons["host-hubstudio000001"]
-        let paused = expectation(for: NSPredicate(format: "label CONTAINS[c] 'paused'"), evaluatedWith: studio)
+        let paused = expectation(for: NSPredicate(format: "label CONTAINS 'Paused'"), evaluatedWith: studio)
         await fulfillment(of: [paused], timeout: 30)
-        XCTAssertNil(studio.label.range(of: "down", options: .caseInsensitive), studio.label)
+        // Whole words only: a symbol's spoken name may contain "down".
+        let words = studio.label.components(separatedBy: CharacterSet(charactersIn: ",•\n")).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        XCTAssertFalse(words.contains("down"), studio.label)
         capture("mobile-hub-paused")
     }
 
@@ -684,9 +691,16 @@ final class DashboardMobileUITests: XCTestCase {
         let retry = app.buttons["detail-range-retry"]
         reveal(retry, in: app); retry.tap()
         XCTAssertTrue(error.wait(for: \.exists, toEqual: false, timeout: 20), "Retry must load the range")
-        let counts = try await hubState().counts
+        // The message also goes away while the retry runs, so wait for the hub's answer.
+        var counts = try await hubState().counts
+        for _ in 0..<20 where counts["stats_480m_200"] == nil {
+            try await Task.sleep(for: .milliseconds(500))
+            counts = try await hubState().counts
+        }
         XCTAssertGreaterThan(counts["stats_480m_500", default: 0], 0)
         XCTAssertGreaterThan(counts["stats_480m_200", default: 0], 0)
+        XCTAssertTrue(app.staticTexts["detail-chart-peak"].waitForExistence(timeout: 10))
+        XCTAssertFalse(error.exists, "The retried range must stay loaded")
     }
 
     @MainActor func testRangePickerAccessibilityAtLargestTextAndRightToLeft() throws {
