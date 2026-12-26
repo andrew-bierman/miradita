@@ -15,6 +15,8 @@ public actor BeszelClient: DashboardProvider {
     private(set) var tokenIssuedAt: Date?
     /// True only after the hub itself rejected this session's token.
     public private(set) var authenticationInvalidated = false
+    /// The token the hub rejected. Another window or device may have saved a newer one since.
+    private(set) var rejectedToken: String?
     static let renewalInterval: TimeInterval = 12 * 60 * 60
     private static let maximumConcurrentRequests = 6
     /// The last history each computer answered with, shown while its history request fails.
@@ -80,7 +82,7 @@ public actor BeszelClient: DashboardProvider {
         do { auth = try await send(request) }
         catch DashboardError.http(401) {
             // A sign-out or a newer token may have replaced the one the hub rejected.
-            if token == sent { token = nil; authenticationInvalidated = true }
+            if token == sent { token = nil; rejectedToken = sent; authenticationInvalidated = true }
             throw DashboardError.authentication
         }
         guard !auth.token.isEmpty, identity == nil || auth.record?.id == identity?.accountID else { throw DashboardError.invalidResponse }

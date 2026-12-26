@@ -333,6 +333,47 @@ private final class RequestCounter: @unchecked Sendable {
             }
         }
     }
+    func testRenewalNeverSavesOverWhatAnotherWindowDid() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        let first = coordinator(storage, now: clock.now), second = coordinator(storage, now: clock.now)
+        await first.signIn(server: server, email: "fixture", password: "synthetic")
+        await second.restore()
+        await second.disconnect()
+        clock.advance(hours: 13)
+        first.handleSuccessfulFetch(); await first.renewal?.value
+        XCTAssertNil(try storage.loadSelected(), "A forgotten session must stay forgotten")
+
+        let other = try SessionCredential(identity: SessionIdentity(server: server, accountID: "account-b"), token: "other-token")
+        try storage.save(other)
+        clock.advance(hours: 13)
+        first.handleSuccessfulFetch(); await first.renewal?.value
+        XCTAssertEqual(try storage.loadSelected()?.token, "other-token")
+    }
+    func testRejectedTokenContinuesWithTheOneAnotherWindowRenewed() async throws {
+        success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
+        await session.signIn(server: server, email: "fixture", password: "synthetic")
+        let identity = try XCTUnwrap(session.identity)
+        try storage.save(SessionCredential(identity: identity, token: "renewed-elsewhere"))
+        SessionStub.set { request in
+            request.value(forHTTPHeaderField: "Authorization") == "renewed-elsewhere"
+                ? (200, #"{"token":"renewed-here","record":{"id":"account-a"}}"#) : (401, "{}")
+        }
+        do { try await session.client?.validateSession(); XCTFail("Expected a rejected token") } catch {}
+        let revision = session.revision
+        await session.handleAuthenticationFailure()
+        XCTAssertNotNil(session.client); XCTAssertNil(session.error)
+        XCTAssertGreaterThan(session.revision, revision)
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-here")
+
+        try storage.save(SessionCredential(identity: identity, token: "also-expired"))
+        SessionStub.set { _ in (401, "{}") }
+        do { try await session.client?.validateSession(); XCTFail("Expected a rejected token") } catch {}
+        await session.handleAuthenticationFailure()
+        XCTAssertNil(session.client); XCTAssertNil(session.identity)
+        XCTAssertNil(try storage.loadSelected())
+        XCTAssertTrue(session.error?.contains("expired") == true)
+    }
     func testRenewalForAnotherAccountIsNotAccepted() async throws {
         success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
         await session.signIn(server: server, email: "fixture", password: "synthetic")
