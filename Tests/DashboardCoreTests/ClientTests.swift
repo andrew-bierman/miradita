@@ -55,7 +55,7 @@ final class ClientTests: XCTestCase {
         try await client.signIn(email: "fixture", password: "fixture")
         let hosts = try await client.fetch()
         XCTAssertEqual(requestedPages, ["1", "2"])
-        XCTAssertEqual(filters, ["system = 'host1' && type = '1m'", "system = 'host2' && type = '1m'"])
+        XCTAssertEqual(filters.sorted(), ["system = 'host1' && type = '1m'", "system = 'host2' && type = '1m'"])
         XCTAssertEqual(hosts.map(\.name), ["Alpha", "Zulu"])
         XCTAssertEqual(hosts.map(\.id), ["host2", "host1"])
     }
@@ -250,6 +250,81 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(store.hosts.first?.history.first?.cpu, 64)
         XCTAssertNotEqual(store.hosts.first?.sampledAt, previousDate)
         XCTAssertFalse(store.hosts[0].isStale(at: PBDate.parse("2026-10-16T12:00:01Z")!))
+    }
+    /// Answers as a hub with three computers, whose history requests `history` decides.
+    private func threeComputers(cpu: Double, updated: String = "2026-10-15 12:05:00.000Z", refresh: Int = 200, ids: [String] = ["host1", "host2", "host3"],
+                                history: @escaping @Sendable (String) -> Int) {
+        StubProtocol.state.set { request in
+            let path = request.url!.path
+            if path.hasSuffix("auth-refresh") { return (refresh, Data(#"{"token":"renewed"}"#.utf8)) }
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            if path.contains("system_stats") {
+                let filter = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "filter" }!.value!
+                let status = history(ids.first { filter.contains("'\($0)'") }!)
+                return (status, Data(#"{"totalPages":1,"items":[{"created":"2026-10-15 12:00:00.000Z","stats":{"cpu":\#(cpu),"mp":40}}]}"#.utf8))
+            }
+            let items = ids.map { #"{"id":"\#($0)","name":"\#($0)","status":"up","updated":"\#(updated)","info":{"cpu":\#(cpu)}}"# }.joined(separator: ",")
+            return (200, Data(#"{"totalPages":1,"items":[\#(items)]}"#.utf8))
+        }
+    }
+    func testOneFailedHistoryKeepsItsOldChartAndNewReadingWhileOthersUpdate() async throws {
+        let client = makeClient()
+        threeComputers(cpu: 10) { _ in 200 }
+        try await client.signIn(email: "fixture", password: "fixture")
+        let before = try await client.fetch()
+        XCTAssertFalse(before.contains { $0.historyUnavailable })
+        threeComputers(cpu: 20) { $0 == "host2" ? 500 : 200 }
+        let after = try await client.fetch()
+        XCTAssertEqual(after.map(\.cpu), [20, 20, 20])
+        XCTAssertEqual(after.map(\.historyUnavailable), [false, true, false])
+        XCTAssertEqual(after.map { $0.history.map(\.cpu) }, [[20], [10], [20]])
+        XCTAssertEqual(after[1].sampledAt, PBDate.parse("2026-10-15 12:05:00.000Z"), "A fresh reading must not look as old as its chart")
+        threeComputers(cpu: 30) { _ in 200 }
+        let recovered = try await client.fetch()
+        XCTAssertFalse(recovered.contains { $0.historyUnavailable })
+        XCTAssertEqual(recovered[1].history.map(\.cpu), [30])
+    }
+    func testFailedHistoryWithNothingLoadedEarlierStaysEmpty() async throws {
+        let client = makeClient()
+        threeComputers(cpu: 10) { $0 == "host3" ? 503 : 200 }
+        try await client.signIn(email: "fixture", password: "fixture")
+        let hosts = try await client.fetch()
+        XCTAssertEqual(hosts[2].cpu, 10)
+        XCTAssertTrue(hosts[2].historyUnavailable)
+        XCTAssertTrue(hosts[2].history.isEmpty)
+    }
+    func testEveryHistoryFailingFailsTheRefresh() async throws {
+        let client = makeClient()
+        threeComputers(cpu: 10) { _ in 500 }
+        try await client.signIn(email: "fixture", password: "fixture")
+        do { _ = try await client.fetch(); XCTFail("Expected failure") }
+        catch { XCTAssertEqual(error as? DashboardError, .http(500)) }
+    }
+    func testRejectedHistoryEndsTheSessionOnlyWhenTheHubConfirmsIt() async throws {
+        let client = makeClient()
+        threeComputers(cpu: 10, refresh: 200) { $0 == "host1" ? 401 : 200 }
+        try await client.signIn(email: "fixture", password: "fixture")
+        let hosts = try await client.fetch()
+        XCTAssertEqual(hosts.map(\.historyUnavailable), [true, false, false])
+        var invalidated = await client.authenticationInvalidated
+        XCTAssertFalse(invalidated)
+        threeComputers(cpu: 10, refresh: 401) { $0 == "host1" ? 401 : 200 }
+        do { _ = try await client.fetch(); XCTFail("Expected a rejected session") }
+        catch { XCTAssertEqual(error as? DashboardError, .authentication) }
+        invalidated = await client.authenticationInvalidated
+        XCTAssertTrue(invalidated)
+    }
+    func testRemovedComputerLeavesNoCachedHistory() async throws {
+        let client = makeClient()
+        threeComputers(cpu: 10) { _ in 200 }
+        try await client.signIn(email: "fixture", password: "fixture")
+        _ = try await client.fetch()
+        threeComputers(cpu: 10, ids: ["host1", "host3"]) { _ in 200 }
+        let remaining = try await client.fetch()
+        XCTAssertEqual(remaining.map(\.id), ["host1", "host3"])
+        threeComputers(cpu: 10) { $0 == "host2" ? 500 : 200 }
+        let returned = try await client.fetch()
+        XCTAssertTrue(returned[1].history.isEmpty, "A computer added again must not show history from before it was removed")
     }
     func testEmptyListWithExpiredSessionAsksToSignInAgain() async throws {
         let client = makeClient()

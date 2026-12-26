@@ -1147,6 +1147,7 @@ struct HostHistoryView: View {
                     }
                     if let error { Text(error).foregroundStyle(.orange) }
                     if let configurationNotice { Text(configurationNotice).font(.caption).foregroundStyle(.secondary) }
+                    if host.historyUnavailable { HistoryUnavailableNotice(hasSamples: !host.history.isEmpty) }
                     NavigationLink {
                         HostMetricsDetail(host: host, visibleMetricIDs: visibleMetricIDs, isDemo: isDemo, interrupted: error != nil, presentationDate: presentationDate)
                     } label: {

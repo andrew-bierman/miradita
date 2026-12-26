@@ -16,6 +16,9 @@ public actor BeszelClient: DashboardProvider {
     /// True only after the hub itself rejected this session's token.
     public private(set) var authenticationInvalidated = false
     static let renewalInterval: TimeInterval = 12 * 60 * 60
+    private static let maximumConcurrentRequests = 6
+    /// The last history each computer answered with, shown while its history request fails.
+    private var lastHistory: [String: [MetricPoint]] = [:]
     public init(baseURL: URL) throws {
         try self.init(server: ServerAddress(baseURL.absoluteString))
     }
@@ -104,20 +107,62 @@ public actor BeszelClient: DashboardProvider {
         let records = try await systems()
         // An expired session looks exactly like an account with no computers.
         if records.isEmpty { try await validateSession() }
-        var hosts: [HostSnapshot] = []
         for record in records {
             guard record.id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw DashboardError.invalidResponse }
-            let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
-                URLQueryItem(name: "filter", value: "system = '\(record.id)' && type = '1m'"),
-                URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "60")
-            ])
-            let history = result.items.compactMap { row -> MetricPoint? in
-                guard let date = PBDate.parse(row.created) else { return nil }
-                return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: row.stats.metrics)
-            }.sorted { $0.date < $1.date }
-            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: history.last?.date ?? record.updated.flatMap(PBDate.parse), cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: history.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la)))
         }
+        let histories = try await recentHistories(of: records.map(\.id))
+        try Task.checkCancellation()
+        // Rebuilt from the current list, so a computer removed from the hub leaves nothing behind.
+        var kept: [String: [MetricPoint]] = [:]
+        var hosts: [HostSnapshot] = []
+        for record in records {
+            let loaded = histories[record.id]
+            let history = loaded ?? lastHistory[record.id] ?? []
+            if loaded != nil || !history.isEmpty { kept[record.id] = history }
+            // Older samples must not make fresh readings from the systems list look stale.
+            let sampledAt = (loaded == nil ? nil : history.last?.date) ?? record.updated.flatMap(PBDate.parse)
+            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: history.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil))
+        }
+        lastHistory = kept
         return hosts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    /// Loads every computer's history, a few at a time. A computer whose request fails is left out.
+    /// A rejected session, or every request failing, still fails the refresh.
+    private func recentHistories(of ids: [String]) async throws -> [String: [MetricPoint]] {
+        var loaded: [String: [MetricPoint]] = [:]
+        var firstFailure: (any Error)?
+        try await withThrowingTaskGroup(of: (String, Result<[MetricPoint], any Error>).self) { group in
+            var waiting = ids[...]
+            func startNext() {
+                guard let id = waiting.popFirst() else { return }
+                group.addTask {
+                    do { return (id, .success(try await self.recentHistory(of: id))) }
+                    catch let error as CancellationError { throw error }
+                    catch DashboardError.authentication { throw DashboardError.authentication }
+                    catch { return (id, .failure(error)) }
+                }
+            }
+            for _ in 0..<Self.maximumConcurrentRequests { startNext() }
+            while let (id, result) = try await group.next() {
+                switch result {
+                case .success(let history): loaded[id] = history
+                case .failure(let error): firstFailure = firstFailure ?? error
+                }
+                startNext()
+            }
+        }
+        if loaded.isEmpty, let firstFailure { throw firstFailure }
+        return loaded
+    }
+    private func recentHistory(of id: String) async throws -> [MetricPoint] {
+        let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
+            URLQueryItem(name: "filter", value: "system = '\(id)' && type = '1m'"),
+            URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "60")
+        ])
+        return result.items.compactMap { row -> MetricPoint? in
+            guard let date = PBDate.parse(row.created) else { return nil }
+            return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: row.stats.metrics)
+        }.sorted { $0.date < $1.date }
     }
     private func systems() async throws -> [SystemRecord] {
         var records: [SystemRecord] = []

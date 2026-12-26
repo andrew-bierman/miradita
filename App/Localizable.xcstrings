@@ -445,12 +445,12 @@
         }
       }
     },
-    "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.": {
+    "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device\u2019s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings \u2192 Homepage sources \u2192 Advanced: source JSON \u2192 Remove sources.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources."
+            "value": "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device\u2019s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings \u2192 Homepage sources \u2192 Advanced: source JSON \u2192 Remove sources."
           }
         }
       }
@@ -4440,6 +4440,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "^[%lld card](inflect: true) \u2022 ^[%lld configured source](inflect: true)"
+          }
+        }
+      }
+    },
+    "History could not be updated. The chart shows the last loaded samples.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History could not be updated. The chart shows the last loaded samples."
+          }
+        }
+      }
+    },
+    "History could not be loaded. Retrying automatically.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History could not be loaded. Retrying automatically."
           }
         }
       }
