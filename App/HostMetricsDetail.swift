@@ -55,6 +55,9 @@ struct HostMetricsDetail: View {
     @FocusState private var focusedSection: HostMetricSection?
     @State private var selectedSeries = "cpu"
     @State private var showMetricSelection = false
+    @State private var range = HostHistoryRange.hour
+    @State private var retries = 0
+    @State private var loader = HostHistoryLoader()
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -71,7 +74,7 @@ struct HostMetricsDetail: View {
                     .accessibilityIdentifier("detail-data-source")
                 Text("Only values reported by this agent are available. Missing capabilities are not zero.").font(.callout).foregroundStyle(.secondary)
                 TimelineView(.periodic(from: .now, by: 10)) { context in
-                    if interrupted || host.status != "up" || host.isStale(at: presentationDate ?? context.date) {
+                    if interrupted || host.state != .up || host.isStale(at: presentationDate ?? context.date) {
                         Label("Last known measurements", systemImage: "clock.badge.exclamationmark")
                             .font(.callout)
                             .foregroundStyle(.orange)
@@ -80,7 +83,7 @@ struct HostMetricsDetail: View {
                 if let date = host.history.last?.date {
                     Text("Detailed sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))").font(.caption).foregroundStyle(.secondary)
                 } else { Text("Detailed sample time unavailable").font(.caption).foregroundStyle(.secondary) }
-                if host.historyUnavailable { HistoryUnavailableNotice(hasSamples: !host.history.isEmpty) }
+                if host.historyUnavailable, loader.shown == .hour { HistoryUnavailableNotice(hasSamples: !host.history.isEmpty) }
                 history
                 if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.").foregroundStyle(.secondary) }
                 #if os(tvOS)
@@ -105,6 +108,14 @@ struct HostMetricsDetail: View {
         #if os(tvOS)
         .sheet(isPresented: $showMetricSelection) { metricSelection }
         #endif
+        .task(id: RangeRequest(hostID: host.id, range: range, retries: retries)) {
+            // Reload when the hub can have a newer sample. The last hour comes with every refresh.
+            repeat {
+                await loader.load(range, of: host.id, from: host.archive)
+                guard range != .hour else { return }
+                do { try await Task.sleep(for: .seconds(range.sampleInterval)) } catch { return }
+            } while !Task.isCancelled
+        }
         .onChange(of: series.map(\.id)) { _, ids in
             if !ids.contains(selectedSeries) { selectedSeries = ids.first ?? "cpu" }
         }
@@ -186,10 +197,17 @@ struct HostMetricsDetail: View {
                 ForEach(series) { item in Text(item.title).tag(item.id) }
             }.pickerStyle(.menu).accessibilityIdentifier("detail-metric-picker")
             #endif
+            if host.archive != nil { rangePicker }
+            rangeStatus
             let points = chartPoints(metric)
             if points.isEmpty {
                 ContentUnavailableView("No reported history", systemImage: "chart.xyaxis.line", description: Text("The agent has not reported \(metric.title) in the loaded samples."))
+                    .accessibilityIdentifier("detail-chart-empty")
             } else {
+                if let peak = MetricSeries.peak(of: points) {
+                    Text("Peak \(number(peak.value, unit: metric.unit)) at \(peakTime(peak.date))")
+                        .font(.headline).accessibilityIdentifier("detail-chart-peak")
+                }
                 Chart(points) { point in
                     AreaMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
                         .interpolationMethod(.catmullRom)
@@ -199,10 +217,19 @@ struct HostMetricsDetail: View {
                         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                         .foregroundStyle(.tint)
                 }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 5)) {
+                        AxisGridLine()
+                        AxisTick()
+                        AxisValueLabel(format: showsDates ? .dateTime.month(.abbreviated).day().locale(locale) : .dateTime.hour().minute().locale(locale))
+                    }
+                }
                 .chartYAxisLabel(metric.unit)
                 .chartYScale(domain: chartDomain(metric, points: points))
                 .chartLegend(.hidden)
                 .frame(height: 280)
+                .opacity(loader.phase == .loading ? 0.4 : 1)
+                .overlay { if loader.phase == .loading { ProgressView() } }
                 .accessibilityLabel("\(metric.title) history in \(metric.unit), \(points.count) reported samples")
                 if let last = points.last {
                     Text("Latest reported: \(number(last.value, unit: metric.unit)) at \(MetricFormatting.timestamp(last.date, includeDate: true, locale: locale))")
@@ -212,7 +239,9 @@ struct HostMetricsDetail: View {
                     Text("Reported range: \(number(minimum, unit: metric.unit)) to \(number(maximum, unit: metric.unit)), across \(points.count) samples.")
                         .font(.callout).accessibilityIdentifier("detail-chart-summary")
                 }
-                Text("Gaps mean the value was not reported. History covers the latest loaded one-minute samples.").font(.caption).foregroundStyle(.secondary)
+                Text(loader.shown == .hour ? "Gaps mean the value was not reported. History covers the latest loaded one-minute samples."
+                     : "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(24)
@@ -364,11 +393,64 @@ struct HostMetricsDetail: View {
     private typealias Series = HostMetricChartDescriptor
     private var series: [Series] {
         // Keep the legacy always-visible CPU choice so the detail selection is never empty.
-        HostHistoryChartCatalog.series(history: host.history,
+        HostHistoryChartCatalog.series(history: samples,
             visibleSectionIDs: Set(sections.map(\.rawValue)).union(["cpu"]), locale: locale)
     }
     private func chartPoints(_ metric: Series) -> [MetricSeriesPoint] {
-        MetricSeries.oneMinutePoints(from: host.history, value: metric.read)
+        MetricSeries.points(from: samples, interval: loader.shown.sampleInterval, value: metric.read)
+    }
+    private struct RangeRequest: Equatable { let hostID: String; let range: HostHistoryRange; let retries: Int }
+    /// The chart on screen: the last range that loaded, or the last hour from the latest refresh.
+    private var samples: [MetricPoint] { loader.shown == .hour ? host.history : loader.samples }
+    private var showsDates: Bool { loader.shown == .week || loader.shown == .month }
+    private func peakTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: showsDates ? .abbreviated : .omitted, time: .shortened, locale: locale))
+    }
+    private func rangeTitle(_ range: HostHistoryRange) -> String {
+        switch range {
+        case .hour: String(localized: "1 hour", locale: locale)
+        case .halfDay: String(localized: "12 hours", locale: locale)
+        case .day: String(localized: "24 hours", locale: locale)
+        case .week: String(localized: "7 days", locale: locale)
+        case .month: String(localized: "30 days", locale: locale)
+        }
+    }
+    private func shortRangeTitle(_ range: HostHistoryRange) -> String {
+        switch range {
+        case .hour: String(localized: "1h", locale: locale)
+        case .halfDay: String(localized: "12h", locale: locale)
+        case .day: String(localized: "24h", locale: locale)
+        case .week: String(localized: "7d", locale: locale)
+        case .month: String(localized: "30d", locale: locale)
+        }
+    }
+    @ViewBuilder private var rangePicker: some View {
+        let picker = Picker("History range", selection: $range) {
+            ForEach(HostHistoryRange.allCases) { item in
+                Text(typeSize.isAccessibilitySize ? rangeTitle(item) : shortRangeTitle(item))
+                    .accessibilityLabel(rangeTitle(item)).tag(item)
+            }
+        }
+        #if os(tvOS)
+        picker.pickerStyle(.segmented).accessibilityIdentifier("detail-range-picker")
+        #else
+        // Segments do not grow with the text size, so large text gets a menu.
+        if typeSize.isAccessibilitySize { picker.pickerStyle(.menu).accessibilityIdentifier("detail-range-picker") }
+        else { picker.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("detail-range-picker") }
+        #endif
+    }
+    @ViewBuilder private var rangeStatus: some View {
+        if case .failed(let message) = loader.phase {
+            VStack(alignment: .leading, spacing: 8) {
+                Label {
+                    Text("\(rangeTitle(range)) could not be loaded. Still showing \(rangeTitle(loader.shown)). \(message)")
+                } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                    .font(.callout)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("detail-range-error")
+                Button("Retry") { retries += 1 }.accessibilityIdentifier("detail-range-retry")
+            }
+        }
     }
     private func chartDomain(_ metric: Series, points: [MetricSeriesPoint]) -> ClosedRange<Double> {
         if metric.unit == "%", metric.boundedPercentage { return 0...100 }
