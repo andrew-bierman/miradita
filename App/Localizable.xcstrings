@@ -4907,6 +4907,30 @@
         }
       }
     },
+    "%lld items": {
+      "extractionState": "manual",
+      "comment": "Spoken count of things needing attention on the Attention tab.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Needs attention: %lld": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",

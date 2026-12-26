@@ -335,6 +335,8 @@ struct DashboardView: View {
                     NavigationStack { attentionList }
                 }
                 .badge(attentionReport(at: Date()).active.count)
+                // iOS 26 no longer reads a tab badge out as the tab's value, so VoiceOver needs it set here.
+                .accessibilityValue("\(attentionReport(at: Date()).active.count) items", isEnabled: !attentionReport(at: Date()).active.isEmpty)
                 Tab("Computers", systemImage: "desktopcomputer", value: MobileTab.computers) {
                     NavigationStack {
                         mobileComputersList
