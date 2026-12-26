@@ -252,26 +252,32 @@ struct DashboardReflowLayout: Layout {
 
     private func metrics(for width: CGFloat) -> Metrics {
         let resolvedWidth = max(0, width)
-        if fold.isActive, let leading = fold.leadingEdge, let trailing = fold.trailingEdge {
+        if fold.hasDivision, let leading = fold.leadingEdge, let trailing = fold.trailingEdge {
             // The region query mirrors in right-to-left layouts by default.
             // Convert its directional edges and margins back to physical sides
             // before splitting columns, so asymmetric sides stay anchored.
             let leftEdge = direction == .rightToLeft ? resolvedWidth - trailing : leading
             let rightEdge = direction == .rightToLeft ? resolvedWidth - leading : trailing
-            let leftMargin = direction == .rightToLeft ? fold.trailingMargin : fold.leadingMargin
-            let rightMargin = direction == .rightToLeft ? fold.leadingMargin : fold.trailingMargin
-            let clampedLeftMargin = min(max(0, leftMargin), resolvedWidth / 2)
-            let clampedRightMargin = min(max(0, rightMargin), resolvedWidth / 2)
-            let leftEnd = min(max(clampedLeftMargin, leftEdge - gap / 2), resolvedWidth)
-            let rightStart = max(min(resolvedWidth - clampedRightMargin, rightEdge + gap / 2), 0)
-            let leftWidth = leftEnd - clampedLeftMargin
-            let rightWidth = resolvedWidth - clampedRightMargin - rightStart
-            if leftWidth >= 1, rightWidth >= 1 {
-                let fullX = min(clampedLeftMargin, rightStart)
-                let fullWidth = max(leftEnd, resolvedWidth - clampedRightMargin) - fullX
-                return Metrics(leftX: clampedLeftMargin, leftWidth: leftWidth,
-                               rightX: rightStart, rightWidth: rightWidth,
-                               fullX: fullX, fullWidth: fullWidth, columns: 2)
+            // Inactive divisions still anchor the split, but only an active fold
+            // widens the gutter by the layout spacing. A zero-sized region falls
+            // back to an even split below.
+            if rightEdge > leftEdge {
+                let gutter = fold.isActive ? gap : 0
+                let leftMargin = direction == .rightToLeft ? fold.trailingMargin : fold.leadingMargin
+                let rightMargin = direction == .rightToLeft ? fold.leadingMargin : fold.trailingMargin
+                let clampedLeftMargin = min(max(0, leftMargin), resolvedWidth / 2)
+                let clampedRightMargin = min(max(0, rightMargin), resolvedWidth / 2)
+                let leftEnd = min(max(clampedLeftMargin, leftEdge - gutter / 2), resolvedWidth)
+                let rightStart = max(min(resolvedWidth - clampedRightMargin, rightEdge + gutter / 2), 0)
+                let leftWidth = leftEnd - clampedLeftMargin
+                let rightWidth = resolvedWidth - clampedRightMargin - rightStart
+                if leftWidth >= 1, rightWidth >= 1 {
+                    let fullX = min(clampedLeftMargin, rightStart)
+                    let fullWidth = max(leftEnd, resolvedWidth - clampedRightMargin) - fullX
+                    return Metrics(leftX: clampedLeftMargin, leftWidth: leftWidth,
+                                   rightX: rightStart, rightWidth: rightWidth,
+                                   fullX: fullX, fullWidth: fullWidth, columns: 2)
+                }
             }
         }
         guard resolvedWidth >= 320 + gap else {
