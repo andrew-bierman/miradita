@@ -37,6 +37,9 @@ struct DashboardSettingsView<Destination: View>: View {
         } detail: {
             if let selectedRoute {
                 destination(selectedRoute)
+                    .environment(\.settingsDetailDismiss) {
+                        self.selectedRoute = nil
+                    }
             } else {
                 ContentUnavailableView(
                     "Settings",
@@ -261,15 +264,35 @@ extension View {
         onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Editor) -> some View {
         #if os(tvOS)
         fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
-            content().modifier(TVEditorBackground())
+            content()
+                .environment(\.settingsDetailDismiss, nil)
+                .modifier(TVEditorBackground())
         }
         #elseif os(macOS)
         sheet(isPresented: isPresented, onDismiss: onDismiss) {
-            content().frame(minWidth: 520, idealWidth: 580, minHeight: 540, idealHeight: 640)
+            content()
+                .environment(\.settingsDetailDismiss, nil)
+                .frame(minWidth: 520, idealWidth: 580, minHeight: 540, idealHeight: 640)
         }
         #else
-        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            content()
+                .environment(\.settingsDetailDismiss, nil)
+        }
         #endif
+    }
+}
+
+private struct SettingsDetailDismissKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Clears the active Settings detail selection inside `NavigationSplitView`,
+    /// leaving standalone sheet presentations on their own `dismiss` action.
+    var settingsDetailDismiss: (@MainActor @Sendable () -> Void)? {
+        get { self[SettingsDetailDismissKey.self] }
+        set { self[SettingsDetailDismissKey.self] = newValue }
     }
 }
 

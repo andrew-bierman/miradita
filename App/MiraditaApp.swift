@@ -1297,6 +1297,7 @@ struct ConnectionView: View {
     let connected: (ServerAddress) -> Void
     let retryRestore: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
     @State private var serverText: String
     @State private var email = ""
     @State private var password = ""
@@ -1443,7 +1444,7 @@ struct ConnectionView: View {
                     guard !Task.isCancelled else { return }
                     if session.revision != previousRevision, session.client != nil {
                         connected(address)
-                        dismiss()
+                        closeView()
                     }
                 } catch {
                     guard !Task.isCancelled else { return }
@@ -1455,15 +1456,24 @@ struct ConnectionView: View {
         .accessibilityIdentifier("sign-in-submit")
     }
     private var cancelButton: some View {
-        Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; dismiss() }
+        Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; closeView() }
             .accessibilityIdentifier("sign-in-cancel")
             #if os(macOS)
             .keyboardShortcut(.cancelAction)
             #endif
     }
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
 }
 struct AboutPrivacyView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
     var body: some View {
         #if os(tvOS)
         ScrollView {
@@ -1474,7 +1484,7 @@ struct AboutPrivacyView: View {
                 section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
                 section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
                 section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
-                Button("Close") { dismiss() }.accessibilityIdentifier("about-close")
+                Button("Close") { closeView() }.accessibilityIdentifier("about-close")
             }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900, alignment: .leading)
         }
         .editorTitle(String(localized: "About & privacy"))
@@ -1503,7 +1513,7 @@ struct AboutPrivacyView: View {
         .navigationTitle("About & privacy")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
+                Button("Close") { closeView() }
                     .accessibilityIdentifier("about-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
