@@ -105,6 +105,8 @@ struct DashboardView: View {
     @State private var didRestoreSession = false
     @State private var activeSessionRevision: Int?
     @AppStorage("beszel.selected-server.v1") private var savedServerOrigin = ""
+    /// Someone signed in here and has not chosen "Disconnect and forget" since. Holds no account details.
+    @AppStorage("beszel.has-signed-in.v1") private var hasSignedIn = false
     #if DEBUG
     @State private var selectedServer = ServerAddress.previewAddress(arguments: ProcessInfo.processInfo.arguments)
     #else
@@ -159,7 +161,7 @@ struct DashboardView: View {
         .editorPresentation(isPresented: $showSettings) {
             DashboardSettingsView(policy: policy,
                 connectionSummary: session.client == nil ? "Not connected" : "Connected",
-                canForgetSession: session.client != nil || session.canRetryRestore || session.error != nil,
+                canForgetSession: session.client != nil || session.canRetryRestore || session.error != nil || hasSignedIn,
                 connectionBusy: restoringSession || session.working,
                 isRefreshing: store.loading || operational.loading,
                 lastHostRefresh: store.lastSuccess,
@@ -236,8 +238,8 @@ struct DashboardView: View {
             guard isPollingActive else { return }
             await operational.poll(sources: liveSources)
         }
-        .task(id: "\(store.generation)-\(isPollingActive)") {
-            guard isPollingActive else { return }
+        .task(id: "\(store.generation)-\(isPollingActive)-\(awaitingRealComputers)") {
+            guard isPollingActive, !awaitingRealComputers else { return }
             guard policy.allows(.beszel) else { return }
             await store.poll()
         }
@@ -375,7 +377,15 @@ struct DashboardView: View {
 
     #if os(iOS)
     @ViewBuilder private var mobileComputersList: some View {
-        if store.hosts.isEmpty {
+        if store.hosts.isEmpty && store.needsSignIn {
+            ContentUnavailableView {
+                Label("Sign in to see your computers", systemImage: "exclamationmark.lock.fill")
+            } actions: {
+                Button("Sign in again") { showConnection = true }.accessibilityIdentifier("computers-sign-in-again")
+            }
+        } else if store.hosts.isEmpty && awaitingRealComputers {
+            ProgressView("Restoring saved sign-in…")
+        } else if store.hosts.isEmpty {
             ContentUnavailableView(
                 "No hosts visible",
                 systemImage: "desktopcomputer",
@@ -456,7 +466,7 @@ struct DashboardView: View {
                         showConnection = true
                     }
                 }
-                if hasHostCards && !store.loading && store.error == nil && store.hosts.isEmpty {
+                if hasHostCards && !store.loading && !awaitingRealComputers && store.error == nil && store.hosts.isEmpty {
                     ContentUnavailableView("No hosts visible", systemImage: "desktopcomputer", description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale)))
                 }
                 let attention = attentionReport(at: Date())
@@ -586,6 +596,8 @@ struct DashboardView: View {
             hostsAsOf: store.isDemo ? store.startedAt : nil
         ), now: now)
     }
+    /// True while a saved session is being restored, so sample computers never appear first.
+    private var awaitingRealComputers: Bool { restoringSession && hasSignedIn }
     private var isPollingActive: Bool {
         #if os(macOS)
         scenePhase != .background
@@ -683,7 +695,10 @@ struct DashboardView: View {
             selectedServer = try? ServerAddress(identity.origin.absoluteString)
             savedServerOrigin = identity.origin.absoluteString
         }
+        if session.client != nil { hasSignedIn = true }
+        else if session.ending == .forgotten { hasSignedIn = false }
         if let client = session.client { store.use(client, demo: false) }
+        else if hasSignedIn || session.canRetryRestore { store.requireSignIn() }
         else { useDemo() }
     }
     private func isMissingSource(_ cardID: String) -> Bool { configuration.ownedLayout.ownership.missingSourceCards[cardID] != nil }
