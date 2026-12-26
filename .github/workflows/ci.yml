@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check workflow contracts
         run: python3 -m unittest discover -s tools/tests -p test_workflow_e2e.py
+      - name: Check the E2E runner
+        run: python3 -m unittest discover -s tools/tests -p test_e2e_script.py
       - name: Check native SwiftUI patterns
         run: python3 -m unittest discover -s tools/tests -p test_native_swiftui.py
       - name: Check the Beszel hub fixture
