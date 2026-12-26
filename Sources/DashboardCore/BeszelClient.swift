@@ -171,6 +171,8 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
         let start = PBDate.string(requested.addingTimeInterval(-range.span))
         // The longest range has 90 samples, so one page of 100 covers every range.
         let points = try await samples(filter: "system = '\(hostID)' && type = '\(range.recordType)' && created > '\(start)'", limit: 100)
+        // An expired session looks exactly like a range without samples.
+        if points.isEmpty { try await validateSession() }
         archived[key] = (requested, points)
         return points
     }

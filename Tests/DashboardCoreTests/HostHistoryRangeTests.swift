@@ -28,12 +28,15 @@ private final class Recorder: @unchecked Sendable {
 private actor GatedArchive: HostHistoryArchive {
     private var waiting: [HostHistoryRange: CheckedContinuation<Void, Never>] = [:]
     private var failing = false
+    private var lateFailures: Set<HostHistoryRange> = []
+    func failLate(_ range: HostHistoryRange) { lateFailures.insert(range) }
     func fail(_ value: Bool) { failing = value }
     func isWaiting(for range: HostHistoryRange) -> Bool { waiting[range] != nil }
     func answer(_ range: HostHistoryRange) { waiting.removeValue(forKey: range)?.resume() }
     func history(of hostID: String, range: HostHistoryRange) async throws -> [MetricPoint] {
         if failing { throw DashboardError.http(500) }
         await withCheckedContinuation { waiting[range] = $0 }
+        if lateFailures.contains(range) { throw DashboardError.http(500) }
         return [MetricPoint(date: Date(timeIntervalSince1970: 0), cpu: range.span, memory: nil)]
     }
 }
@@ -81,6 +84,27 @@ final class HostHistoryRangeTests: XCTestCase {
         recorder.advance(1)
         _ = try await client.history(of: "host1", range: .day)
         XCTAssertEqual(recorder.all.count, 2)
+        _ = try await client.history(of: "host2", range: .day)
+        XCTAssertEqual(recorder.all.count, 3, "One computer's samples must never answer for another")
+        XCTAssertTrue(value("filter", of: recorder.all[2])?.contains("system = 'host2'") == true)
+        _ = try await client.history(of: "host1", range: .week)
+        XCTAssertEqual(recorder.all.count, 4)
+    }
+    func testEmptyRangeIsBelievedOnlyWhileTheSessionIsValid() async throws {
+        let recorder = Recorder(), client = try await client(recorder)
+        for (status, expected) in [(401, DashboardError.authentication), (200, nil)] {
+            RangeStub.set { request in
+                let path = request.url!.path
+                if path.hasSuffix("auth-with-password") { return (200, #"{"token":"range-token"}"#) }
+                if path.hasSuffix("auth-refresh") { return (status, #"{"token":"renewed"}"#) }
+                return (200, #"{"totalPages":0,"items":[]}"#)
+            }
+            try await client.signIn(email: "fixture", password: "fixture")
+            do {
+                let points = try await client.history(of: "host1", range: .day)
+                XCTAssertTrue(points.isEmpty); XCTAssertNil(expected, "An expired session must not look like an empty chart")
+            } catch { XCTAssertEqual(error as? DashboardError, expected) }
+        }
     }
     func testFailureIsNotKeptAndUnsafeIdentifierSendsNothing() async throws {
         let recorder = Recorder(), client = try await client(recorder, status: 500)
@@ -132,6 +156,18 @@ final class HostHistoryRangeTests: XCTestCase {
         XCTAssertEqual(loader.shown, .week)
         XCTAssertEqual(loader.samples.first?.cpu, HostHistoryRange.week.span)
         XCTAssertEqual(loader.phase, .ready)
+    }
+    @MainActor func testLateFailureOfAnEarlierChoiceIsIgnored() async {
+        let archive = GatedArchive(), loader = HostHistoryLoader()
+        await archive.failLate(.day)
+        let day = Task { await loader.load(.day, of: "host1", from: archive) }
+        while !(await archive.isWaiting(for: .day)) { await Task.yield() }
+        let week = Task { await loader.load(.week, of: "host1", from: archive) }
+        while !(await archive.isWaiting(for: .week)) { await Task.yield() }
+        await archive.answer(.week); await week.value
+        await archive.answer(.day); await day.value
+        XCTAssertEqual(loader.phase, .ready)
+        XCTAssertEqual(loader.shown, .week)
     }
     @MainActor func testFailureKeepsThePreviousChartAndAnotherComputerDoesNot() async {
         let archive = GatedArchive(), loader = HostHistoryLoader()
