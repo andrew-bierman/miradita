@@ -85,29 +85,37 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.native == 'true') }}
     runs-on: macos-26
     timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
+          elif [ -d /Applications/Xcode.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-python@v7
+        if: ${{ runner.environment != 'self-hosted' }}
         with:
           python-version: '3.14'
       - name: Verify reproducible brand assets
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          python3.14 -m venv .build/BrandingAssets/venv
+          python3 -m venv --clear .build/BrandingAssets/venv
           .build/BrandingAssets/venv/bin/python -m pip install --cache-dir .build/BrandingAssets/pip-cache -r tools/requirements-branding.txt
           .build/BrandingAssets/venv/bin/python -m unittest discover -s tools/tests -p test_brand_assets.py
           .build/BrandingAssets/venv/bin/python tools/generate_brand_assets.py --check
       - name: Verify release toolchain
         run: |
           xcodebuild -version
-          test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.5'
-          test "$(xcodebuild -version | sed -n '2p')" = 'Build version 17F42'
           xcrun swift --version
           xcrun --sdk appletvsimulator --show-sdk-version
-          test "$(xcrun --sdk appletvsimulator --show-sdk-version)" = '26.5'
+          if [ "${{ runner.environment }}" != "self-hosted" ]; then
+            test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.5'
+            test "$(xcodebuild -version | sed -n '2p')" = 'Build version 17F42'
+            test "$(xcrun --sdk appletvsimulator --show-sdk-version)" = '26.5'
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -181,17 +189,24 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
     runs-on: macos-26
     timeout-minutes: 45
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
+          elif [ -d /Applications/Xcode.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
       - name: Verify release toolchain
         run: |
           xcodebuild -version
-          test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.5'
-          test "$(xcodebuild -version | sed -n '2p')" = 'Build version 17F42'
           xcrun swift --version
+          if [ "${{ runner.environment }}" != "self-hosted" ]; then
+            test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.5'
+            test "$(xcodebuild -version | sed -n '2p')" = 'Build version 17F42'
+          fi
       - name: Run macOS UI E2E
         run: python3 scripts/e2e --platform macOS

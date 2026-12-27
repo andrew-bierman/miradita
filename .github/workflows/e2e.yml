@@ -19,12 +19,17 @@ jobs:
         platform: [iOS, tvOS, macOS]
     runs-on: macos-26
     timeout-minutes: 75
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
+          elif [ -d /Applications/Xcode.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
       - name: Run ${{ matrix.platform }} journeys
         run: python3 scripts/e2e --platform ${{ matrix.platform }}
 
