@@ -44,7 +44,8 @@
         },
         "description": {
           "section": "Description"
-        }
+        },
+        "whats_new": "Save your dashboard layouts, or start from a built-in preset.\nSettings and editing screens now use standard Apple TV navigation.\nSign-in sessions and data refreshes recover more reliably.\nFixes setup focus on an empty dashboard and tidies the Edit view."
       },
       "screenshots": {
         "apple-tv": "APP_APPLE_TV"
