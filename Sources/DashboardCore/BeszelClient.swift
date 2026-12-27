@@ -5,7 +5,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate, Sendable {
         completionHandler(nil)
     }
 }
-public actor BeszelClient: DashboardProvider {
+public actor BeszelClient: DashboardProvider, HostHistoryArchive {
     private let baseURL: URL
     private let session: URLSession
     private let now: @Sendable () -> Date
@@ -21,6 +21,8 @@ public actor BeszelClient: DashboardProvider {
     private static let maximumConcurrentRequests = 6
     /// The last history each computer answered with, shown while its history request fails.
     private var lastHistory: [String: [MetricPoint]] = [:]
+    private struct ArchiveKey: Hashable { let hostID: String; let range: HostHistoryRange }
+    private var archived: [ArchiveKey: (loadedAt: Date, points: [MetricPoint])] = [:]
     public init(baseURL: URL) throws {
         try self.init(server: ServerAddress(baseURL.absoluteString))
     }
@@ -110,7 +112,7 @@ public actor BeszelClient: DashboardProvider {
         // An expired session looks exactly like an account with no computers.
         if records.isEmpty { try await validateSession() }
         for record in records {
-            guard record.id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw DashboardError.invalidResponse }
+            guard Self.isRecordID(record.id) else { throw DashboardError.invalidResponse }
         }
         let histories = try await recentHistories(of: records.map(\.id))
         try Task.checkCancellation()
@@ -124,10 +126,28 @@ public actor BeszelClient: DashboardProvider {
             // Older samples must not make fresh readings from the systems list look stale, and their
             // detailed readings must not look current.
             let sampledAt = (loaded == nil ? nil : history.last?.date) ?? record.updated.flatMap(PBDate.parse)
-            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: loaded?.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil))
+            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: loaded?.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil, archive: self))
         }
         lastHistory = kept
+        archived = archived.filter { kept[$0.key.hostID] != nil }
         return hosts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    /// The newest 50 entries of the hub's alert history. An entry without an end time is still active.
+    public func alerts() async throws -> [HubAlert] {
+        let newest = [URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "50")]
+        let page: RecordPage<AlertRecord> = try await get("alerts_history", query: newest)
+        var records = page.items
+        if page.totalPages > 1 {
+            // A long-running alert can be older than the newest 50 entries.
+            let active: RecordPage<AlertRecord> = try await get("alerts_history", query: newest + [URLQueryItem(name: "filter", value: "resolved = ''")])
+            let known = Set(records.map(\.id))
+            records += active.items.filter { !known.contains($0.id) }
+        }
+        return records.map { record in
+            let resolved = record.resolved ?? ""
+            return HubAlert(id: record.id, hostID: record.system ?? "", name: record.name ?? "", value: record.value,
+                            startedAt: record.created.flatMap(PBDate.parse), endedAt: PBDate.parse(resolved), isActive: resolved.isEmpty)
+        }
     }
     /// Loads every computer's history, a few at a time. A computer whose request fails is left out.
     /// A rejected session, or every request failing, still fails the refresh.
@@ -158,9 +178,28 @@ public actor BeszelClient: DashboardProvider {
         return loaded
     }
     private func recentHistory(of id: String) async throws -> [MetricPoint] {
+        try await samples(filter: "system = '\(id)' && type = '1m'", limit: 60)
+    }
+    /// Loads on demand and keeps the answer until the hub can have a newer sample.
+    public func history(of hostID: String, range: HostHistoryRange) async throws -> [MetricPoint] {
+        guard Self.isRecordID(hostID) else { throw DashboardError.invalidResponse }
+        let key = ArchiveKey(hostID: hostID, range: range), requested = now()
+        if let kept = archived[key], requested.timeIntervalSince(kept.loadedAt) < range.sampleInterval { return kept.points }
+        let start = PBDate.string(requested.addingTimeInterval(-range.span))
+        // The longest range has 90 samples, so one page of 100 covers every range.
+        let points = try await samples(filter: "system = '\(hostID)' && type = '\(range.recordType)' && created > '\(start)'", limit: 100)
+        // An expired session looks exactly like a range without samples.
+        if points.isEmpty { try await validateSession() }
+        archived[key] = (requested, points)
+        return points
+    }
+    private static func isRecordID(_ id: String) -> Bool {
+        !id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+    private func samples(filter: String, limit: Int) async throws -> [MetricPoint] {
         let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
-            URLQueryItem(name: "filter", value: "system = '\(id)' && type = '1m'"),
-            URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "60")
+            URLQueryItem(name: "filter", value: filter),
+            URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "\(limit)")
         ])
         return result.items.compactMap { row -> MetricPoint? in
             guard let date = PBDate.parse(row.created) else { return nil }

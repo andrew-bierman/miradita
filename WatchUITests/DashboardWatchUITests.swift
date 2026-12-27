@@ -65,7 +65,7 @@ final class DashboardWatchUITests: XCTestCase {
         let choice = app.buttons[name]
         reveal(choice, in: app)
         choice.tap()
-        back(app)
+        XCTAssertTrue(app.navigationBars["Miradita"].waitForExistence(timeout: 5))
         // Return to list top to inspect the selected scene's result.
         for _ in 0..<5 { app.swipeDown() }
     }

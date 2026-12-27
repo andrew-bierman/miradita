@@ -32,6 +32,10 @@ if "-only-testing:MiraditaMacUITests/DashboardMacUITests" in args:
     passed = len(re.findall(r"\\bfunc (test\\w+)\\(", Path("MacUITests/DashboardMacUITests.swift").read_text()))
 elif "-only-testing:MiraditaMobileUITests/DashboardMobileUITests" in args:
     passed = len(re.findall(r"\\bfunc (test\\w+)\\(", Path("MobileUITests/DashboardMobileUITests.swift").read_text()))
+elif "-only-testing:MiraditaWatchUITests/DashboardWatchUITests" in args:
+    passed = len(re.findall(r"\\bfunc (test\\w+)\\(", Path("WatchUITests/DashboardWatchUITests.swift").read_text()))
+elif "-only-testing:MiraditaUITests/DashboardCustomizationUITests" in args:
+    passed = len(re.findall(r"\\bfunc (test\\w+)\\(", Path("UITests/DashboardCustomizationUITests.swift").read_text()))
 elif "-testPlan" in args:
     plan = json.loads(Path("UITests/MiraditaCloud.xctestplan").read_text())
     passed = sum(len(target["selectedTests"]) for target in plan["testTargets"])
@@ -107,17 +111,21 @@ class E2EScriptTests(unittest.TestCase):
         result = self.run_script("--dry-run", with_stubs=False)
         self.assert_success(result)
         self.assertEqual(self.xcodebuild_calls(), [])
-        self.assertIn("Running 4 macOS tests", result.stdout)
+        self.assertIn("Running 5 macOS tests", result.stdout)
         self.assertIn("-scheme MiraditaMac", result.stdout)
         self.assertIn("-destination platform=macOS", result.stdout)
         self.assertIn("-only-testing:MiraditaMacUITests/DashboardMacUITests", result.stdout)
         self.assertIn("-only-testing:MiraditaMobileUITests/DashboardMobileUITests", result.stdout)
         self.assertIn("-testPlan MiraditaCloud", result.stdout)
+        self.assertIn("Running 6 tvOS tests", result.stdout)
+        self.assertIn("-only-testing:MiraditaUITests/DashboardCustomizationUITests", result.stdout)
+        self.assertIn("Running 2 watchOS tests", result.stdout)
+        self.assertIn("-only-testing:MiraditaWatchUITests/DashboardWatchUITests", result.stdout)
         self.assertNotIn("TEST_RUNNER", result.stdout)
 
     def test_platform_choices_include_macOS_and_reject_unknown(self):
         help_result = self.run_script("--help", with_stubs=False)
-        self.assertIn("--platform {iOS,tvOS,macOS}", help_result.stdout)
+        self.assertIn("--platform {iOS,tvOS,macOS,watchOS}", help_result.stdout)
         self.assertIn("--dry-run", help_result.stdout)
         bad = self.run_script("--platform", "linux", with_stubs=False)
         self.assertNotEqual(bad.returncode, 0)
@@ -145,27 +153,36 @@ class E2EScriptTests(unittest.TestCase):
     def test_macOS_skip_fails_expected_count_gate(self):
         result = self.run_script("--platform", "macOS", extra_env={"FAKE_SKIP": "1"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Expected 4 UI passes, got 4 with 1 skipped", result.stderr)
+        self.assertIn("Expected 5 UI passes, got 5 with 1 skipped", result.stderr)
 
-    def test_default_run_keeps_simulator_journeys_then_macOS(self):
+    def test_a_skipped_watch_or_customization_test_fails_the_run(self):
+        for platform in ("watchOS", "tvOS"):
+            result = self.run_script("--platform", platform, extra_env={"FAKE_SKIP": "1"})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("with 1 skipped", result.stderr)
+
+    def test_default_run_covers_every_platform_in_order(self):
         result = self.run_script()
         self.assert_success(result)
         calls = self.xcodebuild_calls()
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 7)
         schemes = [call["args"][call["args"].index("-scheme") + 1] for call in calls]
-        self.assertEqual(schemes, ["MiraditaMobile", "MiraditaCloud", "MiraditaCloud", "MiraditaCloud", "MiraditaMac"])
+        self.assertEqual(schemes, ["MiraditaMobile", "MiraditaCloud", "MiraditaCloud", "MiraditaCloud", "MiraditaCloud", "MiraditaMac", "MiraditaWatch"])
         destinations = [call["args"][call["args"].index("-destination") + 1] for call in calls]
-        self.assertEqual(destinations[:4], ["platform=iOS Simulator,id=FAKE-SIMULATOR-UDID"]
-                         + ["platform=tvOS Simulator,id=FAKE-SIMULATOR-UDID"] * 3)
-        self.assertEqual(destinations[4], "platform=macOS")
+        self.assertEqual(destinations[:5], ["platform=iOS Simulator,id=FAKE-SIMULATOR-UDID"]
+                         + ["platform=tvOS Simulator,id=FAKE-SIMULATOR-UDID"] * 4)
+        self.assertEqual(destinations[5:], ["platform=macOS", "platform=watchOS Simulator,id=FAKE-SIMULATOR-UDID"])
         self.assertEqual(calls[1]["args"][calls[1]["args"].index("-resultBundlePath") + 1].rsplit("/", 1)[-1], "ui.xcresult")
         self.assertEqual(calls[2]["args"][calls[2]["args"].index("-resultBundlePath") + 1].rsplit("/", 1)[-1], "session.xcresult")
         self.assertEqual(calls[3]["args"][calls[3]["args"].index("-resultBundlePath") + 1].rsplit("/", 1)[-1], "flow.xcresult")
         self.assertTrue(calls[2]["env"]["TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN"].startswith("http://127.0.0.1:"))
         self.assertTrue(calls[3]["env"]["TEST_RUNNER_FLOW_FIXTURE_ORIGIN"].startswith("http://127.0.0.1:"))
+        self.assertIn("-only-testing:MiraditaUITests/DashboardCustomizationUITests", calls[4]["args"])
+        self.assertEqual(calls[4]["env"]["TEST_RUNNER_SOURCE_FIELDS_DISPOSABLE_SIMULATOR"], "1")
+        self.assertTrue(calls[4]["env"]["TEST_RUNNER_SOURCE_FIELDS_FIXTURE_ORIGIN"].startswith("http://127.0.0.1:"))
         simctl = self.simctl_log.read_text().splitlines()
-        self.assertEqual(sum(line.startswith("simctl create ") for line in simctl), 2)
-        self.assertEqual(sum(line.startswith("simctl delete ") for line in simctl), 2)
+        self.assertEqual(sum(line.startswith("simctl create ") for line in simctl), 3)
+        self.assertEqual(sum(line.startswith("simctl delete ") for line in simctl), 3)
 
 
 if __name__ == "__main__":

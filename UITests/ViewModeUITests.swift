@@ -176,6 +176,7 @@ final class ViewModeUITests: XCTestCase {
         let metrics = app.buttons["detailed-metrics"]
         try select(metrics)
         XCTAssertTrue(app.staticTexts["DEMO DETAILS • Sample data"].waitForExistence(timeout: 5))
+        try chooseDayRange(app)
         for section in ["cpu", "memory", "system"] {
             let target = app.descendants(matching: .any).matching(identifier: "metric-section-" + section).firstMatch
             for _ in 0..<24 where !target.hasFocus { XCUIRemote.shared.press(.down) }
@@ -184,6 +185,7 @@ final class ViewModeUITests: XCTestCase {
         }
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(metrics.waitForExistence(timeout: 5))
+        XCTAssertTrue(metrics.wait(for: \.hasFocus, toEqual: true, timeout: 5), "Back must return focus to the control that opened the details")
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(server.wait(for: \.hasFocus, toEqual: true, timeout: 5))
         let back = app.buttons["healthy-demo-back"]
@@ -424,6 +426,37 @@ final class ViewModeUITests: XCTestCase {
         #endif
     }
 
+    @MainActor func testAttentionStripIsPassiveInViewAndOpensItsComputerInEdit() throws {
+        #if targetEnvironment(simulator) && DEBUG
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--release-capabilities", "--demo-scene", "Host down", "--dashboard-json", #"{"version":1,"title":"Attention acceptance","columns":2,"cards":[{"id":"hosts","type":"hosts","binding":{"source":"beszel"}}]}"#, "--deployment-json", #"{"version":1,"sources":[]}"#, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let strip = app.descendants(matching: .any).matching(identifier: "attention-strip").firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 15))
+        XCTAssertTrue(strip.label.contains("Needs attention: 1") && strip.label.contains("Workstation"), strip.label)
+        assertCleanView(app)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists, "View must have no focused button")
+        capture(app, "Synthetic attention strip in View")
+
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["dashboard-edit-done"].waitForExistence(timeout: 5))
+        try select(app.buttons["attention-strip"])
+        let row = app.descendants(matching: .any).matching(identifier: "attention-host-fixture-1").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Critical") && row.label.contains("Down"), row.label)
+        capture(app, "Synthetic attention list")
+        try select(row)
+        XCTAssertTrue(app.staticTexts["DEMO HISTORY"].waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(app.buttons["attention-strip"].waitForExistence(timeout: 5))
+        #else
+        throw XCTSkip("Disposable simulator only")
+        #endif
+    }
+
     @MainActor func testCandidateLightDarkAccessibilityAndSettings() throws {
         #if targetEnvironment(simulator) && DEBUG
         continueAfterFailure = false
@@ -539,6 +572,23 @@ final class ViewModeUITests: XCTestCase {
 
     /// Directional events only. No coordinate taps, keyboard-helper text or direct
     /// activation, and never send Select unless the target really has tvOS focus.
+    /// Walks the remote from the metric picker onto the range picker and picks 24 hours.
+    @MainActor private func chooseDayRange(_ app: XCUIApplication) throws {
+        let picker = app.descendants(matching: .any).matching(identifier: "detail-range-picker").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        try focus(app.buttons["detail-metric-picker"])
+        XCUIRemote.shared.press(.down)
+        let focused = NSPredicate(format: "hasFocus == true")
+        XCTAssertTrue(picker.descendants(matching: .any).matching(focused).firstMatch.waitForExistence(timeout: 5) || picker.hasFocus,
+                      "Remote must reach the range picker")
+        let average = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Each point is an average")).firstMatch
+        XCTAssertFalse(average.exists)
+        XCUIRemote.shared.press(.right); XCUIRemote.shared.press(.right); XCUIRemote.shared.press(.select)
+        XCTAssertTrue(average.waitForExistence(timeout: 10), "24 hours must replace the last hour")
+        XCTAssertTrue(app.staticTexts["detail-chart-peak"].exists)
+        capture(app, "Synthetic 24 hour history")
+    }
+
     @MainActor private func isFocused(_ target: XCUIElement) -> Bool {
         guard target.exists else { return false }
         if target.hasFocus { return true }

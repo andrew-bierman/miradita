@@ -14,7 +14,7 @@ def job(name):
 class MatrixTests(unittest.TestCase):
     def test_every_platform_runs_its_own_journeys(self):
         journeys = job("e2e")
-        self.assertIn("        platform: [iOS, tvOS, macOS]\n", journeys)
+        self.assertIn("        platform: [iOS, tvOS, macOS, watchOS]\n", journeys)
         self.assertIn("      fail-fast: false\n", journeys)
         self.assertIn("        run: python3 scripts/e2e --platform ${{ matrix.platform }}\n", journeys)
 

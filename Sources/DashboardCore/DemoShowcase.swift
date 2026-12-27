@@ -214,11 +214,19 @@ public enum DemoShowcase {
         ]
     }
 
-    private static func host(index: Int, now: Date) -> HostSnapshot {
+    /// Sample history for every range, continuing the showcase computers' own readings.
+    private struct Archive: HostHistoryArchive {
+        let index: Int
+        let now: Date
+        func history(of hostID: String, range: HostHistoryRange) async throws -> [MetricPoint] {
+            samples(index: index, now: now, count: Int(range.span / range.sampleInterval), interval: range.sampleInterval)
+        }
+    }
+    private static func samples(index: Int, now: Date, count: Int, interval: TimeInterval) -> [MetricPoint] {
         let gib = 1_073_741_824.0, mib = 1_048_576.0
         var uploaded = 2 * gib, downloaded = 8 * gib
         var read = 32 * gib, written = 12 * gib
-        let history: [MetricPoint] = (0..<30).map { tick in
+        return (0..<count).map { tick in
             let phase = Double(tick)
             let cpu = 27 + Double(index) * 11 + sin(phase / 3) * 9
             let memoryPercent = 48 + Double(index) * 9 + cos(phase / 5) * 3
@@ -229,8 +237,8 @@ public enum DemoShowcase {
             let upload = (0.8 + Double(index) * 0.4) * wave * mib
             let download = (3.2 + Double(index)) * wave * mib
             if tick > 0 {
-                uploaded += upload * 60; downloaded += download * 60
-                read += wave * 8 * mib * 60; written += wave * 3 * mib * 60
+                uploaded += upload * interval; downloaded += download * interval
+                read += wave * 8 * mib * interval; written += wave * 3 * mib * interval
             }
             var metrics = HostMetrics(memoryTotalBytes: ram, memoryUsedBytes: ram * memoryPercent / 100,
                 memoryCacheBytes: ram * 0.12, swapTotalBytes: 4 * gib, swapUsedBytes: 0.15 * gib,
@@ -259,9 +267,13 @@ public enum DemoShowcase {
             metrics.batteryPercent = 96
             metrics.batteryState = .idle
             metrics.batteriesPercent = [index == 0 ? "UPS battery" : "Backup battery": 96]
-            return MetricPoint(date: now.addingTimeInterval(Double(tick - 29) * 60), cpu: cpu,
+            return MetricPoint(date: now.addingTimeInterval(Double(tick - count + 1) * interval), cpu: cpu,
                 memory: memoryPercent, metrics: metrics)
         }
+    }
+
+    private static func host(index: Int, now: Date) -> HostSnapshot {
+        let history = samples(index: index, now: now, count: 30, interval: 60)
         let latest = history[29]
         let metrics = latest.metrics!
         return HostSnapshot(id: index == 0 ? "demo-server" : "demo-workstation",
@@ -269,6 +281,6 @@ public enum DemoShowcase {
             cpu: latest.cpu, memory: latest.memory, disk: metrics.diskPercent,
             bytesPerSecond: metrics.networkUploadBytesPerSecond! + metrics.networkDownloadBytesPerSecond!,
             history: history, metrics: metrics, uptimeSeconds: Double(index == 0 ? 1_209_600 : 345_600),
-            agentVersion: "0.21.0", loadAverage: metrics.loadAverage)
+            agentVersion: "0.21.0", loadAverage: metrics.loadAverage, archive: Archive(index: index, now: now))
     }
 }
