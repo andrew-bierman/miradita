@@ -40,7 +40,11 @@ import Observation
                 return nil
             }
             return reference
-        } catch { self.error = SourceAuthorizationError.secureStorage.localizedDescription; return nil }
+        } catch {
+            // Report the real cause: a bad address is not a secure-storage failure.
+            self.error = (error as? SourceAuthorizationError)?.localizedDescription ?? SourceAuthorizationError.secureStorage.localizedDescription
+            return nil
+        }
     }
     @discardableResult public func assign(_ reference: SourceAuthorizationReference, deployment: DeploymentStore, board: Bool, sourceIDs: Set<String>, expectedGeneration: Int) async -> Bool {
         guard begin() else { return false }; defer { working = false; revision &+= 1 }

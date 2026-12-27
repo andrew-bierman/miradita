@@ -370,4 +370,15 @@ final class SourceConnectionCoordinatorTests: XCTestCase {
         assertFalse(await coordinator.save(mismatchedCredential, for: reference, remember: true))
         XCTAssertEqual(coordinator.error, SourceAuthorizationError.invalidCredential.localizedDescription)
     }
+    @MainActor func testCreateReportsInvalidAddressInsteadOfSecureStorageFailure() async throws {
+        let name = "source-auth-invalid-origin-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!; defer { defaults.removePersistentDomain(forName: name) }
+        let deployment = DeploymentStore(defaults: defaults, arguments: [])
+        let storage = MemorySourceCredentialStore()
+        let coordinator = SourceConnectionCoordinator(store: storage)
+        let created = await coordinator.create(try SourceCredential(method: .bearer, secret: "synthetic"), origin: URL(string: "ftp://fixture.invalid")!, remember: true, deployment: deployment, board: true, sourceIDs: [], expectedGeneration: deployment.generation)
+        XCTAssertNil(created)
+        XCTAssertEqual(coordinator.error, SourceAuthorizationError.invalidOrigin.localizedDescription)
+        XCTAssertNil(defaults.data(forKey: DeploymentStore.storageKey))
+    }
 }
