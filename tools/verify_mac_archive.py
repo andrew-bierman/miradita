@@ -4,6 +4,15 @@
 import argparse
 from pathlib import Path
 import plistlib
+from xml.parsers.expat import ExpatError
+
+
+def read_plist(path):
+    with path.open("rb") as file:
+        data = plistlib.load(file)
+    if not isinstance(data, dict):
+        raise ValueError("Expected a plist dictionary")
+    return data
 
 
 def main():
@@ -11,12 +20,13 @@ def main():
     parser.add_argument("archive", type=Path)
     archive = parser.parse_args().archive
     try:
-        with (archive / "Info.plist").open("rb") as file:
-            metadata = plistlib.load(file)
-        app = archive / "Products" / metadata["ApplicationProperties"]["ApplicationPath"]
-        with (app / "Contents" / "Info.plist").open("rb") as file:
-            info = plistlib.load(file)
-    except (OSError, ValueError, TypeError, KeyError, plistlib.InvalidFileException) as error:
+        root = archive.resolve()
+        metadata = read_plist(archive / "Info.plist")
+        app = (archive / "Products" / metadata["ApplicationProperties"]["ApplicationPath"]).resolve()
+        if not app.is_relative_to(root):
+            raise ValueError("Archive metadata points outside the archive")
+        info = read_plist(app / "Contents" / "Info.plist")
+    except (OSError, ValueError, TypeError, KeyError, ExpatError, plistlib.InvalidFileException) as error:
         parser.exit(1, f"Cannot read macOS archive metadata: {error}\n")
 
     if info.get("CFBundleSupportedPlatforms") != ["MacOSX"]:
