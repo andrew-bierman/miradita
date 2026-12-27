@@ -246,7 +246,11 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def body(self):
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            # A malformed length is an unreadable body, like an oversized one, not a crashed handler.
+            length = 0
         return self.rfile.read(length) if 0 < length <= 4096 else b""
 
     def token(self):
