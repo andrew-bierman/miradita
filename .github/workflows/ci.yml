@@ -15,6 +15,7 @@ jobs:
   portable:
     if: ${{ toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Check workflow contracts
@@ -31,9 +32,9 @@ jobs:
           python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
 
   changes:
-    # Only PRs and pushes to other branches are filtered. When this job is skipped
+    # Only pushes to non-main branches are filtered. When this job is skipped
     # (main, tags, manual runs) or fails, the macOS jobs run in full.
-    if: ${{ toJSON(github.event.repository.private) == 'false' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main')) }}
+    if: ${{ toJSON(github.event.repository.private) == 'false' && github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -80,7 +81,7 @@ jobs:
 
   native:
     needs: changes
-    if: ${{ !cancelled() && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.native == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.native == 'true') }}
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -176,7 +177,7 @@ jobs:
 
   macos-ui-e2e:
     needs: changes
-    if: ${{ !cancelled() && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
     runs-on: macos-26
     timeout-minutes: 45
     env:
