@@ -2,6 +2,7 @@ name: Native checks
 # Public CI runs on all refs; macOS jobs skip when a branch or PR changes nothing they check. Private macOS jobs require manual dispatch on main.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

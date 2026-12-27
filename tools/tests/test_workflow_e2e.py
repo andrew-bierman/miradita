@@ -41,7 +41,7 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertIn("run: python3 scripts/e2e", job)
 
     def test_ci_workflow_skips_macos_jobs_on_prs_with_private_gating(self):
-        self.assertRegex(self.ci, r"(?m)^on:\n  push:\n  pull_request:")
+        self.assertRegex(self.ci, r"(?m)^on:\n  push:\n    branches: \[main\]\n  pull_request:")
         portable = job_block(self.ci, "portable")
         native = job_block(self.ci, "native")
         self.assertIn(PRIVATE_ANY_MAIN_GATE, portable)
