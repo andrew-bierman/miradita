@@ -421,7 +421,10 @@ final class DashboardCustomizationUITests: XCTestCase {
             let healthy = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in card.exists && card.label.contains("12") }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [healthy], timeout: 15), .completed)
         } else {
-            XCTAssertTrue(app.buttons["dashboard-edit-open"].waitForExistence(timeout: 15))
+            let setup = app.buttons["dashboard-edit-open"]
+            XCTAssertTrue(setup.waitForExistence(timeout: 15))
+            XCTAssertTrue(setup.label.hasPrefix("Set up"), setup.label)
+            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "dashboard-passive-surface").firstMatch.exists)
         }
         relaunch(app, appearance: appearance)
     }
@@ -528,7 +531,7 @@ final class DashboardCustomizationUITests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard anchor.exists, anchor.isHittable, !requiresFocus || SessionPersistenceUITests.isFocused(anchor) else { return false }
             let frame = anchor.frame; stable = frame == previous ? stable + 1 : 0; previous = frame
-            return stable >= 2
+            return stable >= 3
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
         let attachment = XCTAttachment(screenshot: app.screenshot())
