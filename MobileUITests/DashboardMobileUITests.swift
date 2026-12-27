@@ -413,13 +413,12 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(connect.isEnabled, "An empty form cannot connect")
         let email = app.textFields["Beszel account email"]
         reveal(email, in: app)
-        email.tap(); email.typeText("fixture@example.invalid")
+        enterText("fixture@example.invalid", into: email)
         XCTAssertFalse(connect.isEnabled, "An email without a password cannot connect")
         let password = app.secureTextFields["Password"]
         reveal(password, in: app)
-        password.tap(); password.typeText("test-only-not-a-credential")
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: connect)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed, "A filled form must enable Connect")
+        enterText("test-only-not-a-credential", into: password)
+        XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 10), "A filled form must enable Connect")
         // Never submitted: Cancel must work with the keyboard up and drop the entries.
         tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
@@ -458,8 +457,10 @@ final class DashboardMobileUITests: XCTestCase {
         try await resetHub()
         let app = launchStandardBoard()
         try submitSignIn(to: app, password: "synthetic-wrong-password", remember: false)
-        // The dashboard behind the sheets repeats this message, so look only in the form.
-        reveal(app.collectionViews.staticTexts["The server rejected sign-in. Check your existing Beszel email and password."], in: app)
+        let rejection = app.descendants(matching: .any).matching(identifier: "sign-in-error").firstMatch
+        XCTAssertTrue(rejection.waitForExistence(timeout: 10), "Rejected sign-in must show an error")
+        reveal(rejection, in: app)
+        XCTAssertEqual(rejection.label, "The server rejected sign-in. Check your existing Beszel email and password.")
         capture("mobile-hub-rejected")
         XCTAssertTrue(app.navigationBars["Connect to Beszel"].exists, "The form must stay open for correction")
         let email = app.textFields["Beszel account email"]
@@ -844,6 +845,17 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func switchHub(to scenario: String) async throws { try await hubControl("scenario?name=" + scenario) }
     @MainActor private func hubState() async throws -> HubState { try await hubControl("state", method: "GET") }
 
+    /// Types once. Text the app loses or a field that never takes focus must fail here, not be retyped.
+    @MainActor private func enterText(_ text: String, into field: XCUIElement) {
+        field.tap()
+        let focus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [focus], timeout: 10), .completed, "\(field) must take keyboard focus")
+        field.typeText(text)
+        // A secure field reports one bullet for each character.
+        let expected = field.elementType == .secureTextField ? String(repeating: "\u{2022}", count: text.count) : text
+        waitForValue(expected, on: field)
+    }
+
     /// Types every value like a person would, then presses Connect.
     /// The app keeps the last server address, so replace the one an earlier test typed.
     @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
@@ -1050,8 +1062,15 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
+        waitUntilHittable(advanced)
+        // A tap that lands while the list is still coasting only stops the scroll.
+        var frame = CGRect.null
+        for _ in 0..<25 where advanced.frame != frame {
+            frame = advanced.frame
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        }
         advanced.tap()
-        XCTAssertTrue(app.buttons["Hide advanced options"].waitForExistence(timeout: 5), "Advanced options must open")
+        XCTAssertTrue(advanced.wait(for: \.label, toEqual: "Hide advanced options", timeout: 10), "One tap must open advanced options")
         let action = app.buttons[identifier]
         reveal(action, in: app)
         action.tap()

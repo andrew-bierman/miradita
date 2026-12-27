@@ -1,0 +1,41 @@
+{
+  "kind": "app",
+  "start": "1.0.4",
+  "files": [
+    {
+      "file": "project.yml",
+      "match": "^ +MARKETING_VERSION: '([^']+)'"
+    },
+    {
+      "file": "Miradita.xcodeproj/project.pbxproj",
+      "match": "^\\s*MARKETING_VERSION = ([^;]+);"
+    }
+  ],
+  "ships": [
+    "App/**",
+    "Sources/**",
+    "VisionApp/**",
+    "WatchApp/**",
+    "Miradita.xcodeproj/**",
+    "Package.swift",
+    "project.yml",
+    "tools/**",
+    ".github/workflows/testflight.yml"
+  ],
+  "dispatch": [
+    {
+      "workflow": "testflight.yml",
+      "paths": [
+        "App/**",
+        "Sources/**",
+        "VisionApp/**",
+        "WatchApp/**",
+        "Miradita.xcodeproj/**",
+        "Package.swift",
+        "project.yml",
+        "tools/**",
+        ".github/workflows/testflight.yml"
+      ]
+    }
+  ]
+}
