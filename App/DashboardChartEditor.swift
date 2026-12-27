@@ -74,10 +74,19 @@ struct DashboardChartEditor: View {
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("chart-cancel")
+                Button(role: .cancel) { dismiss() } label: {
+                    EditorBarLabel("Cancel", systemImage: "xmark")
+                }
+                .accessibilityIdentifier("chart-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(existing == nil ? "Add to draft" : "Update draft", action: finish)
+                Button(action: finish) {
+                    if existing == nil {
+                        EditorBarLabel("Add to draft", systemImage: "checkmark")
+                    } else {
+                        EditorBarLabel("Update draft", systemImage: "checkmark")
+                    }
+                }
                     .disabled(!canSave).accessibilityIdentifier("chart-save")
             }
         }

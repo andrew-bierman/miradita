@@ -1514,7 +1514,7 @@ struct ConnectionView: View {
             .foregroundStyle(.secondary)
     }
     private var connectButton: some View {
-        Button("Connect") {
+        Button {
             working = true
             error = nil
             loginTask = Task {
@@ -1534,12 +1534,16 @@ struct ConnectionView: View {
                     self.error = (error as? DashboardError)?.localizedDescription ?? String(localized: "Unable to connect.", locale: locale)
                 }
             }
+        } label: {
+            EditorBarLabel("Connect", systemImage: "checkmark")
         }
         .disabled(working || email.isEmpty || password.isEmpty)
         .accessibilityIdentifier("sign-in-submit")
     }
     private var cancelButton: some View {
-        Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; closeView() }
+        Button(role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; closeView() } label: {
+            EditorBarLabel("Cancel", systemImage: "xmark")
+        }
             .accessibilityIdentifier("sign-in-cancel")
             #if os(macOS)
             .keyboardShortcut(.cancelAction)
@@ -1596,7 +1600,7 @@ struct AboutPrivacyView: View {
         .navigationTitle("About & privacy")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { closeView() }
+                Button { closeView() } label: { EditorBarLabel("Close", systemImage: "xmark") }
                     .accessibilityIdentifier("about-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)

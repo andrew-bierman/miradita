@@ -126,30 +126,87 @@ private struct StandardDashboardMode: ViewModifier {
     let refresh: () -> Void
     let openSettings: () -> Void
     func body(content: Content) -> some View {
-        content.toolbar {
-            if mode == .view {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
-                        .accessibilityIdentifier("dashboard-refresh")
-                    Button("Edit", systemImage: "slider.horizontal.3") { mode = .edit }
-                        .accessibilityIdentifier("dashboard-edit-open")
-                    Button("Settings", systemImage: "gearshape", action: openSettings)
-                        .accessibilityIdentifier("dashboard-settings-open")
-                }
-            } else {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
-                        .accessibilityIdentifier("dashboard-arrange-open")
-                    Button("Settings", systemImage: "gearshape", action: openSettings)
-                        .accessibilityIdentifier("dashboard-settings-open")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { mode = .view }
-                        .bold()
-                        .accessibilityIdentifier("dashboard-edit-done")
+        content
+            #if os(iOS) && compiler(>=6.4)
+            .modifier(VerticalBarToolbarCompressionModifier())
+            #endif
+            .toolbar {
+                if mode == .view {
+                    #if os(iOS) && compiler(>=6.4)
+                    if #available(iOS 27, *) {
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
+                                .accessibilityIdentifier("dashboard-refresh")
+                            Button("Edit", systemImage: "slider.horizontal.3") { mode = .edit }
+                                .accessibilityIdentifier("dashboard-edit-open")
+                        }
+                        .visibilityPriority(.high)
+                        ToolbarItem(placement: .topBarPinnedTrailing) {
+                            Button("Settings", systemImage: "gearshape", action: openSettings)
+                                .accessibilityIdentifier("dashboard-settings-open")
+                        }
+                    } else {
+                        viewModeStandardItems
+                    }
+                    #else
+                    viewModeStandardItems
+                    #endif
+                } else {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
+                            .accessibilityIdentifier("dashboard-arrange-open")
+                        Button("Settings", systemImage: "gearshape", action: openSettings)
+                            .accessibilityIdentifier("dashboard-settings-open")
+                    }
+                    #if os(iOS) && compiler(>=6.4)
+                    if #available(iOS 27, *) {
+                        ToolbarItem(placement: .confirmationAction) {
+                            editDoneButton
+                        }
+                        .visibilityPriority(.high)
+                    } else {
+                        ToolbarItem(placement: .confirmationAction) {
+                            editDoneButton
+                        }
+                    }
+                    #else
+                    ToolbarItem(placement: .confirmationAction) {
+                        editDoneButton
+                    }
+                    #endif
                 }
             }
+    }
+
+    @ToolbarContentBuilder private var viewModeStandardItems: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
+                .accessibilityIdentifier("dashboard-refresh")
+            Button("Edit", systemImage: "slider.horizontal.3") { mode = .edit }
+                .accessibilityIdentifier("dashboard-edit-open")
+            Button("Settings", systemImage: "gearshape", action: openSettings)
+                .accessibilityIdentifier("dashboard-settings-open")
+        }
+    }
+
+    private var editDoneButton: some View {
+        Button { mode = .view } label: { EditorBarLabel("Done", systemImage: "checkmark") }
+            .bold()
+            .accessibilityIdentifier("dashboard-edit-done")
+    }
+}
+
+#if os(iOS) && compiler(>=6.4)
+/// Keeps Dashboard's Refresh, Edit, and Settings actions visible longer before
+/// compressing into overflow when sharing a vertical bar with the tab bar.
+private struct VerticalBarToolbarCompressionModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.toolbarVerticalCompressionBehavior(.prefersToolbarItems)
+        } else {
+            content
         }
     }
 }
+#endif
 #endif

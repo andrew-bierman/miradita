@@ -57,7 +57,7 @@ struct HostMetricVisibilityView: View {
         #else
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { closeView() }
+                Button { closeView() } label: { EditorBarLabel("Close", systemImage: "xmark") }
                     .accessibilityIdentifier("metric-visibility-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)

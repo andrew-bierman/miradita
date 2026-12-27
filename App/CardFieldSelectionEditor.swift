@@ -127,12 +127,21 @@ struct CardFieldSelectionEditor: View {
         }
     }
     private var saveButton: some View {
-        Button(savesToLayoutDraft ? "Update draft" : "Save card fields", action: finish)
+        Button(action: finish) {
+            if savesToLayoutDraft {
+                EditorBarLabel("Update draft", systemImage: "checkmark")
+            } else {
+                EditorBarLabel("Save card fields", systemImage: "checkmark")
+            }
+        }
             .disabled((selection.fieldKeys?.count ?? 0) > 32)
             .accessibilityIdentifier("card-fields-save")
     }
     private var cancelButton: some View {
-        Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-fields-cancel")
+        Button(role: .cancel) { dismiss() } label: {
+            EditorBarLabel("Cancel", systemImage: "xmark")
+        }
+        .accessibilityIdentifier("card-fields-cancel")
     }
     private func finish() {
         do {

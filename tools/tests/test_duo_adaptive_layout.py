@@ -159,5 +159,65 @@ class RuntimeRefreshAndStateTests(unittest.TestCase):
         self.assertNotIn("defer { homepageLoading = false }", view)
 
 
+class VerticalBarToolbarTests(unittest.TestCase):
+    def test_editor_bar_label_adds_symbols_on_ios_only(self):
+        settings = source("App/DashboardSettingsView.swift")
+        match = re.search(r"struct EditorBarLabel: View \{(.*?)\n\}", settings, re.S)
+        self.assertIsNotNone(match)
+        body = match.group(1)
+        self.assertIn("let systemImage: String?", body)
+        self.assertRegex(body, r"#if os\(tvOS\)\s+Label\(title, systemImage: systemImage \?\? \"circle\"\)\.labelStyle\(\.titleOnly\)")
+        self.assertRegex(body, r"#elseif os\(iOS\)[\s\S]*?Label\(title, systemImage: systemImage\)")
+        self.assertRegex(body, r"#else\s+Text\(title\)")
+
+    def test_dashboard_toolbar_gates_ios_27_vertical_bar_apis(self):
+        view_mode = source("App/DashboardViewMode.swift")
+        self.assertIn("#if os(iOS) && compiler(>=6.4)", view_mode)
+        self.assertIn("if #available(iOS 27, *)", view_mode)
+        self.assertIn("if #available(iOS 27.1, *)", view_mode)
+        self.assertIn("ToolbarItem(placement: .topBarPinnedTrailing)", view_mode)
+        self.assertIn(".visibilityPriority(.high)", view_mode)
+        self.assertIn(".toolbarVerticalCompressionBehavior(.prefersToolbarItems)", view_mode)
+        self.assertIn("viewModeStandardItems", view_mode)
+        self.assertIn('EditorBarLabel("Done", systemImage: "checkmark")', view_mode)
+
+    def test_layout_editor_gates_ios_27_priority(self):
+        editor = source("App/DashboardLayoutEditor.swift")
+        self.assertIn("#if os(iOS) && compiler(>=6.4)", editor)
+        self.assertIn("if #available(iOS 27, *)", editor)
+        self.assertIn(".visibilityPriority(.high)", editor)
+        self.assertIn('EditorBarLabel("Cancel", systemImage: "xmark")', editor)
+        self.assertIn('EditorBarLabel("Done", systemImage: "checkmark")', editor)
+
+    def test_ios_toolbar_buttons_provide_title_and_symbol(self):
+        # Every non-tvOS toolbar action in App/ must supply a symbol via
+        # systemImage: or EditorBarLabel(..., systemImage:) for vertical bars.
+        bare_button = re.compile(r'\bButton\(\s*"[^"]+"\s*(?:,\s*role:\s*\.\w+\s*)?(?:\{|,\s*action:)')
+        bare_editor_label = re.compile(r'EditorBarLabel\(\s*"[^"]+"\s*\)')
+        for path in sorted((ROOT / "App").glob("*.swift")):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(file=path.name):
+                if path.name != "HostMetricsDetail.swift":
+                    self.assertIsNone(bare_editor_label.search(text), f"{path.name} has EditorBarLabel without systemImage")
+                for match in re.finditer(r"\.toolbar\s*\{", text):
+                    depth = 1
+                    idx = match.end()
+                    while idx < len(text) and depth > 0:
+                        if text[idx] == "{":
+                            depth += 1
+                        elif text[idx] == "}":
+                            depth -= 1
+                        idx += 1
+                    block = text[match.start():idx]
+                    # tvOS-only toolbar blocks use title-only labels intentionally.
+                    prefix = text[max(0, match.start() - 120):match.start()]
+                    if path.name == "DashboardViewMode.swift" and "showsToolbar" in prefix:
+                        continue
+                    if path.name == "HostMetricsDetail.swift" and "metricSelection" in text[max(0, match.start() - 1200):match.start()]:
+                        continue
+                    self.assertIsNone(bare_button.search(block), f"{path.name} has bare Button in .toolbar: {block[:200]}")
+                    self.assertIsNone(bare_editor_label.search(block), f"{path.name} has EditorBarLabel without systemImage in .toolbar: {block[:200]}")
+
+
 if __name__ == "__main__":
     unittest.main()

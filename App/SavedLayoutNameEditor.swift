@@ -33,11 +33,16 @@ struct SavedLayoutNameEditor: View {
         #endif
     }
     private var saveButton: some View {
-        Button("Save") { if save(name) { dismiss() } }
+        Button { if save(name) { dismiss() } } label: {
+            EditorBarLabel("Save", systemImage: "checkmark")
+        }
             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("saved-layout-name-save")
     }
     private var cancelButton: some View {
-        Button("Cancel") { dismiss() }.accessibilityIdentifier("saved-layout-name-cancel")
+        Button { dismiss() } label: {
+            EditorBarLabel("Cancel", systemImage: "xmark")
+        }
+        .accessibilityIdentifier("saved-layout-name-cancel")
     }
 }

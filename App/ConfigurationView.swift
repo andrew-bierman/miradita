@@ -242,7 +242,7 @@ struct ConfigurationView: View {
         #else
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { closeView() }
+                Button { closeView() } label: { EditorBarLabel("Close", systemImage: "xmark") }
                     .accessibilityIdentifier("configuration-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
@@ -474,7 +474,8 @@ struct DeploymentView: View {
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { closeView() }.accessibilityIdentifier("deployment-close")
+                Button { closeView() } label: { EditorBarLabel("Close", systemImage: "xmark") }
+                    .accessibilityIdentifier("deployment-close")
                     .disabled(connections.working)
             }
         }
@@ -563,7 +564,8 @@ private struct BoardImportReportView: View {
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }.accessibilityIdentifier("import-report-close")
+                Button { dismiss() } label: { EditorBarLabel("Done", systemImage: "checkmark") }
+                    .accessibilityIdentifier("import-report-close")
             }
         }
         #endif

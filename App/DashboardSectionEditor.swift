@@ -76,10 +76,16 @@ struct DashboardSectionEditor: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("section-cancel")
+                Button(role: .cancel) { dismiss() } label: {
+                    EditorBarLabel("Cancel", systemImage: "xmark")
+                }
+                .accessibilityIdentifier("section-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Update draft", action: finish).accessibilityIdentifier("section-save")
+                Button(action: finish) {
+                    EditorBarLabel("Update draft", systemImage: "checkmark")
+                }
+                .accessibilityIdentifier("section-save")
             }
         }
         #endif
