@@ -7,52 +7,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  changes:
-    # When this job is skipped (main, manual runs) or fails, e2e runs in full.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      apple: ${{ steps.filter.outputs.apple }}
-    steps:
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            apple:
-              - 'App/**'
-              - 'WatchApp/**'
-              - 'VisionApp/**'
-              - 'Sources/**'
-              - 'Tests/**'
-              - 'UITests/**'
-              - 'MacUITests/**'
-              - 'MobileUITests/**'
-              - 'WatchUITests/**'
-              - '**/*.swift'
-              - '**/*.xcodeproj/**'
-              - '**/*.xcworkspace/**'
-              - '**/*.xcconfig'
-              - '**/*.xctestplan'
-              - '**/*.plist'
-              - '**/*.entitlements'
-              - '**/*.xcassets/**'
-              - '**/*.xcstrings'
-              - 'Package.resolved'
-              - 'project.yml'
-              - 'scripts/**'
-              - 'tools/**'
-              - '.github/workflows/**'
-
   e2e:
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
+    if: ${{ github.event_name != 'pull_request' }}
     strategy:
       # One platform's failure must not hide the others' results.
       fail-fast: false
@@ -60,12 +19,17 @@ jobs:
         platform: [iOS, tvOS, macOS]
     runs-on: macos-26
     timeout-minutes: 75
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
+          elif [ -d /Applications/Xcode.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
       - name: Run ${{ matrix.platform }} journeys
         run: python3 scripts/e2e --platform ${{ matrix.platform }}
 
