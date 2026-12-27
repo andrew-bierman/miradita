@@ -131,12 +131,17 @@ struct DashboardImportChoicesView: View {
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button(role: .cancel) { dismiss() } label: {
+                    EditorBarLabel("Cancel", systemImage: "xmark")
+                }
                     .accessibilityLabel("Cancel import")
                     .accessibilityIdentifier("import-ownership-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Apply", action: commit).disabled(review.candidate == nil)
+                Button(action: commit) {
+                    EditorBarLabel("Apply", systemImage: "checkmark")
+                }
+                    .disabled(review.candidate == nil)
                     .accessibilityLabel("Apply reviewed import")
                     .accessibilityIdentifier("import-ownership-apply")
             }

@@ -133,7 +133,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(action: cancel) { EditorBarLabel("Cancel") }
+                Button(action: cancel) { EditorBarLabel("Cancel", systemImage: "xmark") }
                     .editorBarButton(colorScheme)
                     .accessibilityIdentifier("layout-cancel")
             }
@@ -150,13 +150,22 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                     .accessibilityValue("\(draft?.current.columns ?? 2) columns")
             }
             #endif
-            ToolbarItem(placement: .confirmationAction) {
-                Button(action: save) { EditorBarLabel("Done") }
-                    .editorBarButton(colorScheme)
-                    .bold()
-                    .disabled(draft?.isMoving ?? true)
-                    .accessibilityIdentifier("layout-save")
+            #if os(iOS) && compiler(>=6.4)
+            if #available(iOS 27, *) {
+                ToolbarItem(placement: .confirmationAction) {
+                    layoutSaveButton
+                }
+                .visibilityPriority(.high)
+            } else {
+                ToolbarItem(placement: .confirmationAction) {
+                    layoutSaveButton
+                }
             }
+            #else
+            ToolbarItem(placement: .confirmationAction) {
+                layoutSaveButton
+            }
+            #endif
         }
         #if os(macOS)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -281,7 +290,7 @@ struct DashboardLayoutEditor<CardContent: View>: View {
                 #if !os(tvOS)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showingGridOptions = false }
+                        Button { showingGridOptions = false } label: { EditorBarLabel("Done", systemImage: "checkmark") }
                             .accessibilityIdentifier("layout-grid-close")
                     }
                 }
@@ -310,6 +319,13 @@ struct DashboardLayoutEditor<CardContent: View>: View {
         #endif
     }
 
+    private var layoutSaveButton: some View {
+        Button(action: save) { EditorBarLabel("Done", systemImage: "checkmark") }
+            .editorBarButton(colorScheme)
+            .bold()
+            .disabled(draft?.isMoving ?? true)
+            .accessibilityIdentifier("layout-save")
+    }
     private func editingCard(_ card: DashboardConfiguration.Card, configuration: DashboardConfiguration) -> some View {
         DashboardEditingCard(title: cardTitle(card), moving: draft?.selectedCardID == card.id,
             locked: draft?.isMoving == true && draft?.selectedCardID != card.id,

@@ -128,7 +128,9 @@ struct SourceConnectionEditor: View {
             ToolbarItem(placement: .cancellationAction) { closeButton }
             if reference == nil {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await create() } }
+                    Button { Task { await create() } } label: {
+                        EditorBarLabel("Save", systemImage: "checkmark")
+                    }
                         .accessibilityLabel("Save connection")
                         .accessibilityIdentifier("source-auth-create").disabled(!canCreate)
                 }
@@ -150,7 +152,13 @@ struct SourceConnectionEditor: View {
         if let error = localError { Section("Not saved") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("source-auth-error") } }
     }
     private var closeButton: some View {
-        Button(hasSaved ? "Done" : "Cancel") { secret = ""; username = ""; dismiss() }
+        Button { secret = ""; username = ""; dismiss() } label: {
+            if hasSaved {
+                EditorBarLabel("Done", systemImage: "checkmark")
+            } else {
+                EditorBarLabel("Cancel", systemImage: "xmark")
+            }
+        }
             .accessibilityIdentifier("source-auth-cancel").disabled(connections.working)
     }
     private func credential() throws -> SourceCredential { try SourceCredential(method: method, username: username, secret: secret) }

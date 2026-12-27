@@ -151,10 +151,19 @@ struct DashboardCardEditor: View {
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-editor-cancel")
+                Button(role: .cancel) { dismiss() } label: {
+                    EditorBarLabel("Cancel", systemImage: "xmark")
+                }
+                .accessibilityIdentifier("card-editor-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(existing == nil ? "Add to draft" : "Update draft", action: finish)
+                Button(action: finish) {
+                    if existing == nil {
+                        EditorBarLabel("Add to draft", systemImage: "checkmark")
+                    } else {
+                        EditorBarLabel("Update draft", systemImage: "checkmark")
+                    }
+                }
                     .disabled(existing == nil && !choices.contains(where: { $0.id == sourceChoiceID }))
                     .accessibilityIdentifier("card-editor-save")
             }

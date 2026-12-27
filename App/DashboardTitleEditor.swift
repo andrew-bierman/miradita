@@ -27,10 +27,16 @@ struct DashboardTitleEditor: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("layout-title-cancel")
+                Button(role: .cancel) { dismiss() } label: {
+                    EditorBarLabel("Cancel", systemImage: "xmark")
+                }
+                .accessibilityIdentifier("layout-title-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Update draft", action: finish).accessibilityIdentifier("layout-title-save")
+                Button(action: finish) {
+                    EditorBarLabel("Update draft", systemImage: "checkmark")
+                }
+                .accessibilityIdentifier("layout-title-save")
             }
         }
         #endif

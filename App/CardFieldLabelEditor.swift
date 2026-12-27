@@ -37,10 +37,16 @@ struct CardFieldLabelEditor: View {
         #endif
     }
     private var saveButton: some View {
-        Button("Use label") { finish(label.isEmpty ? nil : label) }.accessibilityIdentifier("card-field-label-save")
+        Button { finish(label.isEmpty ? nil : label) } label: {
+            EditorBarLabel("Use label", systemImage: "checkmark")
+        }
+        .accessibilityIdentifier("card-field-label-save")
     }
     private var cancelButton: some View {
-        Button("Cancel", role: .cancel) { dismiss() }.accessibilityIdentifier("card-field-label-cancel")
+        Button(role: .cancel) { dismiss() } label: {
+            EditorBarLabel("Cancel", systemImage: "xmark")
+        }
+        .accessibilityIdentifier("card-field-label-cancel")
     }
     private func finish(_ value: String?) {
         guard save(value) else { error = String(localized: "Use a label no longer than 120 characters. Your draft is preserved."); return }

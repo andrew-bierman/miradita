@@ -98,7 +98,9 @@ struct SourceFieldsEditor: View {
                     }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { showingPicker = false }
+                            Button { showingPicker = false } label: {
+                                EditorBarLabel("Cancel", systemImage: "xmark")
+                            }
                         }
                     }
                 }
@@ -109,15 +111,20 @@ struct SourceFieldsEditor: View {
         if let validationNotice { Section("Before saving") { Text(validationNotice) } }
     }
     private var saveButton: some View {
-        Button("Save fields") {
+        Button {
             guard supported, validationNotice == nil else { return }
             onSave(fields)
+        } label: {
+            EditorBarLabel("Save fields", systemImage: "checkmark")
         }
         .disabled(validationNotice != nil)
         .accessibilityIdentifier("source-fields-save")
     }
     private var cancelButton: some View {
-        Button("Cancel") { onCancel() }.accessibilityIdentifier("source-fields-cancel")
+        Button { onCancel() } label: {
+            EditorBarLabel("Cancel", systemImage: "xmark")
+        }
+        .accessibilityIdentifier("source-fields-cancel")
     }
     private func add(_ descriptor: SourceFieldDescriptor) {
         guard supported, descriptor.isSelectable, let path = descriptor.path, fields.count < 32 else { return }
@@ -202,13 +209,19 @@ private struct SourceFieldDraftDetail: View {
         .editorTitle(String(localized: "Edit field"))
         #if !os(tvOS)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button { dismiss() } label: {
+                    EditorBarLabel("Cancel", systemImage: "xmark")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) { applyButton }
         }
         #endif
     }
     private var applyButton: some View {
-        Button("Apply to draft") { onApply(field); dismiss() }
+        Button { onApply(field); dismiss() } label: {
+            EditorBarLabel("Apply to draft", systemImage: "checkmark")
+        }
             .disabled(field.label.count > 120 || field.unit.count > 80)
             .accessibilityIdentifier("source-field-apply")
     }

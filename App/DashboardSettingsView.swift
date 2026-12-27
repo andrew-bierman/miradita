@@ -177,7 +177,7 @@ struct DashboardSettingsView<Destination: View>: View {
         .editorTitle(String(localized: "Settings"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button { dismiss() } label: { EditorBarLabel("Done") }
+                Button { dismiss() } label: { EditorBarLabel("Done", systemImage: "checkmark") }
                     .editorBarButton(colorScheme)
                     .accessibilityIdentifier("settings-close")
             }
@@ -231,14 +231,26 @@ struct DashboardSettingsView<Destination: View>: View {
 }
 
 
-/// Text for an editor's bar button. tvOS replaces a plain Text button with its own bar item and
-/// drops the foreground set by `editorBarButton`; a Label keeps it.
+/// Label for bar and editor buttons. tvOS keeps titles only so full words fit the bar and
+/// retain the foreground set by `editorBarButton`. iOS includes an SF Symbol so actions remain
+/// eligible for adaptive vertical bars (iOS 27.1+) while keeping titles for accessibility and
+/// overflow; macOS keeps concise text buttons in sheets.
 struct EditorBarLabel: View {
     let title: LocalizedStringKey
-    init(_ title: LocalizedStringKey) { self.title = title }
+    let systemImage: String?
+    init(_ title: LocalizedStringKey, systemImage: String? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+    }
     var body: some View {
         #if os(tvOS)
-        Label(title, systemImage: "circle").labelStyle(.titleOnly)
+        Label(title, systemImage: systemImage ?? "circle").labelStyle(.titleOnly)
+        #elseif os(iOS)
+        if let systemImage {
+            Label(title, systemImage: systemImage)
+        } else {
+            Text(title)
+        }
         #else
         Text(title)
         #endif
