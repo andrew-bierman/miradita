@@ -7,6 +7,7 @@ struct ConfigurationView: View {
     let deployment: DeploymentStore
     let connections: SourceConnectionCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
     @State private var draft = ""
     @State private var initializedDraft = false
     @State private var refreshDraftAfterMetrics = false
@@ -228,18 +229,19 @@ struct ConfigurationView: View {
             }
             #if os(tvOS)
             Section {
-                Button("Close") { dismiss() }.accessibilityIdentifier("configuration-close")
+                Button("Close") { closeView() }.accessibilityIdentifier("configuration-close")
             }
             #endif
         }
         .formStyle(.grouped)
+        .configurationReadableWidth()
         .editorTitle(String(localized: "Dashboard setup", locale: locale))
         #if os(tvOS)
         .background(.background)
         #else
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
+                Button("Close") { closeView() }
                     .accessibilityIdentifier("configuration-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
@@ -335,6 +337,10 @@ struct ConfigurationView: View {
             catch { homepageError = String(localized: "Could not read Homepage. Check the board endpoint and this device’s network access in Configure sources, then try again. Your current board is unchanged.", locale: locale) }
         }
     }
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
     private func updateDraft() { draft = String(data: (try? store.configuration.encoded()) ?? Data(), encoding: .utf8) ?? "" }
     private func captureImportTarget() {
         sourceBaseline = nil
@@ -351,10 +357,23 @@ struct ConfigurationView: View {
     }
 }
 
+private extension View {
+    /// Long-form setup content keeps a readable measure on iPad and iPhone Duo
+    /// instead of stretching edge to edge; tvOS keeps its 10-foot full width.
+    @ViewBuilder func configurationReadableWidth() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        frame(maxWidth: 720)
+        #endif
+    }
+}
+
 struct DeploymentView: View {
     let store: DeploymentStore
     let connections: SourceConnectionCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
     @State private var draft = ""
     @State private var boardURL = ""
     @State private var initialized = false
@@ -403,7 +422,7 @@ struct DeploymentView: View {
                 Text("Use HTTP or HTTPS without embedded credentials. HTTP is unencrypted; enter credentials separately in Source credentials.").font(.caption).foregroundStyle(.secondary)
                 Button("Save board endpoint") {
                     let text = boardURL, expectedBoard = capturedBoardURL
-                    Task { if await connections.saveBoardURL(text, expectedBoardURL: expectedBoard, deployment: store) { dismiss() } }
+                    Task { if await connections.saveBoardURL(text, expectedBoardURL: expectedBoard, deployment: store) { closeView() } }
                 }
                     .accessibilityIdentifier("deployment-save-board-url")
                     .disabled(!initialized)
@@ -423,7 +442,7 @@ struct DeploymentView: View {
                     #endif
                     Button("Save sources") {
                         let data = Data(draft.utf8), generation = expectedGeneration
-                        Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { dismiss() } }
+                        Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { closeView() } }
                     }.accessibilityIdentifier("deployment-apply").disabled(!initialized || staleJSON)
                     Button("Remove sources") { removalGeneration = expectedGeneration; confirmRemoval = true }
                         .accessibilityIdentifier("deployment-remove").disabled(!initialized || staleJSON)
@@ -441,16 +460,17 @@ struct DeploymentView: View {
             if let error = connections.error { Section("Source status") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("deployment-save-error") } }
             #if os(tvOS)
             Section {
-                Button("Close") { dismiss() }.accessibilityIdentifier("deployment-close")
+                Button("Close") { closeView() }.accessibilityIdentifier("deployment-close")
             }
             #endif
         }
         .formStyle(.grouped)
+        .configurationReadableWidth()
         .editorTitle(String(localized: "Source configuration"))
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }.accessibilityIdentifier("deployment-close")
+                Button("Close") { closeView() }.accessibilityIdentifier("deployment-close")
                     .disabled(connections.working)
             }
         }
@@ -459,7 +479,7 @@ struct DeploymentView: View {
             Button("Remove sources", role: .destructive) {
                 if let data = try? DeploymentConfiguration.empty.encoded() {
                     let generation = removalGeneration
-                    Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { store.reset(); dismiss() } }
+                    Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { store.reset(); closeView() } }
                 }
             }
             Button("Cancel", role: .cancel) { }
@@ -475,6 +495,10 @@ struct DeploymentView: View {
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 540)
         #endif
+    }
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
     }
     private func refreshDrafts(discardEdits: Bool = false) {
         if !initialized || discardEdits || draft == savedJSON {
@@ -530,6 +554,7 @@ private struct BoardImportReportView: View {
             #endif
         }
         .foregroundStyle(.primary)
+        .configurationReadableWidth()
         .editorTitle(String(localized: "Import coverage"))
         #if !os(tvOS)
         .toolbar {

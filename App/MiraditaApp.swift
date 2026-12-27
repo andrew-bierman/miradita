@@ -98,6 +98,7 @@ struct DashboardView: View {
     @State private var dashboardVisible = true
     @State private var contentWidth: CGFloat = 800
     @State private var contentHeight: CGFloat = 900
+    @State private var foldMetrics = DashboardFoldMetrics()
     @State private var fixtureTime = Date()
     @State private var showConnection = false
     @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: UserDefaults.standard.bool(forKey: "miradita.icloud.keychain.sync.v1")))
@@ -253,7 +254,7 @@ struct DashboardView: View {
                         Label(host.name, systemImage: "desktopcomputer")
                     }
                 }
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230)
             } detail: {
                 NavigationStack { HostDetailView(store: store, hostID: first.id) }
             }
@@ -298,7 +299,7 @@ struct DashboardView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             NavigationStack {
                 Group {
@@ -322,11 +323,7 @@ struct DashboardView: View {
                     }
                 }
                 Tab("Computers", systemImage: "desktopcomputer", value: MobileTab.computers) {
-                    NavigationStack {
-                        mobileComputersList
-                            .navigationTitle("Computers")
-                            .navigationBarTitleDisplayMode(.large)
-                    }
+                    MobileComputersSplitView(store: store, refresh: refreshAll)
                 }
             }
             .modifier(SidebarAdaptableTabBarModifier())
@@ -339,12 +336,8 @@ struct DashboardView: View {
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(MobileTab.dashboard)
 
-                NavigationStack {
-                    mobileComputersList
-                        .navigationTitle("Computers")
-                        .navigationBarTitleDisplayMode(.large)
-                }
-                .tabItem { Label("Computers", systemImage: "desktopcomputer") }
+                MobileComputersSplitView(store: store, refresh: refreshAll)
+                    .tabItem { Label("Computers", systemImage: "desktopcomputer") }
                 .tag(MobileTab.computers)
             }
         }
@@ -355,45 +348,6 @@ struct DashboardView: View {
         }
         #endif
     }
-
-    #if os(iOS)
-    @ViewBuilder private var mobileComputersList: some View {
-        if store.hosts.isEmpty {
-            ContentUnavailableView(
-                "No hosts visible",
-                systemImage: "desktopcomputer",
-                description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale))
-            )
-        } else {
-            List(store.hosts) { host in
-                NavigationLink {
-                    HostDetailView(store: store, hostID: host.id)
-                } label: {
-                    HStack(spacing: 12) {
-                        DashboardIconBadge(
-                            systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
-                            tint: host.status == "up" && store.error == nil ? .accentColor : .orange
-                        )
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(host.name).font(.headline)
-                            Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        Spacer(minLength: 8)
-                        StatusBadgePill(
-                            text: localizedHostStatus(host.status, locale: locale),
-                            tint: host.status == "up" && store.error == nil ? .green : .orange
-                        )
-                    }
-                    .padding(.vertical, 2)
-                }
-            }
-            .refreshable { refreshAll() }
-        }
-    }
-    #endif
 
     private var dashboardScrollContent: some View {
         ScrollView {
@@ -460,9 +414,7 @@ struct DashboardView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             if configuration.configuration.sections != nil { Text(section.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader) }
                             let cards = section.cardIDs.compactMap { id in configuration.configuration.cards.first { $0.id == id } }
-                            LazyVGrid(columns: runtimeColumns, spacing: DashboardStyle.spacing) {
-                                ForEach(cards) { card in configuredCard(card, now: context.date) }
-                            }
+                            reflowCards(cards, now: context.date)
                         }
                     }
                     #endif
@@ -496,6 +448,13 @@ struct DashboardView: View {
             contentWidth = size.width
             contentHeight = size.height
         }
+        #if os(iOS)
+        .onGeometryChange(for: DashboardFoldMetrics.self) { proxy in
+            DashboardFoldMetrics(reading: proxy, horizontalInset: DashboardStyle.pagePadding)
+        } action: { metrics in
+            foldMetrics = metrics
+        }
+        #endif
         .background(DashboardCanvasBackdrop(appearance: configuration.configuration.resolvedAppearance))
         .preferredColorScheme(configuration.configuration.resolvedAppearance.background == .system ? nil : .dark)
         #if !os(tvOS)
@@ -666,21 +625,53 @@ struct DashboardView: View {
         return .init(density: compactGrid ? .compact : .standard, visualDensity: configuration.configuration.resolvedVisualDensity)
     }
     private var runtimeSpacing: CGFloat { runtimeRules.gridSpacing }
-    private var runtimeColumns: [GridItem] {
-        #if os(tvOS)
-        let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
-        return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing), count: count)
-        #else
-        // Desktop and touch minimums; the rules' defaults are 10-foot tvOS widths.
-        let minWidth: Double = switch configuration.configuration.resolvedVisualDensity {
+    #if !os(tvOS)
+    /// Desktop and touch minimums; the rules' defaults are 10-foot tvOS widths.
+    private var runtimeMinimumCardWidth: Double {
+        switch configuration.configuration.resolvedVisualDensity {
         case .compact: 280
         case .standard: 320
         case .comfortable: 380
         }
-        let count = runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: minWidth)
-        return Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing, alignment: .top), count: count)
+    }
+    #endif
+    private var runtimeColumnCount: Int {
+        #if os(tvOS)
+        runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+        #else
+        runtimeRules.columnCount(availableWidth: contentWidth - DashboardStyle.pagePadding * 2, requestedColumns: configuration.configuration.columns, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, minimumCardWidth: runtimeMinimumCardWidth)
         #endif
     }
+    private var runtimeColumns: [GridItem] {
+        #if os(tvOS)
+        Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing), count: runtimeColumnCount)
+        #else
+        Array(repeating: GridItem(.flexible(), spacing: runtimeSpacing, alignment: .top), count: runtimeColumnCount)
+        #endif
+    }
+    #if !os(tvOS)
+    /// Two-column reflow for card sections: the compact single column becomes two
+    /// independent columns when width allows, keeping the fold as the gutter.
+    @ViewBuilder private func reflowCards(_ cards: [DashboardConfiguration.Card], now: Date) -> some View {
+        let columns = runtimeColumnCount
+        if dynamicTypeSize.isAccessibilitySize || columns <= 1 {
+            LazyVStack(spacing: DashboardStyle.spacing) {
+                ForEach(cards) { card in configuredCard(card, now: now) }
+            }
+        } else if columns == 2 {
+            DashboardReflowLayout(spacing: runtimeSpacing, minimumCardWidth: CGFloat(runtimeMinimumCardWidth), fold: foldMetrics, direction: layoutDirection) {
+                ForEach(Array(cards.enumerated()), id: \.element.id) { pair in
+                    configuredCard(pair.element, now: now)
+                        .dashboardReflowColumn(pair.offset % 2 == 0 ? 0 : 1)
+                }
+            }
+        } else {
+            LazyVGrid(columns: runtimeColumns, spacing: DashboardStyle.spacing) {
+                ForEach(cards) { card in configuredCard(card, now: now) }
+            }
+        }
+    }
+    #endif
     #if os(tvOS)
     private struct TelevisionCell: Identifiable {
         struct ID: Hashable {
@@ -942,6 +933,87 @@ struct DashboardView: View {
 
     private func useDemo() { store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true) }
 }
+#if os(iOS)
+/// Computers navigate rows into host history. NavigationSplitView keeps the list
+/// beside the detail on iPhone Duo/iPad regular width and collapses to a stack on compact iPhone.
+private struct MobileComputersSplitView: View {
+    let store: DashboardStore
+    let refresh: () -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var selectedHostID: String?
+
+    var body: some View {
+        NavigationSplitView {
+            Group {
+                if store.hosts.isEmpty {
+                    ContentUnavailableView(
+                        "No hosts visible",
+                        systemImage: "desktopcomputer",
+                        description: Text(store.isDemo ? String(localized: "This demo scene contains no computers. Choose Healthy to restore sample metrics.", locale: locale) : String(localized: "Check that this Beszel account has access to your hosts.", locale: locale))
+                    )
+                } else {
+                    List(selection: $selectedHostID) {
+                        ForEach(store.hosts) { host in
+                            HStack(spacing: 12) {
+                                DashboardIconBadge(
+                                    systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
+                                    tint: host.status == "up" && store.error == nil ? .accentColor : .orange
+                                )
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(host.name).font(.headline)
+                                    Text("CPU \(MetricFormatting.percent(host.cpu, locale: locale)) • RAM \(MetricFormatting.percent(host.memory, locale: locale)) • Disk \(MetricFormatting.percent(host.disk, locale: locale))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .monospacedDigit()
+                                }
+                                Spacer(minLength: 8)
+                                StatusBadgePill(
+                                    text: localizedHostStatus(host.status, locale: locale),
+                                    tint: host.status == "up" && store.error == nil ? .green : .orange
+                                )
+                            }
+                            .padding(.vertical, 2)
+                            .tag(host.id)
+                        }
+                    }
+                    .refreshable { refresh() }
+                }
+            }
+            .navigationTitle("Computers")
+            .navigationBarTitleDisplayMode(.large)
+            .navigationSplitViewColumnWidth(min: 240, ideal: 300)
+        } detail: {
+            NavigationStack {
+                if let selectedHostID, let host = store.hosts.first(where: { $0.id == selectedHostID }) {
+                    HostDetailView(store: store, hostID: host.id)
+                } else {
+                    ContentUnavailableView("Select a Computer", systemImage: "desktopcomputer", description: Text("Choose a computer to view its history and metric details."))
+                }
+            }
+        }
+        .onAppear { selectFirstHostIfNeeded() }
+        .onChange(of: store.hosts.map(\.id)) { _, _ in selectFirstHostIfNeeded() }
+        .onChange(of: horizontalSizeClass) { _, sizeClass in
+            // A regular-only selection must not strand compact iPhone on the detail column;
+            // refill it when expanding so regular width never opens to an empty detail.
+            if sizeClass == .compact {
+                selectedHostID = nil
+            } else {
+                selectFirstHostIfNeeded()
+            }
+        }
+    }
+
+    private func selectFirstHostIfNeeded() {
+        guard horizontalSizeClass != .compact else { return }
+        guard let current = selectedHostID, store.hosts.contains(where: { $0.id == current }) else {
+            selectedHostID = store.hosts.first?.id
+            return
+        }
+    }
+}
+#endif
 private struct LoadingDashboardCard: View {
     @Environment(\.dashboardVisualDensity) private var visualDensity
     let title: String
@@ -1225,6 +1297,7 @@ struct ConnectionView: View {
     let connected: (ServerAddress) -> Void
     let retryRestore: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
     @State private var serverText: String
     @State private var email = ""
     @State private var password = ""
@@ -1371,7 +1444,7 @@ struct ConnectionView: View {
                     guard !Task.isCancelled else { return }
                     if session.revision != previousRevision, session.client != nil {
                         connected(address)
-                        dismiss()
+                        closeView()
                     }
                 } catch {
                     guard !Task.isCancelled else { return }
@@ -1383,15 +1456,24 @@ struct ConnectionView: View {
         .accessibilityIdentifier("sign-in-submit")
     }
     private var cancelButton: some View {
-        Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; dismiss() }
+        Button("Cancel", role: .cancel) { loginTask?.cancel(); session.cancelPending(); password = ""; closeView() }
             .accessibilityIdentifier("sign-in-cancel")
             #if os(macOS)
             .keyboardShortcut(.cancelAction)
             #endif
     }
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
 }
 struct AboutPrivacyView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
     var body: some View {
         #if os(tvOS)
         ScrollView {
@@ -1402,7 +1484,7 @@ struct AboutPrivacyView: View {
                 section("Credentials and connections", "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.")
                 section("Saved on this device", "Your last valid dashboard and source configurations, and the selected Beszel server address, are saved locally. Reset replaces only the dashboard layout. The configuration download URL is not saved. Do not paste passwords or tokens into configuration JSON.")
                 section("When a source is unavailable", "Check that this device can reach your private network, then use Refresh. Each card identifies stale or unavailable data. Source authorization must be configured at that service; signing in to Beszel does not authorize Homepage integrations.")
-                Button("Close") { dismiss() }.accessibilityIdentifier("about-close")
+                Button("Close") { closeView() }.accessibilityIdentifier("about-close")
             }.padding(DashboardStyle.pagePadding).frame(maxWidth: 900, alignment: .leading)
         }
         .editorTitle(String(localized: "About & privacy"))
@@ -1431,7 +1513,7 @@ struct AboutPrivacyView: View {
         .navigationTitle("About & privacy")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
+                Button("Close") { closeView() }
                     .accessibilityIdentifier("about-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
@@ -1575,6 +1657,7 @@ struct TelevisionCardLayout: Layout {
     }
 }
 #endif
+
 
 #if os(iOS)
 @available(iOS 18.0, *)

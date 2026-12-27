@@ -4,6 +4,11 @@ struct HostMetricVisibilityView: View {
     @Environment(\.locale) private var locale
     let store: ConfigurationStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
     var body: some View {
         Form {
             if let error = store.error {
@@ -41,7 +46,7 @@ struct HostMetricVisibilityView: View {
             }
             #if os(tvOS)
             Section {
-                Button("Close") { dismiss() }.accessibilityIdentifier("metric-visibility-close")
+                Button("Close") { closeView() }.accessibilityIdentifier("metric-visibility-close")
             }
             #endif
         }
@@ -52,7 +57,7 @@ struct HostMetricVisibilityView: View {
         #else
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
+                Button("Close") { closeView() }
                     .accessibilityIdentifier("metric-visibility-close")
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
