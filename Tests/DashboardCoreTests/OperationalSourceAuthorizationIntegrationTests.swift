@@ -109,6 +109,8 @@ private final class SourceAuthWorkerRuntime: @unchecked Sendable {
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
             guard let self else { return }
             let data = handle.availableData
+            // An empty read is end of file. Left installed, the handler would fire in a tight loop.
+            guard !data.isEmpty else { handle.readabilityHandler = nil; return }
             var completions: [XCTestExpectation] = []
             lock.withLock {
                 bytes.append(data)

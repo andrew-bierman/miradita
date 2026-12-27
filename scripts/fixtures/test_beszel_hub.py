@@ -231,6 +231,18 @@ class HubTests(unittest.TestCase):
         self.assertEqual(self.counts(), {})
         self.assertEqual(self.list("systems", token)[1]["items"], [])
 
+    def test_malformed_content_length_is_a_failed_sign_in_not_a_dropped_connection(self):
+        for length in ("abc", "-5", ""):
+            with self.subTest(length=length):
+                connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+                self.addCleanup(connection.close)
+                connection.putrequest("POST", "/api/collections/users/auth-with-password")
+                connection.putheader("Content-Length", length)
+                connection.endheaders()
+                response = connection.getresponse()
+                self.assertEqual(response.status, 400)
+                response.read()
+
     def test_unknown_routes_and_scenarios_are_404(self):
         self.assertEqual(self.request("/api/collections/secrets/records")[0], 404)
         self.assertEqual(self.request("/__fixture__/scenario?name=unknown", method="POST")[0], 404)
