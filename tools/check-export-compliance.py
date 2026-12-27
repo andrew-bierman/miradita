@@ -5,6 +5,7 @@ import argparse
 import plistlib
 import sys
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 KEY = "ITSAppUsesNonExemptEncryption"
 
@@ -43,7 +44,7 @@ def main():
             with args.plist.open("rb") as stream:
                 check(plistlib.load(stream))
             print(f"{args.plist}: {KEY} is Boolean false")
-    except (OSError, ValueError, plistlib.InvalidFileException) as error:
+    except (OSError, ValueError, ExpatError, plistlib.InvalidFileException) as error:
         print(error, file=sys.stderr)
         return 1
     return 0
