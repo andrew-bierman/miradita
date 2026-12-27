@@ -217,6 +217,21 @@ private final class RequestCounter: @unchecked Sendable {
         await session.handleAuthenticationFailure()
         XCTAssertNil(session.client); XCTAssertNil(try storage.loadSelected())
         XCTAssertTrue(session.error?.contains("expired") == true)
+        XCTAssertEqual(session.ending, .expired)
+        success()
+        await session.signIn(server: server, email: "fixture", password: "synthetic")
+        XCTAssertNil(session.ending)
+        await session.disconnect()
+        XCTAssertEqual(session.ending, .forgotten)
+    }
+    func testRejectedSavedSessionEndsAsExpiredOnRelaunch() async throws {
+        success(); let storage = SessionMemoryStore()
+        await coordinator(storage).signIn(server: server, email: "fixture", password: "synthetic")
+        SessionStub.set { _ in (401, "{}") }
+        let relaunched = coordinator(storage)
+        await relaunched.restore()
+        XCTAssertNil(relaunched.client); XCTAssertNil(try storage.loadSelected())
+        XCTAssertEqual(relaunched.ending, .expired)
     }
     /// Answers `auth-refresh` with `status` and a token naming how many renewals there have been.
     private func hub(renewals: RequestCounter, status: Int = 200) {

@@ -132,6 +132,23 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
         archived = archived.filter { kept[$0.key.hostID] != nil }
         return hosts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+    /// The newest 50 entries of the hub's alert history. An entry without an end time is still active.
+    public func alerts() async throws -> [HubAlert] {
+        let newest = [URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "50")]
+        let page: RecordPage<AlertRecord> = try await get("alerts_history", query: newest)
+        var records = page.items
+        if page.totalPages > 1 {
+            // A long-running alert can be older than the newest 50 entries.
+            let active: RecordPage<AlertRecord> = try await get("alerts_history", query: newest + [URLQueryItem(name: "filter", value: "resolved = ''")])
+            let known = Set(records.map(\.id))
+            records += active.items.filter { !known.contains($0.id) }
+        }
+        return records.map { record in
+            let resolved = record.resolved ?? ""
+            return HubAlert(id: record.id, hostID: record.system ?? "", name: record.name ?? "", value: record.value,
+                            startedAt: record.created.flatMap(PBDate.parse), endedAt: PBDate.parse(resolved), isActive: resolved.isEmpty)
+        }
+    }
     /// Loads every computer's history, a few at a time. A computer whose request fails is left out.
     /// A rejected session, or every request failing, still fails the refresh.
     private func recentHistories(of ids: [String]) async throws -> [String: [MetricPoint]] {

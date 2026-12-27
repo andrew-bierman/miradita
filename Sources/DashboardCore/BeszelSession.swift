@@ -65,6 +65,10 @@ public protocol SessionTokenStore: Sendable {
     public private(set) var error: String?
     public private(set) var revision = 0
     public private(set) var canRetryRestore = false
+    /// Why there is no session, when one ended while the app ran. The app keeps real computers on
+    /// screen after an expiry, and returns to sample data only after the person forgets the session.
+    public enum Ending: Sendable { case expired, forgotten }
+    public private(set) var ending: Ending?
     private var generation = 0
     private var recoveryError = false
     private var savedIdentity: SessionIdentity?
@@ -84,6 +88,7 @@ public protocol SessionTokenStore: Sendable {
     private func attach(_ candidate: BeszelClient, identity: SessionIdentity, saved: Bool, issuedAt: Date?) async {
         let old = client
         client = candidate
+        ending = nil
         self.identity = identity
         savedIdentity = saved ? identity : nil
         lastSaveIssuedAt = issuedAt
@@ -136,6 +141,7 @@ public protocol SessionTokenStore: Sendable {
             catch {
                 guard current(operation) else { await next.signOut(); return }
                 if await next.authenticationInvalidated {
+                    ending = .expired
                     try deleteSaved(credential.identity, rejected: credential.token)
                     throw DashboardError.authentication
                 }
@@ -168,6 +174,7 @@ public protocol SessionTokenStore: Sendable {
             if client == nil && !working {
                 identity = nil
                 self.savedIdentity = nil
+                ending = .expired
                 revision += 1
                 if !canRetryRestore { error = Self.expiredMessage }
             }
@@ -215,6 +222,7 @@ public protocol SessionTokenStore: Sendable {
         let old = client
         client = nil
         identity = nil
+        ending = forgetAll ? .forgotten : .expired
         revision += 1
         error = nil
         do {

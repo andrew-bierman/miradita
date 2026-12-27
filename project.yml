@@ -134,6 +134,7 @@ targets:
       - path: VisionApp
         excludes: ["*.plist", "*.md"]
       - Sources/DashboardCore
+      - App/DashboardDesign.swift
       - App/HostMetricsDetail.swift
       - App/MetricFormatting.swift
       - App/PrivacyInfo.xcprivacy

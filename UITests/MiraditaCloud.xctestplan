@@ -20,6 +20,7 @@
     {
       "parallelizable": false,
       "selectedTests": [
+        "ViewModeUITests/testAttentionStripIsPassiveInViewAndOpensItsComputerInEdit()",
         "ViewModeUITests/testCandidateLightDarkAccessibilityAndSettings()",
         "ViewModeUITests/testContentOnlyViewSettingsAndDone()",
         "ViewModeUITests/testDraftCancelPreservesSavedBoard()",

@@ -92,6 +92,11 @@ public struct MetricPoint: Identifiable, Sendable {
 }
 public protocol DashboardProvider: Sendable {
     func fetch() async throws -> [HostSnapshot]
+    /// Active and recently ended alerts. Asked for after the computers load.
+    func alerts() async throws -> [HubAlert]
+}
+public extension DashboardProvider {
+    func alerts() async throws -> [HubAlert] { [] }
 }
 public enum DashboardError: Error, LocalizedError, Equatable {
     case authentication, unavailable, invalidResponse, unsafeURL, http(Int), transport(Int)
@@ -131,6 +136,14 @@ struct SystemInfo: Decodable {
     let u: Double?
     let v: String?
     let la: [Double]?
+}
+struct AlertRecord: Decodable {
+    let id: String
+    let system: String?
+    let name: String?
+    let value: Double?
+    let created: String?
+    let resolved: String?
 }
 struct StatsRecord: Decodable {
     let created: String

@@ -204,6 +204,25 @@ class HubTests(unittest.TestCase):
         self.switch("down")
         self.assertIn("Status", [row["name"] for row in self.list("alerts_history", token)[1]["items"]])
 
+    def test_an_alert_can_start_and_end(self):
+        token = self.token()
+
+        def raised():
+            rows = self.list("alerts_history", token, sort="-created", perPage=50)[1]["items"]
+            return [(row["name"], bool(row["resolved"])) for row in rows if row["system"] == hub.AFFECTED]
+
+        self.assertEqual(self.request("/__fixture__/alert?name=resolved", method="POST")[0], 404)
+        self.assertEqual(raised(), [])
+        self.assertEqual(self.request("/__fixture__/alert?name=raised", method="POST")[0], 200)
+        self.assertEqual(raised(), [("Memory", False)])
+        self.assertEqual(len(self.list("alerts_history", token, filter="resolved = ''")[1]["items"]), 2)
+        self.request("/__fixture__/alert?name=resolved", method="POST")
+        self.assertEqual(raised(), [("Memory", True)])
+        self.assertEqual(self.list("alerts_history")[1]["items"], [], "A guest must see no alerts")
+        self.request("/__fixture__/reset", method="POST")
+        token = self.token()
+        self.assertEqual(raised(), [])
+
     def test_counts_name_the_record_type_and_reset_clears_them(self):
         token = self.token()
         self.list("system_stats", token, filter=f"system = '{hub.AFFECTED}' && type = '20m'")

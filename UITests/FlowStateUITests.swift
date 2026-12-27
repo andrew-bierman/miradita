@@ -45,8 +45,15 @@ final class FlowStateUITests: XCTestCase {
         XCTAssertEqual(failed, .completed)
         XCTAssertTrue(pendingCount(12).evaluate(with: card), "Last known Pending count remains visible")
         XCTAssertTrue(card.label.contains("Last known sample"), "Failed refresh must identify retained data")
-        assertGeometry(card.frame, equals: initialLegacy, includesHeight: false)
-        assertGeometry(sized.frame, equals: initialSized, includesHeight: true)
+        // The failing source needs attention, so one line appears above and moves every card down equally.
+        let strip = app.descendants(matching: .any).matching(identifier: "attention-strip").firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 5))
+        XCTAssertTrue(strip.label.contains("Needs attention: 1") && strip.label.contains("Sample queue"), strip.label)
+        let shift = sized.frame.minY - initialSized.minY
+        XCTAssertGreaterThanOrEqual(shift, strip.frame.height)
+        XCTAssertLessThanOrEqual(strip.frame.maxY, sized.frame.minY + 1, "The strip must not cover a card")
+        assertGeometry(card.frame, equals: initialLegacy.offsetBy(dx: 0, dy: shift), includesHeight: false)
+        assertGeometry(sized.frame, equals: initialSized.offsetBy(dx: 0, dy: shift), includesHeight: true)
         assertPassive(app)
         capture("flow-offline-last-good")
         try await setPhase("recover", origin: origin, expectedPhase: "recovered")
@@ -55,6 +62,7 @@ final class FlowStateUITests: XCTestCase {
         let recoveredResult = await XCTWaiter.fulfillment(of: [XCTNSPredicateExpectation(predicate: recovered, object: card)], timeout: 10)
         XCTAssertEqual(recoveredResult, .completed)
         XCTAssertFalse(app.buttons["dashboard-edit-done"].exists, "Retry returns to calm View")
+        XCTAssertTrue(strip.wait(for: \.exists, toEqual: false, timeout: 5), "Nothing needs attention after recovery")
         assertGeometry(card.frame, equals: initialLegacy, includesHeight: false)
         assertGeometry(sized.frame, equals: initialSized, includesHeight: true)
         assertPassive(app)
