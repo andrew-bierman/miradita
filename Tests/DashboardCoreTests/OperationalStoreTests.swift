@@ -34,7 +34,58 @@ private actor EmptyRefreshProvider: OperationalProviding {
         OperationalSnapshots.decode(Data(raw.utf8), source: source, now: now)
     }
 }
+/// Holds chosen sources until released and records how many requests overlapped.
+private actor GatedProvider: OperationalProviding {
+    private var gated: Set<String>
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var active = 0
+    private(set) var peak = 0
+    init(gated: Set<String>) { self.gated = gated }
+    func open() {
+        gated = []
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
+    func fetch(source: OperationalSource, now: Date) async throws -> WidgetSnapshot {
+        active += 1; peak = max(peak, active)
+        defer { active -= 1 }
+        if gated.contains(source.id) { await withCheckedContinuation { waiting.append($0) } }
+        else { try await Task.sleep(for: .milliseconds(5)) }
+        return WidgetSnapshot(config: .init(id: source.rawValue, title: source.title, family: .list, source: "test"), value: .list([]), sampledAt: Date(timeIntervalSince1970: 100))
+    }
+}
 final class OperationalStoreTests: XCTestCase {
+    private func sources(_ count: Int) -> [OperationalSource] {
+        (0..<count).map { OperationalSource(id: "source-\($0)", title: "Source \($0)", presentation: .list, endpoint: URL(string: "https://example.invalid/\($0)")!, fields: []) }
+    }
+    @MainActor func testOneSourceThatNeverAnswersDelaysNoOther() async {
+        let provider = GatedProvider(gated: ["source-0"])
+        let store = OperationalStore(provider: provider)
+        let refresh = Task { await store.refresh(sources: sources(10)) }
+        for _ in 0..<500 where store.snapshots.count < 9 { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(store.snapshots.count, 9)
+        XCTAssertNil(store.snapshots["source-0"])
+        XCTAssertTrue(store.loading)
+        await provider.open()
+        await refresh.value
+        XCTAssertEqual(store.snapshots.count, 10)
+        XCTAssertFalse(store.loading)
+    }
+    @MainActor func testAtMostSixSourcesLoadAtOnce() async {
+        let all = sources(10)
+        let provider = GatedProvider(gated: Set(all.map(\.id)))
+        let store = OperationalStore(provider: provider)
+        let refresh = Task { await store.refresh(sources: all) }
+        for _ in 0..<200 { if await provider.peak == 6 { break }; try? await Task.sleep(for: .milliseconds(10)) }
+        try? await Task.sleep(for: .milliseconds(50))
+        let blockedPeak = await provider.peak
+        XCTAssertEqual(blockedPeak, 6)
+        await provider.open()
+        await refresh.value
+        let peak = await provider.peak
+        XCTAssertEqual(peak, 6)
+        XCTAssertEqual(store.snapshots.count, 10)
+    }
     @MainActor func testEmptyFlatResponseRetainsLastGoodValues() async {
         let provider = EmptyRefreshProvider()
         let store = OperationalStore(provider: provider)

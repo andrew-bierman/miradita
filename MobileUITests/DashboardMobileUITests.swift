@@ -409,13 +409,12 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(connect.isEnabled, "An empty form cannot connect")
         let email = app.textFields["Beszel account email"]
         reveal(email, in: app)
-        email.tap(); email.typeText("fixture@example.invalid")
+        enterText("fixture@example.invalid", into: email)
         XCTAssertFalse(connect.isEnabled, "An email without a password cannot connect")
         let password = app.secureTextFields["Password"]
         reveal(password, in: app)
-        password.tap(); password.typeText("test-only-not-a-credential")
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: connect)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed, "A filled form must enable Connect")
+        enterText("test-only-not-a-credential", into: password)
+        XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 10), "A filled form must enable Connect")
         // Never submitted: Cancel must work with the keyboard up and drop the entries.
         tapBarButton("sign-in-cancel", title: "Connect to Beszel", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
@@ -454,8 +453,10 @@ final class DashboardMobileUITests: XCTestCase {
         try await resetHub()
         let app = launchStandardBoard()
         try submitSignIn(to: app, password: "synthetic-wrong-password", remember: false)
-        // The dashboard behind the sheets repeats this message, so look only in the form.
-        reveal(app.collectionViews.staticTexts["The server rejected sign-in. Check your existing Beszel email and password."], in: app)
+        let rejection = app.descendants(matching: .any).matching(identifier: "sign-in-error").firstMatch
+        XCTAssertTrue(rejection.waitForExistence(timeout: 10), "Rejected sign-in must show an error")
+        reveal(rejection, in: app)
+        XCTAssertEqual(rejection.label, "The server rejected sign-in. Check your existing Beszel email and password.")
         capture("mobile-hub-rejected")
         XCTAssertTrue(app.navigationBars["Connect to Beszel"].exists, "The form must stay open for correction")
         let email = app.textFields["Beszel account email"]
@@ -524,6 +525,76 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(server.label.contains("STALE • Last known"))
     }
 
+    @MainActor func testHubExpiredSessionAsksToSignInAgainAndRecovers() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: true)
+        addTeardownBlock { @MainActor in
+            if app.buttons["host-hubserver000001"].waitForExistence(timeout: 5) { self.disconnectAndForget(app) }
+            app.terminate()
+        }
+        // The hub now answers lists with 200 and no items, exactly like an account with no computers.
+        try await switchHub(to: "expired")
+        refreshFromSettings(app)
+        let expired = app.staticTexts["session-error"]
+        XCTAssertTrue(expired.waitForExistence(timeout: 30))
+        XCTAssertTrue(expired.label.contains("expired or was revoked"), expired.label)
+        XCTAssertFalse(app.staticTexts["No hosts visible"].exists, "An expired session must not look like an empty account")
+        let rejected = try await hubState().counts
+        XCTAssertGreaterThan(rejected["refresh_401", default: 0], 0)
+        capture("mobile-hub-expired")
+
+        app.terminate(); app.launch()
+        XCTAssertFalse(app.buttons["host-hubserver000001"].waitForExistence(timeout: 10), "A rejected session must not restore")
+        try signIn(to: app, remember: true)
+        XCTAssertFalse(expired.exists)
+        XCTAssertTrue(app.buttons["host-hubserver000001"].label.contains("37%"))
+    }
+
+    @MainActor func testHubAccountWithoutComputersStaysSignedIn() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        try await switchHub(to: "empty")
+        refreshFromSettings(app)
+        XCTAssertTrue(app.staticTexts["No hosts visible"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["session-error"].exists)
+        let counts = try await hubState().counts
+        XCTAssertGreaterThan(counts["refresh_200", default: 0], 0, "The hub must confirm the session before the app says there are no computers")
+        try await switchHub(to: "healthy")
+        refreshFromSettings(app)
+        XCTAssertTrue(app.buttons["host-hubserver000001"].waitForExistence(timeout: 30), "The same session must recover")
+    }
+
+    @MainActor func testHubOneFailedHistoryKeepsReadingsAndOldChart() async throws {
+        continueAfterFailure = false
+        try await resetHub()
+        let app = launchStandardBoard()
+        try signIn(to: app, remember: false)
+        let studio = app.buttons["host-hubstudio000001"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 20))
+        XCTAssertTrue(studio.label.contains("24%"), studio.label)
+
+        try await switchHub(to: "history-failing")
+        refreshFromSettings(app)
+        let updated = expectation(for: NSPredicate(format: "label CONTAINS '63%'"), evaluatedWith: studio)
+        await fulfillment(of: [updated], timeout: 30)
+        XCTAssertFalse(studio.label.contains("STALE • Last known"), "A fresh reading must not be marked stale")
+        XCTAssertFalse(app.staticTexts["Showing last known values — connection interrupted"].exists)
+        let server = app.buttons["host-hubserver000001"]
+        XCTAssertTrue(server.label.contains("37%"))
+        XCTAssertFalse(server.label.contains("STALE • Last known"))
+
+        reveal(studio, in: app); studio.tap()
+        let notice = app.descendants(matching: .any).matching(identifier: "history-unavailable").firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertTrue(notice.label.contains("last loaded samples"), notice.label)
+        XCTAssertFalse(app.staticTexts["No history available"].exists, "The earlier chart must stay")
+        capture("mobile-hub-history-failing")
+    }
+
     private static let hubEmail = "hub-e2e@example.invalid"
 
     private struct HubState: Decodable {
@@ -548,6 +619,18 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func switchHub(to scenario: String) async throws { try await hubControl("scenario?name=" + scenario) }
     @MainActor private func hubState() async throws -> HubState { try await hubControl("state", method: "GET") }
 
+    /// Types once. Text the app loses or a field that never takes focus must fail here, not be retyped.
+    @MainActor private func enterText(_ text: String, into field: XCUIElement) {
+        field.tap()
+        let focus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [focus], timeout: 10), .completed, "\(field) must take keyboard focus")
+        field.typeText(text)
+        // A secure field reports one bullet for each character.
+        let expected = field.elementType == .secureTextField ? String(repeating: "\u{2022}", count: text.count) : text
+        waitForValue(expected, on: field)
+    }
+
+    /// Types every value like a person would, then presses Connect.
     /// The app keeps the last server address, so replace the one an earlier test typed.
     @MainActor private func replaceServer(_ server: XCUIElement, with address: String) {
         let previous = server.value as? String ?? ""
@@ -559,7 +642,6 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertEqual(server.value as? String, address)
     }
 
-    /// Types every value like a person would, then presses Connect.
     @MainActor private func submitSignIn(to app: XCUIApplication, password: String, remember: Bool) throws {
         let origin = try hubOrigin()
         openSettings(app)
@@ -743,8 +825,15 @@ final class DashboardMobileUITests: XCTestCase {
     @MainActor private func replaceLayout(_ identifier: String, in app: XCUIApplication) {
         let advanced = app.buttons["configuration-advanced"]
         reveal(advanced, in: app)
+        waitUntilHittable(advanced)
+        // A tap that lands while the list is still coasting only stops the scroll.
+        var frame = CGRect.null
+        for _ in 0..<25 where advanced.frame != frame {
+            frame = advanced.frame
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        }
         advanced.tap()
-        XCTAssertTrue(app.buttons["Hide advanced options"].waitForExistence(timeout: 5), "Advanced options must open")
+        XCTAssertTrue(advanced.wait(for: \.label, toEqual: "Hide advanced options", timeout: 10), "One tap must open advanced options")
         let action = app.buttons[identifier]
         reveal(action, in: app)
         action.tap()

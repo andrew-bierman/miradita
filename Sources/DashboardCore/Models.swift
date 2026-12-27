@@ -14,6 +14,8 @@ public struct HostSnapshot: Identifiable, Sendable {
     public var uptimeSeconds: Double? = nil
     public var agentVersion: String? = nil
     public var loadAverage: [Double]? = nil
+    /// True when this refresh could not load history, so `history` holds the last loaded samples, if any.
+    public var historyUnavailable = false
     public func isStale(at now: Date) -> Bool {
         guard let sampledAt else { return true }
         return now.timeIntervalSince(sampledAt) > 180

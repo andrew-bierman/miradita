@@ -58,6 +58,22 @@ test('wrong credentials, expired/tampered/rotated token fail without echoing sup
   assert.equal(bad.status,400); assert.ok(!(await bad.text()).includes('do-not-echo'));
 });
 
+test('refresh renews a valid session and rejects missing, expired and tampered tokens', async () => {
+  const { token } = await (await login(createWorker(() => epoch))).json();
+  const path = '/api/collections/users/auth-refresh', post = { method: 'POST' };
+  const later = createWorker(() => epoch + 43200000);
+  const response = await later.fetch(request(path, token, post), env);
+  assert.equal(response.status, 200);
+  const renewed = await response.json();
+  assert.equal(renewed.record.id, 'syntheticuser01');
+  assert.notEqual(renewed.token, token);
+  const nextDay = createWorker(() => epoch + 86400000 + 1000);
+  assert.equal((await nextDay.fetch(request('/api/collections/systems/records', token), env)).status, 401);
+  assert.equal((await nextDay.fetch(request('/api/collections/systems/records', renewed.token), env)).status, 200);
+  for (const bad of [null, token + 'x', token]) assert.equal((await nextDay.fetch(request(path, bad, post), env)).status, 401);
+  assert.equal((await later.fetch(request(path, token), env)).status, 404);
+});
+
 test('authenticated Homepage shapes are complete; current anonymous app transport is explicitly rejected', async () => {
   const worker = createWorker(() => epoch);
   const { token } = await (await login(worker)).json();

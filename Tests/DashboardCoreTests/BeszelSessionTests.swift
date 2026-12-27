@@ -8,9 +8,10 @@ private final class SessionMemoryStore: SessionTokenStore, @unchecked Sendable {
     var locked = false
     var failSave = false
     var failDelete = false
+    private(set) var saves = 0
     func loadSelected() throws -> SessionCredential? { try lock.withLock { if locked { throw KeychainSessionStoreError.unavailable }; return value } }
     func save(_ credential: SessionCredential) throws {
-        try lock.withLock { if failSave { throw DashboardError.unavailable }; value = credential }
+        try lock.withLock { if failSave { throw DashboardError.unavailable }; value = credential; saves += 1 }
     }
     func deleteAll() throws {
         try lock.withLock { if failDelete { throw DashboardError.unavailable }; value = nil }
@@ -36,13 +37,25 @@ private final class SessionStub: URLProtocol, @unchecked Sendable {
     }
     override func stopLoading() {}
 }
+private final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date(timeIntervalSince1970: 1_800_000_000)
+    var now: @Sendable () -> Date { { self.lock.withLock { self.date } } }
+    func advance(hours: Double) { lock.withLock { date += hours * 3600 } }
+}
+private final class RequestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    var count: Int { lock.withLock { value } }
+    func next() -> Int { lock.withLock { value += 1; return value } }
+}
 @MainActor final class BeszelSessionTests: XCTestCase {
     private let server = try! ServerAddress("https://metrics.example.invalid")
-    private func coordinator(_ store: SessionMemoryStore) -> BeszelSessionCoordinator {
+    private func coordinator(_ store: SessionMemoryStore, now: @escaping @Sendable () -> Date = { Date() }) -> BeszelSessionCoordinator {
         BeszelSessionCoordinator(store: store, clientFactory: { server in
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SessionStub.self]
-            return BeszelClient(session: URLSession(configuration: config), server: server)
+            return BeszelClient(session: URLSession(configuration: config), server: server, now: now)
         })
     }
     private func success() {
@@ -165,7 +178,7 @@ private final class SessionStub: URLProtocol, @unchecked Sendable {
         SessionStub.set { _ in
             started.fulfill()
             guard release.wait(timeout: .now() + 5) == .success else { throw URLError(.timedOut) }
-            return (200, #"{"items":[],"totalPages":0}"#)
+            return (200, #"{"token":"late-token","record":{"id":"account-a"}}"#)
         }
         let relaunched = coordinator(storage)
         let pending = Task { await relaunched.restore() }
@@ -174,6 +187,7 @@ private final class SessionStub: URLProtocol, @unchecked Sendable {
         release.signal(); await pending.value
         XCTAssertNil(relaunched.client); XCTAssertNil(relaunched.identity)
         XCTAssertNil(try storage.loadSelected()); XCTAssertNil(relaunched.error)
+        XCTAssertEqual(storage.saves, 1, "Only the sign-in may have saved")
     }
     func testReplacementUsesNewAccountAndLateOldClientDisposalDoesNotForgetIt() async throws {
         success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
@@ -203,6 +217,171 @@ private final class SessionStub: URLProtocol, @unchecked Sendable {
         await session.handleAuthenticationFailure()
         XCTAssertNil(session.client); XCTAssertNil(try storage.loadSelected())
         XCTAssertTrue(session.error?.contains("expired") == true)
+    }
+    /// Answers `auth-refresh` with `status` and a token naming how many renewals there have been.
+    private func hub(renewals: RequestCounter, status: Int = 200) {
+        SessionStub.set { request in
+            if request.url!.path.hasSuffix("auth-refresh") {
+                return (status, #"{"token":"renewed-\#(renewals.next())","record":{"id":"account-a"}}"#)
+            }
+            if request.httpMethod == "POST" { return (200, #"{"token":"signed-in","record":{"id":"account-a"}}"#) }
+            return (200, #"{"items":[{"id":"host1","name":"Host","status":"up"}],"totalPages":1}"#)
+        }
+    }
+    func testRestoreRenewsOnceAndAgainAfterTwelveHours() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        await coordinator(storage, now: clock.now).signIn(server: server, email: "fixture", password: "synthetic")
+        XCTAssertEqual(renewals.count, 0)
+        let session = coordinator(storage, now: clock.now)
+        await session.restore()
+        XCTAssertEqual(renewals.count, 1)
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-1")
+        clock.advance(hours: 11.9)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertEqual(renewals.count, 1, "A recent session must not renew on every refresh")
+        clock.advance(hours: 0.2)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertEqual(renewals.count, 2)
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-2")
+        XCTAssertNil(session.error)
+    }
+    func testSessionRestoredOfflineRenewsAndSavesOnceTheHubAnswers() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        await coordinator(storage, now: clock.now).signIn(server: server, email: "fixture", password: "synthetic")
+        SessionStub.set { _ in throw URLError(.notConnectedToInternet) }
+        let session = coordinator(storage, now: clock.now)
+        await session.restore()
+        XCTAssertNotNil(session.client); XCTAssertNotNil(session.error)
+        XCTAssertEqual(try storage.loadSelected()?.token, "signed-in")
+        hub(renewals: renewals)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertNil(session.error)
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-1")
+    }
+    func testRenewalWithoutRememberWritesNothing() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        let session = coordinator(storage, now: clock.now)
+        await session.signIn(server: server, email: "fixture", password: "synthetic", remember: false)
+        clock.advance(hours: 13)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertEqual(renewals.count, 1)
+        XCTAssertEqual(storage.saves, 0)
+        XCTAssertNil(try storage.loadSelected())
+        XCTAssertNotNil(session.client)
+    }
+    func testFailedSaveKeepsRenewedTokenUntilTheNextRenewal() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        let session = coordinator(storage, now: clock.now)
+        await session.signIn(server: server, email: "fixture", password: "synthetic")
+        storage.failSave = true
+        clock.advance(hours: 13)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertNotNil(session.client)
+        XCTAssertNil(session.error)
+        let inMemory = await session.client?.credential?.token
+        XCTAssertEqual(inMemory, "renewed-1")
+        storage.failSave = false
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertEqual(try storage.loadSelected()?.token, "signed-in")
+        clock.advance(hours: 13)
+        session.handleSuccessfulFetch(); await session.renewal?.value
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-2")
+    }
+    func testDisconnectDuringRenewalNeverWritesTheTokenBack() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        let session = coordinator(storage, now: clock.now)
+        await session.signIn(server: server, email: "fixture", password: "synthetic")
+        clock.advance(hours: 13)
+        let started = expectation(description: "renewal request")
+        let release = DispatchSemaphore(value: 0)
+        SessionStub.set { _ in
+            started.fulfill()
+            guard release.wait(timeout: .now() + 5) == .success else { throw URLError(.timedOut) }
+            return (200, #"{"token":"late-token","record":{"id":"account-a"}}"#)
+        }
+        session.handleSuccessfulFetch()
+        let renewal = session.renewal
+        await fulfillment(of: [started], timeout: 3)
+        let leaving = Task { await session.disconnect() }
+        while session.client != nil { await Task.yield() }
+        release.signal(); await leaving.value; await renewal?.value
+        XCTAssertNil(try storage.loadSelected())
+        XCTAssertNil(session.client)
+        XCTAssertEqual(storage.saves, 1, "Only the sign-in may have saved")
+    }
+    func testOnlyTheHubRejectingTheTokenEndsASessionDuringRenewal() async throws {
+        for status in [403, 404, 500, 401] {
+            let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+            hub(renewals: renewals)
+            let session = coordinator(storage, now: clock.now)
+            await session.signIn(server: server, email: "fixture", password: "synthetic")
+            clock.advance(hours: 13)
+            hub(renewals: renewals, status: status)
+            session.handleSuccessfulFetch(); await session.renewal?.value
+            if status == 401 {
+                XCTAssertNil(session.client); XCTAssertNil(try storage.loadSelected())
+                XCTAssertTrue(session.error?.contains("expired") == true)
+            } else {
+                XCTAssertNotNil(session.client, "HTTP \(status) must keep the session")
+                XCTAssertEqual(try storage.loadSelected()?.token, "signed-in")
+                XCTAssertNil(session.error)
+            }
+        }
+    }
+    func testRenewalNeverSavesOverWhatAnotherWindowDid() async throws {
+        let storage = SessionMemoryStore(), clock = TestClock(), renewals = RequestCounter()
+        hub(renewals: renewals)
+        let first = coordinator(storage, now: clock.now), second = coordinator(storage, now: clock.now)
+        await first.signIn(server: server, email: "fixture", password: "synthetic")
+        await second.restore()
+        await second.disconnect()
+        clock.advance(hours: 13)
+        first.handleSuccessfulFetch(); await first.renewal?.value
+        XCTAssertNil(try storage.loadSelected(), "A forgotten session must stay forgotten")
+
+        let other = try SessionCredential(identity: SessionIdentity(server: server, accountID: "account-b"), token: "other-token")
+        try storage.save(other)
+        clock.advance(hours: 13)
+        first.handleSuccessfulFetch(); await first.renewal?.value
+        XCTAssertEqual(try storage.loadSelected()?.token, "other-token")
+    }
+    func testRejectedTokenContinuesWithTheOneAnotherWindowRenewed() async throws {
+        success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
+        await session.signIn(server: server, email: "fixture", password: "synthetic")
+        let identity = try XCTUnwrap(session.identity)
+        try storage.save(SessionCredential(identity: identity, token: "renewed-elsewhere"))
+        SessionStub.set { request in
+            request.value(forHTTPHeaderField: "Authorization") == "renewed-elsewhere"
+                ? (200, #"{"token":"renewed-here","record":{"id":"account-a"}}"#) : (401, "{}")
+        }
+        do { try await session.client?.validateSession(); XCTFail("Expected a rejected token") } catch {}
+        let revision = session.revision
+        await session.handleAuthenticationFailure()
+        XCTAssertNotNil(session.client); XCTAssertNil(session.error)
+        XCTAssertGreaterThan(session.revision, revision)
+        XCTAssertEqual(try storage.loadSelected()?.token, "renewed-here")
+
+        try storage.save(SessionCredential(identity: identity, token: "also-expired"))
+        SessionStub.set { _ in (401, "{}") }
+        do { try await session.client?.validateSession(); XCTFail("Expected a rejected token") } catch {}
+        await session.handleAuthenticationFailure()
+        XCTAssertNil(session.client); XCTAssertNil(session.identity)
+        XCTAssertNil(try storage.loadSelected())
+        XCTAssertTrue(session.error?.contains("expired") == true)
+    }
+    func testRenewalForAnotherAccountIsNotAccepted() async throws {
+        success(); let storage = SessionMemoryStore(); let session = coordinator(storage)
+        await session.signIn(server: server, email: "fixture", password: "synthetic")
+        SessionStub.set { _ in (200, #"{"token":"someone-else","record":{"id":"account-b"}}"#) }
+        do { try await session.client?.validateSession(); XCTFail("Expected a mismatched account") }
+        catch { XCTAssertEqual(error as? DashboardError, .invalidResponse) }
+        let token = await session.client?.credential?.token
+        XCTAssertEqual(token, "synthetic-token")
     }
     func testLegacyPrivateIdentityPreservesSelectionAndRejectsDNSPolicyForgery() async throws {
         let json = #"{"origin":"http://100.64.0.10:8090","accountID":"fixture","transportPolicy":"developerPrivateIPv4","version":1,"collection":"users"}"#

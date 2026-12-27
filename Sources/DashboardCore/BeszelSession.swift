@@ -68,6 +68,10 @@ public protocol SessionTokenStore: Sendable {
     private var generation = 0
     private var recoveryError = false
     private var savedIdentity: SessionIdentity?
+    /// Issue time of the newest token this device tried to save. A failed save waits for the next renewal.
+    private var lastSaveIssuedAt: Date?
+    /// The renewal that the latest successful fetch started, if it is still running.
+    private(set) var renewal: Task<Void, Never>?
     private let store: any SessionTokenStore
     private let clientFactory: @Sendable (ServerAddress) throws -> BeszelClient
     public init(store: any SessionTokenStore, clientFactory: @escaping @Sendable (ServerAddress) throws -> BeszelClient = { try BeszelClient(server: $0) }) {
@@ -77,11 +81,12 @@ public protocol SessionTokenStore: Sendable {
     public func cancelPending() { generation += 1; working = false }
     private func begin() -> Int { generation += 1; working = true; error = nil; recoveryError = false; canRetryRestore = false; return generation }
     private func current(_ value: Int) -> Bool { value == generation && !Task.isCancelled }
-    private func attach(_ candidate: BeszelClient, identity: SessionIdentity, saved: Bool) async {
+    private func attach(_ candidate: BeszelClient, identity: SessionIdentity, saved: Bool, issuedAt: Date?) async {
         let old = client
         client = candidate
         self.identity = identity
         savedIdentity = saved ? identity : nil
+        lastSaveIssuedAt = issuedAt
         revision += 1
         await old?.signOut()
     }
@@ -94,11 +99,12 @@ public protocol SessionTokenStore: Sendable {
             let next = try clientFactory(server)
             candidate = next
             let credential = try await next.authenticate(email: email, password: password)
+            let issuedAt = await next.tokenIssuedAt
             guard current(operation) else { await next.signOut(); return }
             serverAcceptedSignIn = true
             if remember { try store.save(credential) }
             else { try store.deleteAll() }
-            await attach(next, identity: credential.identity, saved: remember)
+            await attach(next, identity: credential.identity, saved: remember, issuedAt: issuedAt)
         } catch {
             await candidate?.signOut()
             guard current(operation) else { return }
@@ -130,14 +136,18 @@ public protocol SessionTokenStore: Sendable {
             catch {
                 guard current(operation) else { await next.signOut(); return }
                 if await next.authenticationInvalidated {
-                    try store.delete(credential.identity)
+                    try deleteSaved(credential.identity, rejected: credential.token)
                     throw DashboardError.authentication
                 }
                 recoveryError = true
                 self.error = "Saved session could not be verified. Retrying when the server is available."
             }
+            let renewed = await next.credential
+            let issuedAt = await next.tokenIssuedAt
             guard current(operation) else { await next.signOut(); return }
-            await attach(next, identity: credential.identity, saved: true)
+            // The old token stays valid until it expires, so a failed save can wait for the next renewal.
+            if issuedAt != nil, let renewed { saveRenewed(renewed) }
+            await attach(next, identity: credential.identity, saved: true, issuedAt: issuedAt)
         } catch {
             await candidate?.signOut()
             guard current(operation) else { return }
@@ -145,14 +155,58 @@ public protocol SessionTokenStore: Sendable {
             self.error = "Could not restore the saved session. Connect to try again."
         }
     }
+    private static let expiredMessage = "Your saved session expired or was revoked. Connect to sign in again."
     public func handleAuthenticationFailure() async {
         guard let active = client, await active.authenticationInvalidated, active === client else { return }
+        let rejected = await active.rejectedToken
+        guard active === client else { return }
+        if let savedIdentity, let stored = try? store.loadSelected(), stored.identity == savedIdentity, stored.token != rejected {
+            // Another window or device renewed this session. Continue with its token.
+            client = nil
+            await active.signOut()
+            await restore()
+            if client == nil && !working {
+                identity = nil
+                self.savedIdentity = nil
+                revision += 1
+                if !canRetryRestore { error = Self.expiredMessage }
+            }
+            return
+        }
         let invalidationGeneration = generation + 1
         await disconnect(forgetAll: false)
-        if generation == invalidationGeneration, error == nil { error = "Your saved session expired or was revoked. Connect to sign in again." }
+        if generation == invalidationGeneration, error == nil { error = Self.expiredMessage }
     }
     public func handleSuccessfulFetch() {
         if recoveryError { recoveryError = false; error = nil }
+        guard renewal == nil, let active = client else { return }
+        let operation = generation
+        renewal = Task {
+            await renewIfDue(active, operation: operation)
+            renewal = nil
+        }
+    }
+    private func renewIfDue(_ active: BeszelClient, operation: Int) async {
+        // A failure other than a rejected token keeps the session; the next successful fetch tries again.
+        do { try await active.renewIfDue() }
+        catch { await handleAuthenticationFailure(); return }
+        let credential = await active.credential
+        let issuedAt = await active.tokenIssuedAt
+        guard current(operation), active === client, let savedIdentity, let credential, credential.identity == savedIdentity,
+              let issuedAt, lastSaveIssuedAt.map({ issuedAt.timeIntervalSince($0) >= BeszelClient.renewalInterval }) ?? true else { return }
+        lastSaveIssuedAt = issuedAt
+        saveRenewed(credential)
+    }
+    /// Windows and devices share the saved session. One may have forgotten it or changed account
+    /// while this one was renewing, so replace only a session that is still saved.
+    private func saveRenewed(_ credential: SessionCredential) {
+        guard (try? store.loadSelected())?.identity == credential.identity else { return }
+        try? store.save(credential)
+    }
+    /// Keeps a newer token that another window or device saved for the same account.
+    private func deleteSaved(_ identity: SessionIdentity, rejected: String?) throws {
+        if let stored = try? store.loadSelected(), stored.identity == identity, stored.token != rejected { return }
+        try store.delete(identity)
     }
     public func disconnect() async { await disconnect(forgetAll: true) }
     private func disconnect(forgetAll: Bool) async {

@@ -141,6 +141,11 @@ export function createWorker(clock = () => Date.now()) {
         if (!correctIdentity || !correctPassword || scenario === 'auth-required') return failure(400, 'Failed to authenticate.');
         return json({ token: await issueToken(env.SESSION_SIGNING_KEY, now), record: { id: accountID }, synthetic: true });
       }
+      if (url.pathname === '/api/collections/users/auth-refresh' && request.method === 'POST') {
+        if (url.search) return failure(400, 'Unexpected query.');
+        if (scenario === 'auth-required' || !await authorized(request, env.SESSION_SIGNING_KEY, now)) return failure(401, 'The request requires valid record authorization token.');
+        return json({ token: await issueToken(env.SESSION_SIGNING_KEY, now), record: { id: accountID }, synthetic: true });
+      }
       if (request.method !== 'GET') return failure(405, 'Read-only synthetic capability.');
       // Operational sources support explicit Basic or bearer access; direct Beszel remains token-only.
       const operational = ['/api/services', '/api/services/proxy', '/synthetic/deployment'].includes(url.pathname);
