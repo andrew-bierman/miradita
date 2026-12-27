@@ -16,6 +16,7 @@ struct ConfigurationView: View {
     @State private var showHostMetrics = false
     @State private var url = ""
     @State private var homepageLoading = false
+    @State private var homepagePreview: UUID?
     @State private var homepageError: String?
     @State private var importError: String?
     @State private var download: Task<Void, Never>?
@@ -322,8 +323,11 @@ struct ConfigurationView: View {
         captureImportTarget()
         let generation = deployment.generation
         let connectionRevision = connections.revision
+        let preview = UUID()
+        homepagePreview = preview
         download = Task {
-            defer { homepageLoading = false }
+            // A cancelled earlier preview finishing late must not end this one's loading state.
+            defer { if homepagePreview == preview { homepageLoading = false } }
             do {
                 let inventory = try await connections.client.fetchConfiguredBoardInventory(deployment: deployment.configuration)
                 try Task.checkCancellation()

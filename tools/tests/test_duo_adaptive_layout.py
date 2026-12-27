@@ -91,7 +91,9 @@ class SettingsWideLayoutTests(unittest.TestCase):
         # Selection drives the detail column instead of pushing destinations
         # into the sidebar's own stack on regular width.
         self.assertIn("List(selection: splitSelection)", settings)
-        self.assertRegex(settings, r"#if os\(iOS\)\s+return \$selectedRoute\s+#else\s+return nil")
+        # Only regular width selects; compact iPhone pushes through its NavigationStack path.
+        self.assertRegex(settings, r"#if os\(iOS\)\s+return horizontalSizeClass == \.regular \? \$selectedRoute : nil\s+#else\s+return nil")
+        self.assertIn("NavigationStack(path: compactPath)", settings)
         self.assertRegex(settings, r"if let selectedRoute \{\s*destination\(selectedRoute\)")
 
     def test_settings_identifiers_are_preserved(self):
@@ -124,6 +126,37 @@ class SettingsWideLayoutTests(unittest.TestCase):
         ):
             with self.subTest(route=route):
                 self.assertRegex(settings, rf"route:\s*\.{route}\b|case\s+\.{route}\b")
+
+
+
+class RuntimeRefreshAndStateTests(unittest.TestCase):
+    """Source-level guards for refresh and selection fixes that Swift tests cannot reach from App/."""
+
+    def test_pull_to_refresh_waits_for_the_refresh_to_finish(self):
+        app = source("App/MiraditaApp.swift")
+        # A fire-and-forget closure dismisses the spinner immediately.
+        self.assertNotRegex(app, r"\.refreshable\s*\{\s*refresh\w*\(\)\s*\}")
+        self.assertIn(".refreshable { await refreshAllAndWait() }", app)
+        self.assertIn(".refreshable { await refresh() }", app)
+        self.assertRegex(app, r"let refresh: \(\) async -> Void")
+        self.assertIn("MobileComputersSplitView(store: store, refresh: refreshAllAndWait)", app)
+        # The refresh runs in its own task so a cancelled gesture cannot drop results.
+        self.assertRegex(app, r"await Task \{ @MainActor in[\s\S]*?\}\.value")
+
+    def test_compact_computers_list_never_keeps_a_vanished_selection(self):
+        app = source("App/MiraditaApp.swift")
+        match = re.search(r"private func selectFirstHostIfNeeded\(\) \{(.*?)\n    \}", app, re.S)
+        self.assertIsNotNone(match)
+        body = match.group(1)
+        self.assertNotRegex(body, r"guard horizontalSizeClass != \.compact")
+        self.assertIn("horizontalSizeClass == .compact ? nil", body)
+
+    def test_homepage_preview_only_clears_its_own_loading_state(self):
+        view = source("App/ConfigurationView.swift")
+        self.assertIn("@State private var homepagePreview: UUID?", view)
+        self.assertIn("homepagePreview = preview", view)
+        self.assertIn("defer { if homepagePreview == preview { homepageLoading = false } }", view)
+        self.assertNotIn("defer { homepageLoading = false }", view)
 
 
 if __name__ == "__main__":

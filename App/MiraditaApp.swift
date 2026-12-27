@@ -323,7 +323,7 @@ struct DashboardView: View {
                     }
                 }
                 Tab("Computers", systemImage: "desktopcomputer", value: MobileTab.computers) {
-                    MobileComputersSplitView(store: store, refresh: refreshAll)
+                    MobileComputersSplitView(store: store, refresh: refreshAllAndWait)
                 }
             }
             .modifier(SidebarAdaptableTabBarModifier())
@@ -336,7 +336,7 @@ struct DashboardView: View {
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(MobileTab.dashboard)
 
-                MobileComputersSplitView(store: store, refresh: refreshAll)
+                MobileComputersSplitView(store: store, refresh: refreshAllAndWait)
                     .tabItem { Label("Computers", systemImage: "desktopcomputer") }
                 .tag(MobileTab.computers)
             }
@@ -462,7 +462,7 @@ struct DashboardView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
-        .refreshable { refreshAll() }
+        .refreshable { await refreshAllAndWait() }
         #endif
         .onAppear { dashboardVisible = true }
         .onDisappear { dashboardVisible = false }
@@ -528,12 +528,17 @@ struct DashboardView: View {
         (store.hosts.isEmpty && configuration.configuration.cards.allSatisfy { $0.type == "hosts" })
     }
     private func refreshAll() {
+        Task { await refreshAllAndWait() }
+    }
+    /// Pull-to-refresh keeps its spinner until both sources of data finish. The work runs in its own
+    /// task so SwiftUI cancelling the gesture's task cannot discard a half-finished refresh.
+    private func refreshAllAndWait() async {
         guard !store.loading, !operational.loading else { return }
-        Task {
+        await Task { @MainActor in
             async let hosts: Void = refreshHosts()
             async let summaries: Void = operational.refresh(sources: liveSources)
             _ = await (hosts, summaries)
-        }
+        }.value
     }
     @ViewBuilder private func settingsDestination(_ route: DashboardSettingsRoute) -> some View {
         switch route {
@@ -938,7 +943,7 @@ struct DashboardView: View {
 /// beside the detail on iPhone Duo/iPad regular width and collapses to a stack on compact iPhone.
 private struct MobileComputersSplitView: View {
     let store: DashboardStore
-    let refresh: () -> Void
+    let refresh: () async -> Void
     @Environment(\.locale) private var locale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedHostID: String?
@@ -977,7 +982,7 @@ private struct MobileComputersSplitView: View {
                             .tag(host.id)
                         }
                     }
-                    .refreshable { refresh() }
+                    .refreshable { await refresh() }
                 }
             }
             .navigationTitle("Computers")
@@ -1006,11 +1011,9 @@ private struct MobileComputersSplitView: View {
     }
 
     private func selectFirstHostIfNeeded() {
-        guard horizontalSizeClass != .compact else { return }
-        guard let current = selectedHostID, store.hosts.contains(where: { $0.id == current }) else {
-            selectedHostID = store.hosts.first?.id
-            return
-        }
+        if let current = selectedHostID, store.hosts.contains(where: { $0.id == current }) { return }
+        // Compact width must never keep a vanished host selected: that strands the detail column on a placeholder.
+        selectedHostID = horizontalSizeClass == .compact ? nil : store.hosts.first?.id
     }
 }
 #endif
