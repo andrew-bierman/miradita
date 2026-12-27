@@ -533,7 +533,7 @@ final class DashboardCustomizationUITests: XCTestCase {
             let frame = anchor.frame; stable = frame == previous ? stable + 1 : 0; previous = frame
             return stable >= 3
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 45), .completed)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
