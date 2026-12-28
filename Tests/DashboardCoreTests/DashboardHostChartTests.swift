@@ -51,6 +51,53 @@ final class DashboardHostChartTests: XCTestCase {
         XCTAssertEqual(ids.count, Set(ids).count)
         XCTAssertTrue(HostHistoryChartCatalog.series(history: [first], visibleSectionIDs: []).isEmpty)
     }
+    func testPoolsContainersGpuAndFilesystemExtrasResolveAsNativeSeries() throws {
+        var point = try sample(#"""
+        {
+          "efs":{"data":{"d":10,"du":2,"rb":0,"wb":0,"tr":1073741824,"tw":2147483648,
+            "rm":50,"wm":60,"rbm":2097152,"wbm":3145728,
+            "dios":[1,2,3,4,5,600],"diosm":[6,7,8,9,10,700]}},
+          "g":{"gpu0":{"n":"GPU","u":10,"p":20,"pp":25,"e":{"Render":30,"Compute":0}}},
+          "z":{"tank":{"n":"tank","d":100,"du":25,"rb":1048576,"wb":2097152,"h":"ONLINE"},
+               "hidden":{"n":"hidden","hu":true,"hi":true,"d":10,"du":1,"rb":1,"wb":1}}
+        }
+        """#)
+        let containerJSON = #"{"created":"1970-01-01 00:00:00.000Z","stats":[{"n":"web","c":12.5,"m":256,"b":[1048576,2097152]}]}"#
+        let record = try JSONDecoder().decode(ContainerStatsRecord.self, from: Data(containerJSON.utf8))
+        var metrics = try XCTUnwrap(point.metrics)
+        metrics.containers = containerMetrics(from: try XCTUnwrap(record.stats))
+        point.metrics = metrics
+
+        let containerIDs = HostHistoryChartCatalog.series(history: [point], visibleSectionIDs: ["containers"]).map(\.id)
+        XCTAssertEqual(Set(containerIDs), ["container-cpu:web", "container-memory:web", "container-upload:web", "container-download:web", "container-network:web"])
+        let allIDs = Set(HostHistoryChartCatalog.series(history: [point]).map(\.id))
+        XCTAssertFalse(allIDs.contains { $0.contains("hidden") }, "Pools that opted out of usage and I/O charts stay hidden")
+        let readings: [(String, Double)] = [
+            ("container-cpu:web", 12.5), ("container-memory:web", 0.25), ("container-upload:web", 1),
+            ("container-download:web", 2), ("container-network:web", 3),
+            ("gpu-package-power:gpu0", 25), ("gpu-engine:gpu0:Render", 30), ("gpu-engine:gpu0:Compute", 0),
+            ("filesystem-total-read:data", 1), ("filesystem-total-write:data", 2),
+            ("filesystem-read-max:data", 2), ("filesystem-write-max:data", 3),
+            ("filesystem-utilization:data", 3), ("filesystem-latency-read:data", 4),
+            ("filesystem-weighted-io:data", 600), ("filesystem-utilization-max:data", 8),
+            ("pool-total:tank", 100), ("pool-used:tank", 25), ("pool-read:tank", 1), ("pool-write:tank", 2)
+        ]
+        for (id, expected) in readings {
+            guard case .available(let chart) = HostHistoryChartProjection.resolve(selection: .init(seriesID: id), history: [point]) else {
+                return XCTFail("Expected available chart for \(id)")
+            }
+            XCTAssertEqual(chart.points.first?.value, expected, id)
+        }
+        guard case .available(let weighted) = HostHistoryChartProjection.resolve(selection: .init(seriesID: "filesystem-weighted-io:data"), history: [point]) else {
+            return XCTFail("Expected filesystem weighted I/O")
+        }
+        XCTAssertFalse(weighted.boundedPercentage)
+        for id in ["pool-used:hidden", "container-cpu:missing"] {
+            guard case .unavailable = HostHistoryChartProjection.resolve(selection: .init(seriesID: id), history: [point]) else {
+                return XCTFail("Expected unavailable chart for \(id)")
+            }
+        }
+    }
     func testProjectionPreservesAllPointsZeroGapsAndLatestMeasurementTime() throws {
         var history = (0..<80).map { MetricPoint(date: Date(timeIntervalSince1970: Double($0 * 60)), cpu: Double($0), memory: nil) }
         history[1] = MetricPoint(date: history[1].date, cpu: nil, memory: nil)

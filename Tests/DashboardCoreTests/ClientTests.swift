@@ -59,6 +59,85 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(hosts.map(\.name), ["Alpha", "Zulu"])
         XCTAssertEqual(hosts.map(\.id), ["host2", "host1"])
     }
+    func testContainerStatsAreAttachedToTheirSystemSampleWithMegabyteUnits() async throws {
+        var containerFilters: [String] = []
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            let path = request.url!.path
+            if path.contains("systems") {
+                return (200, Data(#"{"totalPages":1,"items":[{"id":"host1","name":"Host","status":"up"}]}"#.utf8))
+            }
+            if path.contains("container_stats") {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+                containerFilters.append(query.first { $0.name == "filter" }!.value!)
+                return (200, Data(#"{"totalPages":1,"items":[{"created":"2026-10-15 12:00:00.000Z","stats":[{"n":"web","c":12.5,"m":256,"b":[1048576,2097152]},{"n":"db","c":0,"m":512,"ns":1,"nr":2}]}]}"#.utf8))
+            }
+            return (200, Data(#"{"totalPages":1,"items":[{"created":"2026-10-15 12:00:00.000Z","stats":{"cpu":10}}]}"#.utf8))
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture", password: "fixture")
+        let hosts = try await client.fetch()
+        let host = try XCTUnwrap(hosts.first)
+        XCTAssertEqual(host.history.count, 1)
+        XCTAssertEqual(containerFilters, ["system = 'host1' && type = '1m'"])
+        let containers = try XCTUnwrap(host.metrics?.containers)
+        XCTAssertEqual(containers.map(\.name), ["db", "web"])
+        XCTAssertEqual(containers[0].cpuPercent, 0)
+        XCTAssertEqual(containers[0].memoryBytes, 512 * 1_048_576)
+        XCTAssertEqual(containers[0].networkUploadBytesPerSecond, 1_048_576)
+        XCTAssertEqual(containers[1].cpuPercent, 12.5)
+        XCTAssertEqual(containers[1].memoryBytes, 256 * 1_048_576)
+        XCTAssertEqual(containers[1].networkDownloadBytesPerSecond, 2_097_152)
+    }
+    func testContainerStatsFailureDoesNotHideSystemHistory() async throws {
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            let path = request.url!.path
+            if path.contains("systems") {
+                return (200, Data(#"{"totalPages":1,"items":[{"id":"host1","name":"Host","status":"up"}]}"#.utf8))
+            }
+            if path.contains("container_stats") { return (500, Data("{}".utf8)) }
+            return (200, Data(#"{"totalPages":1,"items":[{"created":"2026-10-15 12:00:00.000Z","stats":{"cpu":10}}]}"#.utf8))
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture", password: "fixture")
+        let host = try XCTUnwrap(try await client.fetch().first)
+        XCTAssertEqual(host.history.map(\.cpu), [10])
+        XCTAssertEqual(host.metrics?.containers.isEmpty, true)
+    }
+    func testHostSummaryCarriesUnavailableSampleCapabilitiesWithoutManufacturingMetrics() async throws {
+        let systems = #"""
+        {"totalPages":1,"items":[
+          {"id":"host1","name":"Host","status":"up","info":{"cpu":10,"mp":20,"g":37.5,"dt":41.2,"rdn":" /dev/root ",
+            "efs":{"data":20,"bad":-1},"sv":[12,2],"pu":[5,1],"bat":[87,3],
+            "wf":{"wlan0":{"s":"Home","r":-52}}}},
+          {"id":"host2","name":"Minimal","status":"up","info":{"cpu":5}}
+        ]}
+        """#
+        StubProtocol.state.set { request in
+            if request.httpMethod == "POST" { return (200, Data(#"{"token":"fixture"}"#.utf8)) }
+            if request.url!.path.contains("systems") { return (200, Data(systems.utf8)) }
+            return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
+        }
+        let client = makeClient()
+        try await client.signIn(email: "fixture", password: "fixture")
+        let hosts = try await client.fetch()
+        let summary = try XCTUnwrap(hosts[0].infoSummary)
+        XCTAssertEqual(summary.gpuPercent, 37.5)
+        XCTAssertEqual(summary.dashboardTemperatureCelsius, 41.2)
+        XCTAssertEqual(summary.rootDiskName, "/dev/root")
+        XCTAssertEqual(summary.extraFilesystemPercent, ["data": 20])
+        XCTAssertEqual(summary.serviceTotal, 12)
+        XCTAssertEqual(summary.serviceFailed, 2)
+        XCTAssertEqual(summary.packageUpdatesTotal, 5)
+        XCTAssertEqual(summary.packageUpdatesSecurity, 1)
+        XCTAssertEqual(summary.batteryPercent, 87)
+        XCTAssertEqual(summary.batteryState, .charging)
+        XCTAssertEqual(summary.wifi["wlan0"], HostWiFiSummary(ssid: "Home", signalDBm: -52))
+        XCTAssertNil(hosts[0].metrics)
+        XCTAssertTrue(hosts[0].historyUnavailable)
+        XCTAssertNil(hosts[1].infoSummary, "A summary with only values already on the snapshot is not duplicated")
+    }
     func testSelectedHTTPSOriginAndEncodedHostFilter() async throws {
         let server = try ServerAddress("https://metrics.example.invalid:8443/")
         let systems = try fixture("systems"), history = try fixture("history")

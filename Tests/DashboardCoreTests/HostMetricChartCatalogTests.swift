@@ -35,6 +35,43 @@ final class HostMetricChartCatalogTests: XCTestCase {
         XCTAssertNotEqual(points[0].segment, points[1].segment)
         XCTAssertTrue(HostMetricChartCatalog.additionalSeries(history: history, visibleSectionIDs: []).isEmpty)
     }
+    func testPeakAndArcSeriesAppearOnlyWhenSourceReadingsExist() throws {
+        let averaged = try sample(#"{"cpum":88,"mm":12,"mz":2,"bm":[1048576,2097152],"nsm":9,"nrm":9,"diom":[1048576,2097152],"diosm":[1,2,3,4,5,600],"dios":[0,0,0,0,0,0]}"#)
+        let series = HostMetricChartCatalog.additionalSeries(history: [averaged], visibleSectionIDs: ["cpu", "memory", "network", "diskIO"])
+        let byID = Dictionary(uniqueKeysWithValues: series.map { ($0.id, $0) })
+        XCTAssertEqual(try XCTUnwrap(byID["cpu-max"]).read(averaged), 88)
+        XCTAssertEqual(try XCTUnwrap(byID["cpu-max"]).unit, "%")
+        XCTAssertEqual(try XCTUnwrap(byID["memory-used-max"]).read(averaged), 12)
+        XCTAssertEqual(try XCTUnwrap(byID["memory-used-max"]).unit, "GiB")
+        XCTAssertEqual(try XCTUnwrap(byID["memory-zfs-arc"]).read(averaged), 2)
+        XCTAssertEqual(try XCTUnwrap(byID["memory-zfs-arc"]).unit, "GiB")
+        XCTAssertEqual(try XCTUnwrap(byID["upload-max"]).read(averaged), 1)
+        XCTAssertEqual(try XCTUnwrap(byID["download-max"]).read(averaged), 2)
+        XCTAssertEqual(try XCTUnwrap(byID["disk-read-max"]).read(averaged), 1)
+        XCTAssertEqual(try XCTUnwrap(byID["disk-write-max"]).read(averaged), 2)
+        XCTAssertEqual(try XCTUnwrap(byID["disk-utilization-max"]).read(averaged), 3)
+        XCTAssertEqual(try XCTUnwrap(byID["disk-weighted-io-max"]).read(averaged), 600)
+        XCTAssertEqual(byID["disk-weighted-io-max"]?.boundedPercentage, false)
+        XCTAssertEqual(byID["disk-utilization-max"]?.boundedPercentage, true)
+        let live = try sample(#"{"cpum":88,"mm":12,"mz":2}"#)
+        let peakSeries = HostMetricChartCatalog.additionalSeries(history: [live], visibleSectionIDs: ["cpu", "memory"])
+        let peakByID = Dictionary(uniqueKeysWithValues: peakSeries.map { ($0.id, $0) })
+        XCTAssertNotNil(peakByID["cpu-max"])
+        XCTAssertNil(peakByID["memory-cache"]?.read(live))
+        let sparse = try sample("{}", at: 60)
+        XCTAssertNil(try XCTUnwrap(peakByID["cpu-max"]).read(sparse), "Missing peak readings stay gaps")
+    }
+    func testAdditionalSourceReadingsAreOptionalPerSample() throws {
+        let present = try sample(#"{"cpum":40,"mz":1,"bm":[2048,4096],"diom":[1024,2048],"diosm":[0,0,0,0,0,0],"dios":[1,2,3,4,5,6]}"#)
+        let missing = try sample("{}", at: 60)
+        let series = HostMetricChartCatalog.additionalSeries(history: [present, missing], visibleSectionIDs: ["cpu", "memory", "network", "diskIO"])
+        let byID = Dictionary(uniqueKeysWithValues: series.map { ($0.id, $0) })
+        for id in ["cpu-max", "memory-zfs-arc", "upload-max", "download-max", "disk-read-max", "disk-write-max", "disk-utilization-max", "disk-weighted-io-max"] {
+            XCTAssertNil(try XCTUnwrap(byID[id]).read(missing), id)
+            XCTAssertNotNil(try XCTUnwrap(byID[id]).read(present), id)
+        }
+        XCTAssertTrue(HostMetricChartCatalog.additionalSeries(history: [present], visibleSectionIDs: []).isEmpty)
+    }
     func testNamedBatteriesUseUnionOfHistoryAndStableIDs() throws {
         let first = try sample(#"{"bats":{"Z":20}}"#)
         let last = try sample(#"{"bats":{"A":30}}"#, at: 60)

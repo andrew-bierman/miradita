@@ -6,6 +6,7 @@ public struct HostMetrics: Sendable {
     public var memoryTotalBytes: Double?
     public var memoryUsedBytes: Double?
     public var memoryCacheBytes: Double?
+    public var memoryARCBytes: Double?
     public var swapTotalBytes: Double?
     public var swapUsedBytes: Double?
     public var diskTotalBytes: Double?
@@ -30,6 +31,17 @@ public struct HostMetrics: Sendable {
     public var batteryPercent: Double?
     public var batteryState: BatteryChargeState?
     public var batteriesPercent: [String: Double] = [:]
+    /// Peak values Beszel computes while averaging longer records. Absent from live one-minute samples.
+    public var maxCPUPercent: Double?
+    public var maxMemoryUsedBytes: Double?
+    public var maxNetworkUploadBytesPerSecond: Double?
+    public var maxNetworkDownloadBytesPerSecond: Double?
+    public var maxDiskReadBytesPerSecond: Double?
+    public var maxDiskWriteBytesPerSecond: Double?
+    public var maxDiskIO: DiskIOMetrics?
+    public var zfsPools: [ZFSPoolMetrics] = []
+    /// From Beszel's separate container_stats collection; empty when the agent reports no containers.
+    public var containers: [ContainerMetrics] = []
 }
 public struct FilesystemMetrics: Identifiable, Sendable {
     public let id: String
@@ -37,6 +49,12 @@ public struct FilesystemMetrics: Identifiable, Sendable {
     public let usedBytes: Double?
     public let readBytesPerSecond: Double?
     public let writeBytesPerSecond: Double?
+    public var totalReadBytes: Double? = nil
+    public var totalWriteBytes: Double? = nil
+    public var diskIO: DiskIOMetrics? = nil
+    public var maxReadBytesPerSecond: Double? = nil
+    public var maxWriteBytesPerSecond: Double? = nil
+    public var maxDiskIO: DiskIOMetrics? = nil
 }
 public struct GPUMetrics: Identifiable, Sendable {
     public let id: String
@@ -45,6 +63,28 @@ public struct GPUMetrics: Identifiable, Sendable {
     public let memoryUsedBytes: Double?
     public let memoryTotalBytes: Double?
     public let powerWatts: Double?
+    public var packagePowerWatts: Double? = nil
+    public var engines: [String: Double] = [:]
+}
+public struct ZFSPoolMetrics: Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let totalBytes: Double?
+    public let usedBytes: Double?
+    public let readBytesPerSecond: Double?
+    public let writeBytesPerSecond: Double?
+    public let health: String?
+    public let hideUsage: Bool
+    public let hideIO: Bool
+    public let rawCapacity: Bool
+}
+public struct ContainerMetrics: Identifiable, Sendable {
+    public var id: String { name }
+    public let name: String
+    public let cpuPercent: Double?
+    public let memoryBytes: Double?
+    public let networkUploadBytesPerSecond: Double?
+    public let networkDownloadBytesPerSecond: Double?
 }
 
 public struct CPUBreakdown: Sendable {
@@ -69,7 +109,7 @@ public struct DiskIOMetrics: Sendable {
     public let writeAwaitMilliseconds: Double?
     public let weightedIOPercent: Double?
 }
-public enum BatteryChargeState: Int, Sendable {
+public enum BatteryChargeState: Int, Sendable, Equatable, Hashable {
     case unknown = 0, empty, full, charging, discharging, idle
 }
 
@@ -88,6 +128,12 @@ private func pair(_ values: [Double]?, at index: Int) -> Double? {
     guard let values, values.count == 2 else { return nil }
     return nonnegative(values[index])
 }
+func diskIOMetrics(_ values: [Double]?) -> DiskIOMetrics? {
+    guard let values, values.count == 6 else { return nil }
+    return DiskIOMetrics(readTimePercent: nonnegative(values[0]), writeTimePercent: nonnegative(values[1]),
+        utilizationPercent: nonnegative(values[2]), readAwaitMilliseconds: nonnegative(values[3]),
+        writeAwaitMilliseconds: nonnegative(values[4]), weightedIOPercent: nonnegative(values[5]))
+}
 
 /// Wire keys from Beszel v0.21.0 system.Stats. Legacy rates are MiB/s;
 /// native b and dio pairs take precedence, including an explicit zero.
@@ -103,19 +149,29 @@ struct BeszelStats: Decodable {
     let cpus: [Double]?, cpub: [Double]?, dios: [Double]?, diot: [Double]?, bat: [Double]?
     let ni: [String: [Double]]?
     let f: [String: Double]?, wf: [String: Double]?, bats: [String: Double]?
+    let mz: Double?, cpum: Double?, mm: Double?, drm: Double?, dwm: Double?, nsm: Double?, nrm: Double?
+    let bm: [Double]?, diom: [Double]?, diosm: [Double]?, z: [String: ZFSPool]?
 
     struct Filesystem: Decodable {
         let d: Double?, du: Double?, r: Double?, w: Double?, rb: Double?, wb: Double?
+        let tr: Double?, tw: Double?, rm: Double?, wm: Double?, rbm: Double?, wbm: Double?
+        let dios: [Double]?, diosm: [Double]?
     }
     struct GPU: Decodable {
         let n: String?, u: Double?, mu: Double?, mt: Double?, p: Double?
+        let e: [String: Double]?, pp: Double?
+    }
+    struct ZFSPool: Decodable {
+        let n: String?, hu: Bool?, hi: Bool?, raw: Bool?
+        let d: Double?, du: Double?, rb: Double?, wb: Double?, h: String?
     }
 
     var metrics: HostMetrics {
         let gib = 1_073_741_824.0, mib = 1_048_576.0
         var result = HostMetrics(
             memoryTotalBytes: scaled(m, by: gib), memoryUsedBytes: scaled(mu, by: gib),
-            memoryCacheBytes: scaled(mb, by: gib), swapTotalBytes: scaled(s, by: gib),
+            memoryCacheBytes: scaled(mb, by: gib), memoryARCBytes: scaled(mz, by: gib),
+            swapTotalBytes: scaled(s, by: gib),
             swapUsedBytes: scaled(su, by: gib), diskTotalBytes: scaled(d, by: gib),
             diskUsedBytes: scaled(du, by: gib), diskPercent: nonnegative(dp),
             networkUploadBytesPerSecond: pair(b, at: 0) ?? scaled(ns, by: mib),
@@ -125,14 +181,28 @@ struct BeszelStats: Decodable {
             loadAverage: validLoadAverage(la),
             temperaturesCelsius: (t ?? [:]).filter { $0.value.isFinite },
             filesystems: (efs ?? [:]).sorted { $0.key < $1.key }.map { key, fs in
-                FilesystemMetrics(id: key, totalBytes: scaled(fs.d, by: gib), usedBytes: scaled(fs.du, by: gib),
+                var item = FilesystemMetrics(id: key, totalBytes: scaled(fs.d, by: gib), usedBytes: scaled(fs.du, by: gib),
                     readBytesPerSecond: nonnegative(fs.rb) ?? scaled(fs.r, by: mib),
                     writeBytesPerSecond: nonnegative(fs.wb) ?? scaled(fs.w, by: mib))
+                item.totalReadBytes = nonnegative(fs.tr)
+                item.totalWriteBytes = nonnegative(fs.tw)
+                item.diskIO = diskIOMetrics(fs.dios)
+                item.maxReadBytesPerSecond = nonnegative(fs.rbm) ?? scaled(fs.rm, by: mib)
+                item.maxWriteBytesPerSecond = nonnegative(fs.wbm) ?? scaled(fs.wm, by: mib)
+                item.maxDiskIO = diskIOMetrics(fs.diosm)
+                return item
             },
             gpus: (g ?? [:]).sorted { $0.key < $1.key }.map { key, gpu in
-                GPUMetrics(id: key, name: gpu.n ?? key, usagePercent: nonnegative(gpu.u),
+                var engines: [String: Double] = [:]
+                for (name, value) in gpu.e ?? [:] {
+                    if let value = nonnegative(value) { engines[name] = value }
+                }
+                var item = GPUMetrics(id: key, name: gpu.n ?? key, usagePercent: nonnegative(gpu.u),
                     memoryUsedBytes: scaled(gpu.mu, by: mib), memoryTotalBytes: scaled(gpu.mt, by: mib),
                     powerWatts: nonnegative(gpu.p))
+                item.packagePowerWatts = nonnegative(gpu.pp)
+                item.engines = engines
+                return item
             })
         result.cpuCoreUsagePercent = cpus.map { $0.map { nonnegative($0) } }
         if let cpub, cpub.count == 5 {
@@ -144,10 +214,22 @@ struct BeszelStats: Decodable {
             return NetworkInterfaceMetrics(id: key, uploadBytesPerSecond: nonnegative(values[0]),
                 downloadBytesPerSecond: nonnegative(values[1]), totalUploadBytes: nonnegative(values[2]), totalDownloadBytes: nonnegative(values[3]))
         }
-        if let dios, dios.count == 6 {
-            result.diskIO = DiskIOMetrics(readTimePercent: nonnegative(dios[0]), writeTimePercent: nonnegative(dios[1]),
-                utilizationPercent: nonnegative(dios[2]), readAwaitMilliseconds: nonnegative(dios[3]),
-                writeAwaitMilliseconds: nonnegative(dios[4]), weightedIOPercent: nonnegative(dios[5]))
+        result.diskIO = diskIOMetrics(dios)
+        result.maxDiskIO = diskIOMetrics(diosm)
+        result.maxCPUPercent = nonnegative(cpum)
+        result.maxMemoryUsedBytes = scaled(mm, by: gib)
+        result.maxNetworkUploadBytesPerSecond = pair(bm, at: 0) ?? scaled(nsm, by: mib)
+        result.maxNetworkDownloadBytesPerSecond = pair(bm, at: 1) ?? scaled(nrm, by: mib)
+        result.maxDiskReadBytesPerSecond = pair(diom, at: 0) ?? scaled(drm, by: mib)
+        result.maxDiskWriteBytesPerSecond = pair(diom, at: 1) ?? scaled(dwm, by: mib)
+        result.zfsPools = (z ?? [:]).sorted { $0.key < $1.key }.map { key, pool in
+            let name = pool.n?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let health = pool.h?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return ZFSPoolMetrics(id: key, name: name.isEmpty ? key : name,
+                totalBytes: scaled(pool.d, by: gib), usedBytes: scaled(pool.du, by: gib),
+                readBytesPerSecond: nonnegative(pool.rb), writeBytesPerSecond: nonnegative(pool.wb),
+                health: health.isEmpty ? nil : health, hideUsage: pool.hu ?? false, hideIO: pool.hi ?? false,
+                rawCapacity: pool.raw ?? false)
         }
         result.diskTotalReadBytes = pair(diot, at: 0)
         result.diskTotalWriteBytes = pair(diot, at: 1)
@@ -162,4 +244,22 @@ struct BeszelStats: Decodable {
         }
         return result
     }
+}
+struct ContainerStatsRecord: Decodable {
+    let created: String?
+    let stats: [BeszelContainerStats]?
+}
+struct BeszelContainerStats: Decodable {
+    let n: String?, c: Double?, m: Double?, ns: Double?, nr: Double?, b: [Double]?
+    var metrics: ContainerMetrics? {
+        guard let name = n?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        let mib = 1_048_576.0
+        return ContainerMetrics(name: name, cpuPercent: nonnegative(c),
+            memoryBytes: scaled(m, by: mib),
+            networkUploadBytesPerSecond: pair(b, at: 0) ?? scaled(ns, by: mib),
+            networkDownloadBytesPerSecond: pair(b, at: 1) ?? scaled(nr, by: mib))
+    }
+}
+func containerMetrics(from records: [BeszelContainerStats]) -> [ContainerMetrics] {
+    records.compactMap(\.metrics).sorted { $0.name < $1.name }
 }

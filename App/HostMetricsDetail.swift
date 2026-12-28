@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 enum HostMetricSection: String, CaseIterable, Identifiable {
-    case cpu, memory, swap, storage, network, interfaces, diskIO, load, temperatures, filesystems, gpu, battery, fans, wifi, system
+    case cpu, memory, swap, storage, network, interfaces, diskIO, load, temperatures, filesystems, gpu, battery, fans, wifi, containers, system
     var id: String { rawValue }
     var title: String { localizedTitle(locale: .autoupdatingCurrent) }
     func localizedTitle(locale: Locale) -> String {
@@ -21,6 +21,7 @@ enum HostMetricSection: String, CaseIterable, Identifiable {
         case .temperatures: String(localized: "Temperatures", locale: locale)
         case .filesystems: String(localized: "Filesystems", locale: locale)
         case .gpu: String(localized: "Graphics", locale: locale)
+        case .containers: String(localized: "Containers", locale: locale)
         case .system: String(localized: "System", locale: locale)
         }
     }
@@ -40,6 +41,7 @@ enum HostMetricSection: String, CaseIterable, Identifiable {
         case .battery: "battery.100percent"
         case .fans: "fan"
         case .wifi: "wifi"
+        case .containers: "shippingbox"
         case .system: "info.circle"
         }
     }
@@ -242,7 +244,7 @@ struct HostMetricsDetail: View {
                     Text("Reported range: \(number(minimum, unit: metric.unit)) to \(number(maximum, unit: metric.unit)), across \(points.count) samples.")
                         .font(.callout).accessibilityIdentifier("detail-chart-summary")
                 }
-                Text(loader.shown == .hour ? "Gaps mean the value was not reported. History covers the latest loaded one-minute samples."
+                Text(!loader.shown.isAveraged ? "Gaps mean the value was not reported. History covers the latest loaded one-minute samples."
                      : "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -256,6 +258,7 @@ struct HostMetricsDetail: View {
     }
     @ViewBuilder private func sectionContent(_ section: HostMetricSection) -> some View {
         let metrics = host.metrics
+        let summary = host.infoSummary
         switch section {
         case .cpu:
             valueRow("User", number(metrics?.cpuBreakdown?.userPercent, unit: "%"))
@@ -279,8 +282,8 @@ struct HostMetricsDetail: View {
                 }
             }
         case .battery:
-            valueRow("Charge", number(metrics?.batteryPercent, unit: "%"))
-            valueRow("State", batteryState(metrics?.batteryState))
+            valueRow("Charge", number(metrics?.batteryPercent ?? summary?.batteryPercent, unit: "%"))
+            valueRow("State", batteryState(metrics?.batteryState ?? summary?.batteryState))
             ForEach((metrics?.batteriesPercent ?? [:]).keys.sorted(), id: \.self) { key in
                 valueRow(Text(verbatim: key), number(metrics?.batteriesPercent[key], unit: "%"))
             }
@@ -290,22 +293,57 @@ struct HostMetricsDetail: View {
             ForEach(fans.keys.sorted(), id: \.self) { key in valueRow(Text(verbatim: key), number(fans[key], unit: "RPM")) }
         case .wifi:
             let signals = metrics?.wifiSignalDBm ?? [:]
-            if signals.isEmpty { unavailable(String(localized: "Wi-Fi signal", locale: locale)) }
-            ForEach(signals.keys.sorted(), id: \.self) { key in valueRow(Text(verbatim: key), number(signals[key], unit: "dBm")) }
+            let wifi = summary?.wifi ?? [:]
+            if signals.isEmpty && wifi.isEmpty { unavailable(String(localized: "Wi-Fi signal", locale: locale)) }
+            ForEach(signals.keys.sorted(), id: \.self) { key in
+                let signal = number(signals[key], unit: "dBm")
+                let ssid = wifi[key]?.ssid
+                let detail = ssid.map { "\($0) · \(signal)" } ?? signal
+                valueRow(Text(verbatim: key), detail)
+            }
+            if signals.isEmpty {
+                ForEach(wifi.keys.sorted(), id: \.self) { key in
+                    let detail = [wifi[key]?.ssid, wifi[key]?.signalDBm.map { number($0, unit: "dBm") }].compactMap { $0 }.joined(separator: " · ")
+                    valueRow(Text(verbatim: key), detail)
+                }
+            }
         case .memory:
             valueRow("Used", bytes(metrics?.memoryUsedBytes)); valueRow("Total", bytes(metrics?.memoryTotalBytes)); valueRow("Cache / buffers", bytes(metrics?.memoryCacheBytes))
+            if let arc = metrics?.memoryARCBytes { valueRow("ZFS ARC", bytes(arc)) }
         case .swap:
             valueRow("Used", bytes(metrics?.swapUsedBytes)); valueRow("Total", bytes(metrics?.swapTotalBytes))
         case .storage:
             valueRow("Used", bytes(metrics?.diskUsedBytes)); valueRow("Total", bytes(metrics?.diskTotalBytes)); valueRow("Utilization", number(metrics?.diskPercent, unit: "%"))
+            if let root = summary?.rootDiskName { valueRow("Root disk", root) }
+            let extra = summary?.extraFilesystemPercent ?? [:]
+            ForEach(extra.keys.sorted(), id: \.self) { key in valueRow(Text(verbatim: key), number(extra[key], unit: "%")) }
+            let pools = metrics?.zfsPools ?? []
+            if !pools.isEmpty {
+                Text("Storage pools").font(.headline)
+                ForEach(pools) { pool in
+                    Text(verbatim: pool.name).font(.subheadline)
+                    valueRow("Used / total", "\(bytes(pool.usedBytes)) / \(bytes(pool.totalBytes))")
+                    valueRow("Read", rate(pool.readBytesPerSecond)); valueRow("Write", rate(pool.writeBytesPerSecond))
+                    if let health = pool.health { valueRow("Health", health) }
+                }
+            }
         case .network:
             valueRow("Upload", rate(metrics?.networkUploadBytesPerSecond)); valueRow("Download", rate(metrics?.networkDownloadBytesPerSecond))
         case .diskIO:
             valueRow("Read", rate(metrics?.diskReadBytesPerSecond)); valueRow("Write", rate(metrics?.diskWriteBytesPerSecond))
             valueRow("Utilization", number(metrics?.diskIO?.utilizationPercent, unit: "%"))
+            valueRow("Read time", number(metrics?.diskIO?.readTimePercent, unit: "%"))
+            valueRow("Write time", number(metrics?.diskIO?.writeTimePercent, unit: "%"))
             valueRow("Read latency", number(metrics?.diskIO?.readAwaitMilliseconds, unit: "ms"))
             valueRow("Write latency", number(metrics?.diskIO?.writeAwaitMilliseconds, unit: "ms"))
+            if let weighted = metrics?.diskIO?.weightedIOPercent { valueRow("Weighted I/O", number(weighted, unit: "%")) }
             valueRow("Total read", bytes(metrics?.diskTotalReadBytes)); valueRow("Total written", bytes(metrics?.diskTotalWriteBytes))
+            if let peak = metrics?.maxDiskIO {
+                valueRow("Utilization peak", number(peak.utilizationPercent, unit: "%"))
+                valueRow("Read latency peak", number(peak.readAwaitMilliseconds, unit: "ms"))
+                valueRow("Write latency peak", number(peak.writeAwaitMilliseconds, unit: "ms"))
+                if let weighted = peak.weightedIOPercent { valueRow("Weighted I/O peak", number(weighted, unit: "%")) }
+            }
         case .load:
             let values = metrics?.loadAverage ?? host.loadAverage
             ForEach(Self.loadAverageWindows) { window in
@@ -313,7 +351,10 @@ struct HostMetricsDetail: View {
             }
         case .temperatures:
             let temperatures = metrics?.temperaturesCelsius ?? [:]
-            if temperatures.isEmpty { unavailable(String(localized: "Temperature sensors", locale: locale)) }
+            if temperatures.isEmpty {
+                if let temperature = summary?.dashboardTemperatureCelsius { valueRow("Dashboard temperature", number(temperature, unit: "°C")) }
+                else { unavailable(String(localized: "Temperature sensors", locale: locale)) }
+            }
             ForEach(temperatures.keys.sorted(), id: \.self) { key in valueRow(Text(verbatim: key), number(temperatures[key], unit: "°C")) }
         case .filesystems:
             let filesystems = metrics?.filesystems ?? []
@@ -322,19 +363,62 @@ struct HostMetricsDetail: View {
                 Text(filesystem.id).font(.headline)
                 valueRow("Used / total", "\(bytes(filesystem.usedBytes)) / \(bytes(filesystem.totalBytes))")
                 valueRow("Read", rate(filesystem.readBytesPerSecond)); valueRow("Write", rate(filesystem.writeBytesPerSecond))
+                if let totalRead = filesystem.totalReadBytes { valueRow("Total read", bytes(totalRead)) }
+                if let totalWrite = filesystem.totalWriteBytes { valueRow("Total written", bytes(totalWrite)) }
+                if let io = filesystem.diskIO {
+                    valueRow("I/O utilization", number(io.utilizationPercent, unit: "%"))
+                    valueRow("Read latency", number(io.readAwaitMilliseconds, unit: "ms"))
+                    valueRow("Write latency", number(io.writeAwaitMilliseconds, unit: "ms"))
+                }
+                if let maxRead = filesystem.maxReadBytesPerSecond { valueRow("Read peak", rate(maxRead)) }
+                if let maxWrite = filesystem.maxWriteBytesPerSecond { valueRow("Write peak", rate(maxWrite)) }
+                if let maxIO = filesystem.maxDiskIO {
+                    valueRow("Utilization peak", number(maxIO.utilizationPercent, unit: "%"))
+                    valueRow("Read latency peak", number(maxIO.readAwaitMilliseconds, unit: "ms"))
+                    valueRow("Write latency peak", number(maxIO.writeAwaitMilliseconds, unit: "ms"))
+                }
             }
         case .gpu:
             let gpus = metrics?.gpus ?? []
-            if gpus.isEmpty { unavailable(String(localized: "Graphics metrics", locale: locale)) }
+            if gpus.isEmpty {
+                if let gpuPercent = summary?.gpuPercent { valueRow("Utilization", number(gpuPercent, unit: "%")) }
+                else { unavailable(String(localized: "Graphics metrics", locale: locale)) }
+            }
             ForEach(gpus) { gpu in
                 Text(gpu.name).font(.headline)
                 valueRow("Utilization", number(gpu.usagePercent, unit: "%"))
                 valueRow("Memory used / total", "\(bytes(gpu.memoryUsedBytes)) / \(bytes(gpu.memoryTotalBytes))")
                 valueRow("Power", number(gpu.powerWatts, unit: "W"))
+                if let packagePower = gpu.packagePowerWatts { valueRow("Package power", number(packagePower, unit: "W")) }
+                ForEach(gpu.engines.keys.sorted(), id: \.self) { engine in
+                    valueRow(Text(verbatim: engine), number(gpu.engines[engine], unit: "%"))
+                }
+            }
+        case .containers:
+            let containers = metrics?.containers ?? []
+            if containers.isEmpty { unavailable(String(localized: "Containers", locale: locale)) }
+            ForEach(Array(containers.enumerated()), id: \.offset) { _, container in
+                Text(verbatim: container.name).font(.headline)
+                valueRow("CPU", number(container.cpuPercent, unit: "%"))
+                valueRow("Memory", bytes(container.memoryBytes))
+                valueRow("Upload", rate(container.networkUploadBytesPerSecond))
+                valueRow("Download", rate(container.networkDownloadBytesPerSecond))
             }
         case .system:
             valueRow("Agent version", host.agentVersion ?? String(localized: "Not reported", locale: locale))
             valueRow("Uptime", MetricFormatting.uptime(host.uptimeSeconds, locale: locale))
+            if let total = summary?.serviceTotal {
+                if let failed = summary?.serviceFailed {
+                    valueRow("Services", String(localized: "\(failed) failing of \(total)", locale: locale))
+                } else { valueRow("Services", String(localized: "\(total) services reported", locale: locale)) }
+            } else if let failed = summary?.serviceFailed {
+                valueRow("Failed services", number(Double(failed)))
+            } else { valueRow("Services", String(localized: "Not reported", locale: locale)) }
+            if let updates = summary?.packageUpdatesTotal {
+                if let security = summary?.packageUpdatesSecurity {
+                    valueRow("Package updates", String(localized: "\(updates) total, \(security) security", locale: locale))
+                } else { valueRow("Package updates", String(localized: "\(updates) total", locale: locale)) }
+            } else { valueRow("Package updates", String(localized: "Not reported", locale: locale)) }
         }
     }
     private func batteryState(_ state: BatteryChargeState?) -> String {
@@ -411,6 +495,7 @@ struct HostMetricsDetail: View {
     }
     private func rangeTitle(_ range: HostHistoryRange) -> String {
         switch range {
+        case .minute: String(localized: "1 minute", locale: locale)
         case .hour: String(localized: "1 hour", locale: locale)
         case .halfDay: String(localized: "12 hours", locale: locale)
         case .day: String(localized: "24 hours", locale: locale)
@@ -420,6 +505,7 @@ struct HostMetricsDetail: View {
     }
     private func shortRangeTitle(_ range: HostHistoryRange) -> String {
         switch range {
+        case .minute: String(localized: "1m", locale: locale)
         case .hour: String(localized: "1h", locale: locale)
         case .halfDay: String(localized: "12h", locale: locale)
         case .day: String(localized: "24h", locale: locale)

@@ -91,6 +91,13 @@ final class DemoShowcaseTests: XCTestCase {
                 XCTAssertNotNil(m.diskIO?.utilizationPercent)
                 XCTAssertNotNil(m.diskReadBytesPerSecond)
                 XCTAssertNotNil(m.diskWriteBytesPerSecond)
+                XCTAssertNotNil(m.memoryARCBytes)
+                XCTAssertNotNil(m.filesystems.first?.totalReadBytes)
+                XCTAssertNotNil(m.filesystems.first?.diskIO)
+                XCTAssertNotNil(m.gpus.first?.packagePowerWatts)
+                XCTAssertFalse(try XCTUnwrap(m.gpus.first).engines.isEmpty)
+                XCTAssertFalse(m.zfsPools.isEmpty)
+                XCTAssertFalse(m.containers.isEmpty)
                 XCTAssertEqual(m.loadAverage?.count, 3)
                 XCTAssertFalse(m.temperaturesCelsius.isEmpty)
                 XCTAssertFalse(m.filesystems.isEmpty)
@@ -109,6 +116,12 @@ final class DemoShowcaseTests: XCTestCase {
             }
             let m = try XCTUnwrap(host.metrics)
             XCTAssertEqual(host.disk, m.diskPercent)
+            let summary = try XCTUnwrap(host.infoSummary)
+            XCTAssertEqual(summary.rootDiskName, host.id == "demo-server" ? "/dev/root" : "disk0s2")
+            XCTAssertFalse(summary.isEmpty)
+            XCTAssertEqual(summary.serviceTotal, 148)
+            XCTAssertEqual(summary.packageUpdatesSecurity, 1)
+            XCTAssertEqual(summary.wifi["Wi-Fi standby"]?.ssid, "Studio")
             XCTAssertEqual(try XCTUnwrap(host.bytesPerSecond), try XCTUnwrap(m.networkUploadBytesPerSecond) + XCTUnwrap(m.networkDownloadBytesPerSecond))
         }
     }

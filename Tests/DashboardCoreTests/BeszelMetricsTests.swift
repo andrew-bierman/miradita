@@ -69,6 +69,130 @@ final class BeszelMetricsTests: XCTestCase {
         XCTAssertNil(value.gpus[1].memoryUsedBytes)
         XCTAssertEqual(value.gpus[0].usagePercent, 0)
     }
+    func testPeaksArcPoolsFilesystemIOAndGPUDetailsDecodeWithUnits() throws {
+        let gib = 1_073_741_824.0, mib = 1_048_576.0
+        let value = try metrics(#"""
+        {
+          "mz": 2, "cpum": 88.5, "mm": 12, "bm": [1048576, 2097152], "nsm": 7, "nrm": 8,
+          "diom": [4096, 8192], "drm": 7, "dwm": 8, "diosm": [1, 2, 3, 4, 5, 600],
+          "efs": {"data": {"d": 100, "du": 25, "rb": 10, "wb": 20, "tr": 1073741824, "tw": 2147483648,
+            "rm": 50, "wm": 60, "rbm": 3145728, "wbm": 4194304,
+            "dios": [1.5, 2.5, 3.5, 4.5, 5.5, 650], "diosm": [6, 7, 8, 9, 10, 700]}},
+          "g": {"gpu0": {"n": "RTX", "u": 10, "mu": 512, "mt": 2048, "p": 100, "pp": 120,
+            "e": {"3D": 25.5, "Compute": 0, "invalid": -2}}},
+          "z": {
+            "tank": {"n": "tank", "hu": false, "hi": false, "raw": true, "d": 1000, "du": 250, "rb": 123, "wb": 456, "h": "ONLINE"},
+            "secret": {"n": " ", "hu": true, "hi": true, "raw": false, "d": -1, "du": -1, "rb": -1, "wb": -1, "h": ""}
+          }
+        }
+        """#)
+        XCTAssertEqual(value.memoryARCBytes, 2 * gib)
+        XCTAssertEqual(value.maxCPUPercent, 88.5)
+        XCTAssertEqual(value.maxMemoryUsedBytes, 12 * gib)
+        XCTAssertEqual(value.maxNetworkUploadBytesPerSecond, 1_048_576)
+        XCTAssertEqual(value.maxNetworkDownloadBytesPerSecond, 2_097_152)
+        XCTAssertEqual(value.maxDiskReadBytesPerSecond, 4_096)
+        XCTAssertEqual(value.maxDiskWriteBytesPerSecond, 8_192)
+        XCTAssertEqual(value.maxDiskIO?.readTimePercent, 1)
+        XCTAssertEqual(value.maxDiskIO?.utilizationPercent, 3)
+        XCTAssertEqual(value.maxDiskIO?.weightedIOPercent, 600)
+
+        let fs = try XCTUnwrap(value.filesystems.first)
+        XCTAssertEqual(fs.totalReadBytes, gib)
+        XCTAssertEqual(fs.totalWriteBytes, 2 * gib)
+        XCTAssertEqual(fs.diskIO?.readTimePercent, 1.5)
+        XCTAssertEqual(fs.diskIO?.weightedIOPercent, 650)
+        XCTAssertEqual(fs.maxReadBytesPerSecond, 3 * mib, "Native byte rate wins over legacy MiB rate")
+        XCTAssertEqual(fs.maxWriteBytesPerSecond, 4 * mib)
+        XCTAssertEqual(fs.maxDiskIO?.utilizationPercent, 8)
+        XCTAssertEqual(fs.maxDiskIO?.weightedIOPercent, 700)
+
+        let gpu = try XCTUnwrap(value.gpus.first)
+        XCTAssertEqual(gpu.packagePowerWatts, 120)
+        XCTAssertEqual(gpu.engines, ["3D": 25.5, "Compute": 0])
+
+        XCTAssertEqual(value.zfsPools.map(\.id), ["secret", "tank"])
+        let secret = value.zfsPools[0], pool = value.zfsPools[1]
+        XCTAssertEqual(secret.name, "secret", "Blank pool names fall back to their stable key")
+        XCTAssertNil(secret.totalBytes); XCTAssertNil(secret.usedBytes)
+        XCTAssertNil(secret.readBytesPerSecond); XCTAssertNil(secret.writeBytesPerSecond)
+        XCTAssertNil(secret.health)
+        XCTAssertTrue(secret.hideUsage); XCTAssertTrue(secret.hideIO)
+        XCTAssertEqual(pool.name, "tank")
+        XCTAssertEqual(pool.totalBytes, 1000 * gib)
+        XCTAssertEqual(pool.usedBytes, 250 * gib)
+        XCTAssertEqual(pool.readBytesPerSecond, 123)
+        XCTAssertEqual(pool.writeBytesPerSecond, 456)
+        XCTAssertEqual(pool.health, "ONLINE")
+        XCTAssertTrue(pool.rawCapacity)
+        XCTAssertFalse(pool.hideUsage); XCTAssertFalse(pool.hideIO)
+    }
+    func testPeakLegacyFallbacksAndMalformedValuesStayUnavailable() throws {
+        let mib = 1_048_576.0
+        let value = try metrics(#"{"cpum": -2, "mm": -1, "bm": [1], "nsm": 4, "nrm": 5, "diom": [1, 2, 3], "drm": 2, "dwm": 3, "diosm": [1, 2], "efs": {"data": {"rbm": -1, "rm": 4}}}"#)
+        XCTAssertNil(value.maxCPUPercent)
+        XCTAssertNil(value.maxMemoryUsedBytes)
+        XCTAssertEqual(value.maxNetworkUploadBytesPerSecond, 4 * mib)
+        XCTAssertEqual(value.maxNetworkDownloadBytesPerSecond, 5 * mib)
+        XCTAssertEqual(value.maxDiskReadBytesPerSecond, 2 * mib, "A short native pair must fall back to the legacy rate")
+        XCTAssertEqual(value.maxDiskWriteBytesPerSecond, 3 * mib)
+        let noLegacy = try metrics(#"{"diom": [1, 2, 3]}"#)
+        XCTAssertNil(noLegacy.maxDiskReadBytesPerSecond)
+        XCTAssertNil(noLegacy.maxDiskWriteBytesPerSecond)
+        XCTAssertNil(value.maxDiskIO)
+        let fs = try XCTUnwrap(value.filesystems.first)
+        XCTAssertEqual(fs.maxReadBytesPerSecond, 4 * mib)
+        XCTAssertNil(fs.maxDiskIO)
+    }
+    func testContainerRecordsUseMegabyteUnitsAndNativeBandwidthPrecedence() throws {
+        let json = #"""
+        {"created":"2027-01-15 08:00:00.000Z","stats":[
+          {"n":"web","c":12.5,"m":256,"b":[1048576,2097152],"ns":9,"nr":9},
+          {"n":"db","c":0,"m":512,"ns":1,"nr":2},
+          {"n":"  "},{"c":1},{"n":"negative","m":-1,"c":-2,"ns":-3,"nr":-4}
+        ]}
+        """#
+        let record = try JSONDecoder().decode(ContainerStatsRecord.self, from: Data(json.utf8))
+        let containers = containerMetrics(from: try XCTUnwrap(record.stats))
+        XCTAssertEqual(containers.map(\.name), ["db", "negative", "web"])
+        let db = containers[0], negative = containers[1], web = containers[2]
+        XCTAssertEqual(db.cpuPercent, 0)
+        XCTAssertEqual(db.memoryBytes, 512 * 1_048_576)
+        XCTAssertEqual(db.networkUploadBytesPerSecond, 1 * 1_048_576)
+        XCTAssertEqual(db.networkDownloadBytesPerSecond, 2 * 1_048_576)
+        XCTAssertEqual(web.cpuPercent, 12.5)
+        XCTAssertEqual(web.memoryBytes, 256 * 1_048_576)
+        XCTAssertEqual(web.networkUploadBytesPerSecond, 1_048_576)
+        XCTAssertEqual(web.networkDownloadBytesPerSecond, 2_097_152)
+        XCTAssertNil(negative.cpuPercent); XCTAssertNil(negative.memoryBytes)
+        XCTAssertNil(negative.networkUploadBytesPerSecond); XCTAssertNil(negative.networkDownloadBytesPerSecond)
+    }
+    func testInfoSummaryReportsOnlyPresentCapabilitiesAndOmitsEmptySummaries() throws {
+        let json = #"""
+        {"g":37.5,"dt":41.2,"rdn":" /dev/root ","efs":{"data":20,"bad":-1},
+         "sv":[12,2],"pu":[5,1],"bat":[87,3],
+         "wf":{"wlan0":{"s":"Home","r":-52},"empty":{"s":" ","r":null},"signal":{"s":"","r":-70}}}
+        """#
+        let info = try JSONDecoder().decode(SystemInfo.self, from: Data(json.utf8))
+        let summary = info.summary
+        XCTAssertFalse(summary.isEmpty)
+        XCTAssertEqual(summary.gpuPercent, 37.5)
+        XCTAssertEqual(summary.dashboardTemperatureCelsius, 41.2)
+        XCTAssertEqual(summary.rootDiskName, "/dev/root")
+        XCTAssertEqual(summary.extraFilesystemPercent, ["data": 20])
+        XCTAssertEqual(summary.serviceTotal, 12); XCTAssertEqual(summary.serviceFailed, 2)
+        XCTAssertEqual(summary.packageUpdatesTotal, 5); XCTAssertEqual(summary.packageUpdatesSecurity, 1)
+        XCTAssertEqual(summary.batteryPercent, 87); XCTAssertEqual(summary.batteryState, .charging)
+        XCTAssertEqual(summary.wifi["wlan0"], HostWiFiSummary(ssid: "Home", signalDBm: -52))
+        XCTAssertEqual(summary.wifi["signal"], HostWiFiSummary(ssid: nil, signalDBm: -70))
+        XCTAssertNil(summary.wifi["empty"])
+        let empty = try JSONDecoder().decode(SystemInfo.self, from: Data(#"{"g":-1,"rdn":" ","efs":{"bad":-1},"sv":[],"pu":[],"bat":[-1,9],"wf":{"none":{"s":"","r":null}}}"#.utf8)).summary
+        XCTAssertTrue(empty.isEmpty)
+        let negative = try JSONDecoder().decode(SystemInfo.self, from: Data(#"{"sv":[-1,2],"pu":[3,-1]}"#.utf8)).summary
+        XCTAssertNil(negative.serviceTotal); XCTAssertNil(negative.serviceFailed)
+        XCTAssertEqual(negative.packageUpdatesTotal, 3); XCTAssertNil(negative.packageUpdatesSecurity)
+        XCTAssertEqual(try JSONDecoder().decode(SystemInfo.self, from: Data(#"{"cpu":42,"mp":50}"#.utf8)).summary.isEmpty, true)
+    }
     func testFixtureExtendedHistoryIsDatedAndRepeatable() async throws {
         let provider = FixtureProvider()
         let first = try await provider.fetch()
