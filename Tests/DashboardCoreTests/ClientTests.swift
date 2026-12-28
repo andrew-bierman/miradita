@@ -85,6 +85,36 @@ final class ClientTests: XCTestCase {
         let hosts = try await client.fetch()
         XCTAssertEqual(hosts.count, 2)
     }
+    func testExplicitHTTPDNSAndIPRootsSignInThenFetchHostsAndHistory() async throws {
+        let systems = try fixture("systems"), history = try fixture("history")
+        for (origin, host) in [
+            ("http://hub.example.ts.net:8090/", "hub.example.ts.net"),
+            ("http://100.64.0.10:8090/", "100.64.0.10")
+        ] {
+            StubProtocol.state.set { request in
+                XCTAssertEqual(request.url?.scheme, "http")
+                XCTAssertEqual(request.url?.host, host)
+                XCTAssertEqual(request.url?.port, 8090)
+                if request.httpMethod == "POST" {
+                    XCTAssertEqual(request.url?.path, "/api/collections/users/auth-with-password")
+                    return (200, Data(#"{"token":"http-root-token"}"#.utf8))
+                }
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "http-root-token")
+                if request.url!.path.contains("system_stats") {
+                    let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+                    XCTAssertEqual(query.first { $0.name == "perPage" }?.value, "60")
+                    return (200, history)
+                }
+                XCTAssertEqual(request.url?.path, "/api/collections/systems/records")
+                return (200, systems)
+            }
+            let client = makeClient(server: try ServerAddress(origin))
+            try await client.signIn(email: "fixture@example.invalid", password: "fixture-only")
+            let hosts = try await client.fetch()
+            XCTAssertEqual(hosts.count, 2, origin)
+            XCTAssertFalse(hosts.contains { $0.history.isEmpty }, origin)
+        }
+    }
     func testAuthenticationDoesNotCrossServerInstances() async throws {
         let first = makeClient(server: try ServerAddress("https://first.example.invalid"))
         let second = makeClient(server: try ServerAddress("https://second.example.invalid"))
@@ -376,7 +406,37 @@ final class ClientTests: XCTestCase {
     func testTimeoutIsActionable() async {
         StubProtocol.state.set { _ in throw URLError(.timedOut) }
         do { try await makeClient().signIn(email: "x", password: "x"); XCTFail("Expected timeout") }
-        catch { XCTAssertEqual(error as? DashboardError, .transport(URLError.timedOut.rawValue)) }
+        catch {
+            XCTAssertEqual(error as? DashboardError, .transport(URLError.timedOut.rawValue))
+            XCTAssertTrue(error.localizedDescription.contains("did not respond in time"))
+            XCTAssertTrue(error.localizedDescription.contains("Network -1001"))
+        }
+    }
+    func testDNSConnectionAndTLSFailuresExplainTheNextStepWithoutLeakingDetails() async {
+        for (code, expected) in [
+            (URLError.cannotFindHost, "Could not find that server (Network -1003)."),
+            (URLError.dnsLookupFailed, "Could not find that server (Network -1006)."),
+            (URLError.cannotConnectToHost, "Could not connect to that server (Network -1004)."),
+            (URLError.secureConnectionFailed, "Could not establish a secure connection (Network -1200)."),
+            (URLError.serverCertificateUntrusted, "Could not establish a secure connection (Network -1202)."),
+            (URLError.notConnectedToInternet, "Could not reach the server (Network -1009).")
+        ] {
+            let message = DashboardError.transport(code.rawValue).localizedDescription
+            XCTAssertTrue(message.contains(expected), message)
+            XCTAssertTrue(message.contains("Check"), message)
+        }
+        StubProtocol.state.set { _ in throw URLError(.cannotFindHost, userInfo: [NSLocalizedDescriptionKey: "private-secret-response"]) }
+        do { try await makeClient().signIn(email: "x", password: "x"); XCTFail("Expected DNS failure") }
+        catch {
+            XCTAssertEqual(error as? DashboardError, .transport(URLError.cannotFindHost.rawValue))
+            XCTAssertTrue(error.localizedDescription.contains("Could not find that server"))
+            XCTAssertFalse(error.localizedDescription.contains("private-secret-response"))
+        }
+    }
+    func testCancelledRequestRemainsCancellation() async {
+        StubProtocol.state.set { _ in throw URLError(.cancelled) }
+        do { try await makeClient().signIn(email: "x", password: "x"); XCTFail("Expected cancellation") }
+        catch { XCTAssertTrue(error is CancellationError) }
     }
     @MainActor func testLateSourceCannotOverwriteNewSource() async throws {
         let slow = SuspendedProvider()

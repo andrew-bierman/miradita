@@ -146,7 +146,11 @@ public protocol SessionTokenStore: Sendable {
                     throw DashboardError.authentication
                 }
                 recoveryError = true
-                self.error = "Saved session could not be verified. Retrying when the server is available."
+                if let failure = error as? DashboardError {
+                    self.error = String(localized: "Saved session could not be verified. \(failure.localizedDescription)")
+                } else {
+                    self.error = "Saved session could not be verified. Retrying when the server is available."
+                }
             }
             let renewed = await next.credential
             let issuedAt = await next.tokenIssuedAt
@@ -158,7 +162,15 @@ public protocol SessionTokenStore: Sendable {
             await candidate?.signOut()
             guard current(operation) else { return }
             canRetryRestore = (error as? KeychainSessionStoreError) == .unavailable
-            self.error = "Could not restore the saved session. Connect to try again."
+            if let failure = error as? DashboardError {
+                if failure == .authentication {
+                    self.error = Self.expiredMessage
+                } else {
+                    self.error = String(localized: "Could not restore the saved session. \(failure.localizedDescription)")
+                }
+            } else {
+                self.error = "Could not restore the saved session. Connect to try again."
+            }
         }
     }
     private static let expiredMessage = "Your saved session expired or was revoked. Connect to sign in again."

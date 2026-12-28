@@ -232,6 +232,33 @@ private final class RequestCounter: @unchecked Sendable {
         await relaunched.restore()
         XCTAssertNil(relaunched.client); XCTAssertNil(try storage.loadSelected())
         XCTAssertEqual(relaunched.ending, .expired)
+        XCTAssertEqual(relaunched.error, "Your saved session expired or was revoked. Connect to sign in again.")
+    }
+    func testRestoreExplainsSelfHostedDNSAndTLSFailuresAndKeepsSavedSession() async throws {
+        success()
+        let storage = SessionMemoryStore()
+        let server = try ServerAddress("http://hub.example.ts.net:8090/")
+        await coordinator(storage).signIn(server: server, email: "fixture", password: "synthetic")
+        XCTAssertEqual(try storage.loadSelected()?.identity.origin.absoluteString, "http://hub.example.ts.net:8090")
+        for (code, expected) in [
+            (URLError.cannotFindHost, "Could not find that server (Network -1003)."),
+            (URLError.secureConnectionFailed, "Could not establish a secure connection (Network -1200).")
+        ] {
+            let rawCode = code.rawValue
+            SessionStub.set { _ in throw URLError(URLError.Code(rawValue: rawCode)) }
+            let relaunched = coordinator(storage)
+            await relaunched.restore()
+            XCTAssertNotNil(relaunched.client)
+            XCTAssertEqual(relaunched.identity?.origin, server.url)
+            XCTAssertTrue(relaunched.error?.contains("Saved session could not be verified. \(expected)") == true)
+            XCTAssertNotNil(try storage.loadSelected())
+        }
+        SessionStub.set { _ in (403, "{}") }
+        let denied = coordinator(storage)
+        await denied.restore()
+        XCTAssertNotNil(denied.client)
+        XCTAssertTrue(denied.error?.contains("Saved session could not be verified. Hub request failed (HTTP 403).") == true)
+        XCTAssertNotNil(try storage.loadSelected())
     }
     /// Answers `auth-refresh` with `status` and a token naming how many renewals there have been.
     private func hub(renewals: RequestCounter, status: Int = 200) {

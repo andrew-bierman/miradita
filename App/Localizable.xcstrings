@@ -5032,6 +5032,126 @@
           }
         }
       }
+    },
+    "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry."
+          }
+        }
+      }
+    },
+    "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network."
+          }
+        }
+      }
+    },
+    "The server did not respond in time (Network %lld). Check this device's network access and retry.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server did not respond in time (Network %lld). Check this device's network access and retry."
+          }
+        }
+      }
+    },
+    "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time."
+          }
+        }
+      }
+    },
+    "Could not reach the server (Network %lld). Check this device's network access and retry.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not reach the server (Network %lld). Check this device's network access and retry."
+          }
+        }
+      }
+    },
+    "Saved session could not be verified. %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved session could not be verified. %@"
+          }
+        }
+      }
+    },
+    "Saved session could not be verified. Retrying when the server is available.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved session could not be verified. Retrying when the server is available."
+          }
+        }
+      }
+    },
+    "Could not restore the saved session. %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not restore the saved session. %@"
+          }
+        }
+      }
+    },
+    "Could not restore the saved session. Connect to try again.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not restore the saved session. Connect to try again."
+          }
+        }
+      }
+    },
+    "Your saved session expired or was revoked. Connect to sign in again.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your saved session expired or was revoked. Connect to sign in again."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

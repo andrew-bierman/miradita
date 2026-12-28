@@ -109,8 +109,22 @@ public enum DashboardError: Error, LocalizedError, Equatable {
         case .transport(let code):
             if code == URLError.appTransportSecurityRequiresSecureConnection.rawValue {
                 String(localized: "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address.")
+            } else if code == URLError.cannotFindHost.rawValue || code == URLError.dnsLookupFailed.rawValue {
+                String(localized: "Could not find that server (Network \(code)). Check the hostname and this device's DNS or Wi-Fi, then retry.")
+            } else if code == URLError.cannotConnectToHost.rawValue {
+                String(localized: "Could not connect to that server (Network \(code)). Check the server address, its port and that this device is on the same network.")
+            } else if code == URLError.timedOut.rawValue {
+                String(localized: "The server did not respond in time (Network \(code)). Check this device's network access and retry.")
+            } else if code == URLError.secureConnectionFailed.rawValue
+                        || code == URLError.serverCertificateHasBadDate.rawValue
+                        || code == URLError.serverCertificateUntrusted.rawValue
+                        || code == URLError.serverCertificateHasUnknownRoot.rawValue
+                        || code == URLError.serverCertificateNotYetValid.rawValue
+                        || code == URLError.clientCertificateRejected.rawValue
+                        || code == URLError.clientCertificateRequired.rawValue {
+                String(localized: "Could not establish a secure connection (Network \(code)). Check the server's HTTPS certificate and this device's date and time.")
             } else {
-                "Could not reach the server (Network \(code)). Check this device's network access and retry."
+                String(localized: "Could not reach the server (Network \(code)). Check this device's network access and retry.")
             }
         case .http(let code): String(localized: "Hub request failed (HTTP \(code)).")
         }
