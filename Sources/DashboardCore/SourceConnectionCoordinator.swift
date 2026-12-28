@@ -103,6 +103,8 @@ import Observation
             guard deployment.matches(expectedGeneration: expectedGeneration) else { throw SourceAuthorizationError.configurationChanged }
             if deployment.apply(data) { return true }
             error = deployment.error
+        } catch is ConfigurationError, is DecodingError {
+            self.error = "Invalid deployment configuration. Check the version, endpoints and field mappings."
         } catch {
             self.error = (error as? UserDefaultsStorageBudgetError)?.localizedDescription
                 ?? (error as? SourceAuthorizationError)?.localizedDescription

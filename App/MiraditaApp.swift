@@ -409,33 +409,54 @@ struct DashboardView: View {
                     }
                 }
                 if let error = configuration.error {
+                    let route = DashboardFailureRoute.storedConfigurationFailureRoute(hasError: true)
                     statusNoticeBanner(
                         message: error,
                         systemImage: "exclamationmark.triangle.fill",
-                        identifier: "dashboard-configuration-error"
-                    )
+                        identifier: "dashboard-configuration-error",
+                        actionTitle: route == .openSettings ? "Open Settings" : nil,
+                        actionIdentifier: "dashboard-configuration-settings"
+                    ) {
+                        showSettings = true
+                    }
                 }
                 if let error = deployment.error {
+                    let route = DashboardFailureRoute.storedConfigurationFailureRoute(hasError: true)
                     statusNoticeBanner(
                         message: error,
                         systemImage: "exclamationmark.triangle.fill",
-                        identifier: "dashboard-deployment-error"
-                    )
+                        identifier: "dashboard-deployment-error",
+                        actionTitle: route == .openSettings ? "Open Settings" : nil,
+                        actionIdentifier: "dashboard-deployment-settings"
+                    ) {
+                        showSettings = true
+                    }
                 }
                 if let previewError {
                     statusNoticeBanner(
                         message: previewError,
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
+                        systemImage: "exclamationmark.triangle.fill",
+                        actionTitle: "Open Settings",
+                        actionIdentifier: "dashboard-preview-settings"
+                    ) {
+                        showSettings = true
+                    }
                 }
                 if hasHostCards, let error = store.error {
+                    let route = DashboardFailureRoute.hostFailureRoute(hasError: true, needsSignIn: store.needsSignIn)
                     statusNoticeBanner(
                         message: error,
                         subtitle: store.hosts.isEmpty ? nil : String(localized: "Showing last known values — connection interrupted", locale: locale),
                         systemImage: "exclamationmark.triangle.fill",
-                        actionTitle: store.needsSignIn ? "Sign in again" : nil
+                        identifier: "dashboard-host-error",
+                        actionTitle: route == .signInAgain ? "Sign in again" : route == .openSettings ? "Connection settings" : nil,
+                        actionIdentifier: route == .signInAgain ? "hosts-sign-in-again" : "hosts-connection-settings"
                     ) {
-                        showConnection = true
+                        if route == .signInAgain {
+                            showConnection = true
+                        } else {
+                            showSettings = true
+                        }
                     }
                 }
                 if hasHostCards && !store.loading && !awaitingRealComputers && store.error == nil && store.hosts.isEmpty {
@@ -1353,6 +1374,10 @@ struct ConnectionView: View {
     let retryRestore: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
+    private enum Field: Hashable {
+        case server, email, password
+    }
+    @FocusState private var focusedField: Field?
     @State private var serverText: String
     @State private var email = ""
     @State private var password = ""
@@ -1388,6 +1413,9 @@ struct ConnectionView: View {
             #endif
             Section {
                 TextField("Beszel server URL", text: $serverText, prompt: serverPrompt)
+                    .focused($focusedField, equals: .server)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .email }
                     .autocorrectionDisabled().disabled(working)
                     #if !os(macOS)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
@@ -1400,6 +1428,9 @@ struct ConnectionView: View {
             }
             Section("Account") {
                 TextField("Email", text: $email)
+                    .focused($focusedField, equals: .email)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .password }
                     .textContentType(.username)
                     #if !os(macOS)
                     .textInputAutocapitalization(.never)
@@ -1408,6 +1439,9 @@ struct ConnectionView: View {
                     .autocorrectionDisabled().disabled(working)
                     .accessibilityLabel("Beszel account email")
                 SecureField("Password", text: $password)
+                    .focused($focusedField, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit { submitConnection() }
                     .textContentType(.password)
                     .disabled(working)
             }
@@ -1491,31 +1525,36 @@ struct ConnectionView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
     }
+    private var canSubmitConnection: Bool { !working && !email.isEmpty && !password.isEmpty }
+    private func submitConnection() {
+        guard canSubmitConnection else { return }
+        working = true
+        error = nil
+        loginTask = Task {
+            defer { password = ""; working = false }
+            do {
+                let address: ServerAddress
+                address = try ServerAddress(serverText)
+                let previousRevision = session.revision
+                await session.signIn(server: address, email: email, password: password, remember: remember)
+                guard !Task.isCancelled else { return }
+                if session.revision != previousRevision, session.client != nil {
+                    connected(address)
+                    closeView()
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = (error as? DashboardError)?.localizedDescription ?? String(localized: "Unable to connect.", locale: locale)
+            }
+        }
+    }
     private var connectButton: some View {
         Button {
-            working = true
-            error = nil
-            loginTask = Task {
-                defer { password = ""; working = false }
-                do {
-                    let address: ServerAddress
-                    address = try ServerAddress(serverText)
-                    let previousRevision = session.revision
-                    await session.signIn(server: address, email: email, password: password, remember: remember)
-                    guard !Task.isCancelled else { return }
-                    if session.revision != previousRevision, session.client != nil {
-                        connected(address)
-                        closeView()
-                    }
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    self.error = (error as? DashboardError)?.localizedDescription ?? String(localized: "Unable to connect.", locale: locale)
-                }
-            }
+            submitConnection()
         } label: {
             EditorBarLabel("Connect", systemImage: "checkmark")
         }
-        .disabled(working || email.isEmpty || password.isEmpty)
+        .disabled(!canSubmitConnection)
         .accessibilityIdentifier("sign-in-submit")
     }
     private var cancelButton: some View {
