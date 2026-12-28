@@ -257,8 +257,8 @@ final class CustomizationPersistenceTests: XCTestCase {
                 sections: [.init(id: "main", title: "My Main", cardIDs: ["native-queue"])]
             )
             var ownership = DashboardLayoutOwnership(baseline: baseline, cardMappings: ["wire-queue": "native-queue"])
-            ownership.title = .set("Personal")
-            ownership.sectionTitles["main"] = "My Main"
+            ownership.overrides.title = .set("Personal")
+            ownership.overrides.sectionTitles["main"] = "My Main"
             ownership.overrides.cards["native-queue"] = .init()
             ownership.overrides.cards["native-queue"]?.title = .set("My Queue")
             ownership.overrides.cards["native-queue"]?.binding = .set(nativeCard.binding)
