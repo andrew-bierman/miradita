@@ -3,24 +3,18 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Ephemeral interaction state: each launch starts in .view.
-enum DashboardViewMode: Equatable {
-    case view
-    case edit
-}
-
 extension View {
     /// Apply to the dashboard root content inside its NavigationStack, never to
     /// the entire stack or to Settings/detail destinations.
     @ViewBuilder
-    func dashboardViewMode(_ mode: Binding<DashboardViewMode>, needsSetup: Bool, openLayout: @escaping () -> Void,
-                           refresh: @escaping () -> Void = {},
+    func dashboardViewMode(_ mode: Binding<DashboardViewMode>, policy: DashboardViewEditPolicy,
+                           openLayout: @escaping () -> Void,
                            openSettings: @escaping () -> Void) -> some View {
         #if os(tvOS)
-        modifier(NativeDashboardMode(mode: mode, needsSetup: needsSetup,
+        modifier(NativeDashboardMode(mode: mode, policy: policy,
                                      openSettings: openSettings, openLayout: openLayout))
         #else
-        modifier(StandardDashboardMode(mode: mode, openLayout: openLayout, refresh: refresh, openSettings: openSettings))
+        modifier(StandardDashboardMode(mode: mode, policy: policy, openLayout: openLayout, openSettings: openSettings))
         #endif
     }
 }
@@ -46,69 +40,80 @@ struct DashboardIdlePolicy: ViewModifier {
     }
 }
 
-/// Only the passive dashboard is a focus target. Returning unmodified content
-/// in Edit keeps native card links in the focus system.
+/// Only the passive dashboard is a focus target. Disabling focus with the
+/// identity-preserving `focusable(_:)` overload keeps scroll offset and the
+/// underlying dashboard content intact across View/Edit transitions.
 struct PassiveDashboardInteraction: ViewModifier {
     let enabled: Bool
     var move: ((MoveCommandDirection) -> Bool)? = nil
     var pageStatus: String? = nil
     let activate: () -> Void
-    @ViewBuilder func body(content: Content) -> some View {
-        if enabled {
-            content.focusable()
-                .accessibilityLabel("Dashboard")
-                .accessibilityValue(pageStatus ?? "")
-                .accessibilityIdentifier("dashboard-passive-surface")
-                .accessibilityHint("Press Menu to edit widgets and open Settings")
-                .onMoveCommand { direction in if move?(direction) != true { activate() } }
-                .onTapGesture(perform: activate)
-        } else {
-            content
-        }
-    }
-}
-private struct NativeDashboardMode: ViewModifier {
-    @Binding var mode: DashboardViewMode
-    let needsSetup: Bool
-    let openSettings: () -> Void
-    let openLayout: () -> Void
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-
-    private var showsToolbar: Bool { mode == .edit || needsSetup || voiceOverEnabled }
 
     func body(content: Content) -> some View {
         content
-            .toolbar(showsToolbar ? .visible : .hidden, for: .navigationBar)
+            .focusable(enabled)
+            .accessibilityLabel(enabled ? "Dashboard" : "")
+            .accessibilityValue(enabled ? (pageStatus ?? "") : "")
+            .accessibilityIdentifier(enabled ? "dashboard-passive-surface" : "dashboard-scroll-content")
+            .accessibilityHint(enabled ? "Press Menu to edit widgets and open Settings" : "")
+            .onMoveCommand { direction in
+                guard enabled else { return }
+                if move?(direction) != true { activate() }
+            }
+            .onTapGesture { if enabled { activate() } }
+    }
+}
+
+private struct NativeDashboardMode: ViewModifier {
+    @Binding var mode: DashboardViewMode
+    let policy: DashboardViewEditPolicy
+    let openSettings: () -> Void
+    let openLayout: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar(policy.showsNavigationToolbar ? .visible : .hidden, for: .navigationBar)
             .toolbar {
-                if mode == .edit {
+                if policy.mode == .edit {
                     ToolbarItem(placement: .principal) {
                         Text("Edit mode").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("dashboard-edit-mode")
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Arrange", action: openLayout)
-                            .accessibilityIdentifier("dashboard-arrange-open")
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(action: openSettings) {
-                            Image(systemName: "gearshape")
+                    if policy.exposesLayoutControls {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
+                                .accessibilityIdentifier("dashboard-arrange-open")
                         }
-                            .accessibilityLabel("Settings")
-                            .accessibilityIdentifier("dashboard-settings-open")
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { mode = .view }
-                            .accessibilityIdentifier("dashboard-edit-done")
-                    }
-                } else if needsSetup || voiceOverEnabled {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(needsSetup ? "Set up" : "Edit") {
-                            mode = .edit
-                            if needsSetup { openSettings() }
+                    if policy.exposesSettingsAction {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Settings", systemImage: "gearshape", action: openSettings)
+                                .accessibilityIdentifier("dashboard-settings-open")
                         }
-                        .accessibilityLabel(needsSetup ? "Set up dashboard" : "Edit")
-                        .accessibilityIdentifier("dashboard-edit-open")
-                        .accessibilityHint("Show Settings for connections and dashboard layout")
+                    }
+                    if policy.exposesDoneAction {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done", systemImage: "checkmark") { mode = policy.modeAfterDone }
+                                .accessibilityIdentifier("dashboard-edit-done")
+                        }
+                    }
+                } else if let entry = policy.editEntry {
+                    ToolbarItem(placement: .primaryAction) {
+                        switch entry {
+                        case .setUp:
+                            Button("Set up", systemImage: "gearshape") {
+                                mode = .edit
+                                openSettings()
+                            }
+                            .accessibilityIdentifier("dashboard-edit-open")
+                            .accessibilityHint("Show Settings for connections and dashboard layout")
+                        case .edit:
+                            Button("Edit", systemImage: "slider.horizontal.3") {
+                                mode = .edit
+                            }
+                            .accessibilityIdentifier("dashboard-edit-open")
+                            .accessibilityHint("Show dashboard layout and card controls")
+                        }
                     }
                 }
             }
@@ -118,25 +123,25 @@ private struct NativeDashboardMode: ViewModifier {
 #endif
 
 #if !os(tvOS)
-/// A native discoverable baseline for touch and pointer platforms. Direct Settings
-/// and Refresh actions sit cleanly in the toolbar, with Edit unlocking layout controls.
+/// Native discoverable baseline for touch and pointer platforms. Settings stays
+/// reachable while Edit owns layout and card controls; manual refresh lives in
+/// Settings (or the platform pull gesture), never as a View toolbar button.
 private struct StandardDashboardMode: ViewModifier {
     @Binding var mode: DashboardViewMode
+    let policy: DashboardViewEditPolicy
     let openLayout: () -> Void
-    let refresh: () -> Void
     let openSettings: () -> Void
+
     func body(content: Content) -> some View {
         content
             #if os(iOS) && compiler(>=6.4)
             .modifier(VerticalBarToolbarCompressionModifier())
             #endif
             .toolbar {
-                if mode == .view {
+                if policy.exposesEditAction {
                     #if os(iOS) && compiler(>=6.4)
                     if #available(iOS 27, *) {
                         ToolbarItemGroup(placement: .primaryAction) {
-                            Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
-                                .accessibilityIdentifier("dashboard-refresh")
                             Button("Edit", systemImage: "slider.horizontal.3") { mode = .edit }
                                 .accessibilityIdentifier("dashboard-edit-open")
                         }
@@ -153,35 +158,39 @@ private struct StandardDashboardMode: ViewModifier {
                     #endif
                 } else {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
-                            .accessibilityIdentifier("dashboard-arrange-open")
-                        Button("Settings", systemImage: "gearshape", action: openSettings)
-                            .accessibilityIdentifier("dashboard-settings-open")
+                        if policy.exposesLayoutControls {
+                            Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
+                                .accessibilityIdentifier("dashboard-arrange-open")
+                        }
+                        if policy.exposesSettingsAction {
+                            Button("Settings", systemImage: "gearshape", action: openSettings)
+                                .accessibilityIdentifier("dashboard-settings-open")
+                        }
                     }
-                    #if os(iOS) && compiler(>=6.4)
-                    if #available(iOS 27, *) {
+                    if policy.exposesDoneAction {
+                        #if os(iOS) && compiler(>=6.4)
+                        if #available(iOS 27, *) {
+                            ToolbarItem(placement: .confirmationAction) {
+                                editDoneButton
+                            }
+                            .visibilityPriority(.high)
+                        } else {
+                            ToolbarItem(placement: .confirmationAction) {
+                                editDoneButton
+                            }
+                        }
+                        #else
                         ToolbarItem(placement: .confirmationAction) {
                             editDoneButton
                         }
-                        .visibilityPriority(.high)
-                    } else {
-                        ToolbarItem(placement: .confirmationAction) {
-                            editDoneButton
-                        }
+                        #endif
                     }
-                    #else
-                    ToolbarItem(placement: .confirmationAction) {
-                        editDoneButton
-                    }
-                    #endif
                 }
             }
     }
 
     @ToolbarContentBuilder private var viewModeStandardItems: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
-                .accessibilityIdentifier("dashboard-refresh")
             Button("Edit", systemImage: "slider.horizontal.3") { mode = .edit }
                 .accessibilityIdentifier("dashboard-edit-open")
             Button("Settings", systemImage: "gearshape", action: openSettings)
@@ -190,14 +199,14 @@ private struct StandardDashboardMode: ViewModifier {
     }
 
     private var editDoneButton: some View {
-        Button { mode = .view } label: { EditorBarLabel("Done", systemImage: "checkmark") }
+        Button("Done", systemImage: "checkmark") { mode = policy.modeAfterDone }
             .bold()
             .accessibilityIdentifier("dashboard-edit-done")
     }
 }
 
 #if os(iOS) && compiler(>=6.4)
-/// Keeps Dashboard's Refresh, Edit, and Settings actions visible longer before
+/// Keeps Dashboard's Edit and Settings actions visible longer before
 /// compressing into overflow when sharing a vertical bar with the tab bar.
 private struct VerticalBarToolbarCompressionModifier: ViewModifier {
     func body(content: Content) -> some View {

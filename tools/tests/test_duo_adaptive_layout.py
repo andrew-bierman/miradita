@@ -179,7 +179,9 @@ class VerticalBarToolbarTests(unittest.TestCase):
         self.assertIn(".visibilityPriority(.high)", view_mode)
         self.assertIn(".toolbarVerticalCompressionBehavior(.prefersToolbarItems)", view_mode)
         self.assertIn("viewModeStandardItems", view_mode)
-        self.assertIn('EditorBarLabel("Done", systemImage: "checkmark")', view_mode)
+        self.assertIn('Button("Done", systemImage: "checkmark")', view_mode)
+        self.assertNotIn('"dashboard-refresh"', view_mode)
+        self.assertNotIn('Button("Refresh"', view_mode)
 
     def test_layout_editor_gates_ios_27_priority(self):
         editor = source("App/DashboardLayoutEditor.swift")
