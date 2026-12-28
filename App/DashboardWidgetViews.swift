@@ -11,15 +11,6 @@ extension EnvironmentValues {
     }
 }
 
-private struct DashboardVisualDensityKey: EnvironmentKey {
-    static let defaultValue = DashboardConfiguration.VisualDensity.standard
-}
-extension EnvironmentValues {
-    var dashboardVisualDensity: DashboardConfiguration.VisualDensity {
-        get { self[DashboardVisualDensityKey.self] }
-        set { self[DashboardVisualDensityKey.self] = newValue }
-    }
-}
 extension DashboardConfiguration.VisualDensity {
     var titleFont: Font { self == .compact ? .headline : self == .comfortable ? .title2 : .title3 }
     var valueFont: Font { self == .compact ? .title2 : self == .comfortable ? .largeTitle : .title }

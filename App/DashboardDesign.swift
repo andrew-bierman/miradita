@@ -351,6 +351,16 @@ struct DashboardReflowLayout: Layout {
     }
 }
 
+private struct DashboardVisualDensityKey: EnvironmentKey {
+    static let defaultValue = DashboardConfiguration.VisualDensity.standard
+}
+extension EnvironmentValues {
+    var dashboardVisualDensity: DashboardConfiguration.VisualDensity {
+        get { self[DashboardVisualDensityKey.self] }
+        set { self[DashboardVisualDensityKey.self] = newValue }
+    }
+}
+
 /// Two-column card reflow on regular-width, non-accessibility contexts with a
 /// single-column fallback for compact iPhone, narrow regular windows and
 /// Dynamic Type sizes.
