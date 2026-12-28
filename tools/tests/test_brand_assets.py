@@ -117,11 +117,18 @@ class BrandAssetTests(unittest.TestCase):
     def test_checked_in_catalog_images_have_dimensions_alpha_and_resolvable_references(self):
         self.assertEqual(branding.validate(self.manifest, ROOT), [])
         mobile = ROOT / 'App/Assets.xcassets/PerchMobile.appiconset/Perch-1024.png'
+        mobile_dark = ROOT / 'App/Assets.xcassets/PerchMobile.appiconset/Perch-Dark-1024.png'
+        mobile_tinted = ROOT / 'App/Assets.xcassets/PerchMobile.appiconset/Perch-Tinted-1024.png'
         watch = ROOT / 'WatchApp/Assets.xcassets/PerchWatch.appiconset/Miradita-1024.png'
-        for path in (mobile, watch):
+        for path in (mobile, mobile_dark, mobile_tinted, watch):
             with self.subTest(path=path), Image.open(path) as image:
                 self.assertEqual(image.size, (1024, 1024))
                 self.assertEqual(image.mode, 'RGB')
+        with Image.open(mobile_dark) as image:
+            self.assertEqual(image.getpixel((0, 0)), (15, 7, 17))
+        with Image.open(mobile_tinted) as image:
+            r, g, b = image.getpixel((512, 512))
+            self.assertEqual((r, g, b), (r, r, r))
         mac = ROOT / 'App/Assets.xcassets/PerchMac.appiconset/Perch-512@2x.png'
         with Image.open(mac) as image:
             self.assertEqual(image.size, (1024, 1024))
