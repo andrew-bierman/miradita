@@ -101,7 +101,8 @@ final class ClientTests: XCTestCase {
         }
         let client = makeClient()
         try await client.signIn(email: "fixture", password: "fixture")
-        let host = try XCTUnwrap(try await client.fetch().first)
+        let fetched = try await client.fetch()
+        let host = try XCTUnwrap(fetched.first)
         XCTAssertEqual(host.history.map(\.cpu), [10])
         XCTAssertEqual(host.metrics?.containers.isEmpty, true)
     }
