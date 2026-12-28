@@ -98,7 +98,9 @@ jobs:
   native:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.native == 'true') }}
-    runs-on: macos-26
+    # Non-UI Swift tests, Worker checks, and unsigned tvOS/visionOS builds run on GitHub-hosted macOS;
+    # keep self-hosted macmini (`macos-26`) strictly for iOS simulator UI tests.
+    runs-on: macos-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -204,7 +206,8 @@ jobs:
   macos-ui-e2e:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
-    runs-on: macos-26
+    # Run macOS desktop UI E2E on GitHub-hosted macOS; keep self-hosted macmini (`macos-26`) strictly for iOS simulator UI tests.
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

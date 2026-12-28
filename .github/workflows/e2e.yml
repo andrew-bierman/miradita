@@ -21,7 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         platform: [iOS, tvOS, macOS, watchOS]
-    runs-on: macos-26
+    # Keep self-hosted macmini (`macos-26`) strictly for iOS simulator UI tests;
+    # offload tvOS, macOS, and watchOS to GitHub-hosted macOS (`macos-latest`).
+    runs-on: ${{ matrix.platform == 'iOS' && 'macos-26' || 'macos-latest' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
