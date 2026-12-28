@@ -153,6 +153,7 @@ struct DashboardView: View {
     #endif
 
     var body: some View {
+        let viewPolicy = dashboardViewPolicy
         rootNavigation
         .modifier(DashboardSyncLifecycle(sync: sync, configuration: configuration, deployment: deployment))
         #if os(macOS)
@@ -194,9 +195,9 @@ struct DashboardView: View {
         }
         #endif
         #if os(tvOS)
-        .modifier(DashboardIdlePolicy(enabled: dashboardVisible && viewMode == .view && !voiceOverEnabled && !needsSetup && !restoringSession && !showSettings && !showConnection && !showLayout))
-        .onExitCommand(perform: dashboardVisible && !showSettings && !showConnection && !showLayout ? {
-            viewMode = viewMode == .view ? .edit : .view
+        .modifier(DashboardIdlePolicy(enabled: viewPolicy.preventsIdleSleep))
+        .onExitCommand(perform: viewPolicy.handlesRootExitCommand ? {
+            viewMode = viewPolicy.toggledOnExit
         } : nil)
         #endif
         .environment(\.capabilityPolicy, policy)
@@ -326,7 +327,7 @@ struct DashboardView: View {
                         HostDetailView(store: store, hostID: hostID)
                     }
                 }
-                .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+                .dashboardViewMode($viewMode, policy: dashboardViewPolicy, openLayout: { showLayout = true }) { showSettings = true }
             }
         }
         #elseif os(iOS)
@@ -335,7 +336,7 @@ struct DashboardView: View {
                 Tab("Dashboard", systemImage: "square.grid.2x2", value: MobileTab.dashboard) {
                     NavigationStack {
                         dashboardScrollContent
-                            .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+                            .dashboardViewMode($viewMode, policy: dashboardViewPolicy, openLayout: { showLayout = true }) { showSettings = true }
                     }
                 }
                 Tab("Attention", systemImage: "bell", value: MobileTab.attention) {
@@ -353,7 +354,7 @@ struct DashboardView: View {
             TabView(selection: $selectedMobileTab) {
                 NavigationStack {
                     dashboardScrollContent
-                        .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+                        .dashboardViewMode($viewMode, policy: dashboardViewPolicy, openLayout: { showLayout = true }) { showSettings = true }
                 }
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(MobileTab.dashboard)
@@ -371,7 +372,7 @@ struct DashboardView: View {
         #else
         NavigationStack {
             dashboardScrollContent
-                .dashboardViewMode($viewMode, needsSetup: needsSetup, openLayout: { showLayout = true }, refresh: refreshAll) { showSettings = true }
+                .dashboardViewMode($viewMode, policy: dashboardViewPolicy, openLayout: { showLayout = true }) { showSettings = true }
         }
         #endif
     }
@@ -511,7 +512,7 @@ struct DashboardView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(tvOS)
-        .modifier(PassiveDashboardInteraction(enabled: viewMode == .view && !voiceOverEnabled && !needsSetup, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
+        .modifier(PassiveDashboardInteraction(enabled: dashboardViewPolicy.showsPassiveSurface, move: moveScreenPage, pageStatus: configuration.configuration.usesScreenPaging ? "\(min(screenPage, max(0, screenPages.count - 1)) + 1) / \(screenPages.count)" : nil) { viewMode = .edit })
         #endif
         .overlay(alignment: .bottomTrailing) {
             if restoringSession || (store.hosts.isEmpty && store.loading) {
@@ -614,10 +615,21 @@ struct DashboardView: View {
     }
     private var dashboardCardsInteractive: Bool {
         #if os(tvOS)
-        viewMode == .edit || voiceOverEnabled
+        dashboardViewPolicy.cardsInteractive
         #else
         true
         #endif
+    }
+    private var dashboardViewPolicy: DashboardViewEditPolicy {
+        DashboardViewEditPolicy(
+            mode: viewMode,
+            needsSetup: needsSetup,
+            voiceOverEnabled: voiceOverEnabled,
+            dashboardVisible: dashboardVisible,
+            sceneActive: scenePhase == .active,
+            modalPresented: showSettings || showConnection || showLayout,
+            restoringSession: restoringSession
+        )
     }
     private var needsSetup: Bool {
         configuration.configuration.cards.isEmpty ||
@@ -941,10 +953,10 @@ struct DashboardView: View {
                 DashboardCardLink { HostDetailView(store: store, hostID: host.id, visibleMetricIDs: card.binding.fieldKeys, configurationNotice: card.notice) } label: {
                     VStack(alignment: .leading) {
                         if let size = card.size, !dynamicTypeSize.isAccessibilitySize {
-                            DashboardHostSummary(host: host, size: size, density: card.presentationDensity, stale: host.isStale(at: now) || store.error != nil, isDemo: store.isDemo, title: card.title, notice: viewMode == .edit ? card.notice : nil)
+                            DashboardHostSummary(host: host, size: size, density: card.presentationDensity, stale: host.isStale(at: now) || store.error != nil, isDemo: store.isDemo, title: card.title, notice: dashboardViewPolicy.showsConfigurationNotices ? card.notice : nil)
                         } else {
                         if let title = card.title { Text(title).font(.headline) }
-                        if viewMode == .edit, let notice = card.notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
+                        if dashboardViewPolicy.showsConfigurationNotices, let notice = card.notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
                         if card.presentationDensity == .compact {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack(alignment: .center, spacing: 10) {
@@ -987,7 +999,7 @@ struct DashboardView: View {
                         widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
                     .accessibilityIdentifier("widget-\(card.id)")
             } else {
-                WidgetCard(snapshot: configuredSnapshot(card), now: now, compact: card.presentationDensity == .compact, configurationNotice: card.notice, showsConfigurationNotice: viewMode == .edit, widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
+                WidgetCard(snapshot: configuredSnapshot(card), now: now, compact: card.presentationDensity == .compact, configurationNotice: card.notice, showsConfigurationNotice: dashboardViewPolicy.showsConfigurationNotices, widgetSize: dynamicTypeSize.isAccessibilitySize ? nil : card.size, density: card.presentationDensity)
             }
         }
     }

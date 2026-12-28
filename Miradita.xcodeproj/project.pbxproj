@@ -436,6 +436,11 @@
 		FF3BBA4963C75B14201E38F5 /* DashboardPresentationRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1083FBB9642875AE81EECB /* DashboardPresentationRules.swift */; };
 		FF5B069A2F4AF05F85249964 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CBA710B84C0147091980FC46 /* PrivacyInfo.xcprivacy */; };
 		FFFED598948848944C19A24B /* HostMetricChartCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2922299A52B9ABDD9940C336 /* HostMetricChartCatalog.swift */; };
+		72ABF256EFABF44598278CDD /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
+		441DBC0FDF254A63F2A62EEB /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
+		189AABA66E28D516207B1DAF /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
+		1D4F0CF627DE1B3B911989F5 /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
+		1FD4A650BF3A1EE087B7D05A /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -561,6 +566,7 @@
 		BFEF3AE187516AC94C7E29D4 /* MiraditaVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiraditaVisionApp.swift; sourceTree = "<group>"; };
 		C0491B44BB083A58E2EDC2AD /* DashboardIdleTimerLease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardIdleTimerLease.swift; sourceTree = "<group>"; };
 		C06D135FAF69828636DE3462 /* DashboardViewMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewMode.swift; sourceTree = "<group>"; };
+		2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewEditPolicy.swift; sourceTree = "<group>"; };
 		C101583B988E7EBE5AAC9DFD /* DashboardSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardSettingsView.swift; sourceTree = "<group>"; };
 		C23D9B303345C7D581DDA049 /* DashboardMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardMobileUITests.swift; sourceTree = "<group>"; };
 		C3A646C6B5F7B81E95367B2D /* DashboardLayoutResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardLayoutResolver.swift; sourceTree = "<group>"; };
@@ -736,6 +742,7 @@
 				B9A2960C48EFD9C31100EECF /* DashboardCardSourceChoice.swift */,
 				F53A1D8A9CF591E1236DCF89 /* DashboardConfiguration.swift */,
 				C0491B44BB083A58E2EDC2AD /* DashboardIdleTimerLease.swift */,
+				2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */,
 				F84E1209B9F93EDA1DB9A9BD /* DashboardImportConfirmation.swift */,
 				BA68AD3D5D45EC3196A63F91 /* DashboardLayoutCollection.swift */,
 				0F40E4CDDC6C7BD52AD44FE7 /* DashboardLayoutDraft.swift */,
@@ -1090,6 +1097,7 @@
 				11CF609AC0916CDE5ECF290B /* DashboardDesign.swift in Sources */,
 				7FBBC9E02C63459F2C562DAB /* DashboardEditingCard.swift in Sources */,
 				A0251BAF4C2102CFAEBBD436 /* DashboardHostGroupSummary.swift in Sources */,
+				72ABF256EFABF44598278CDD /* DashboardViewEditPolicy.swift in Sources */,
 				30F20B19D6B602AAED55E200 /* DashboardIdleTimerLease.swift in Sources */,
 				0221B94FBAF647706C50F80A /* DashboardImportChoicesView.swift in Sources */,
 				B0FEA08F6CD4B8EC886DD3CD /* DashboardImportConfirmation.swift in Sources */,
@@ -1190,6 +1198,7 @@
 				2670177F3BFE0E7A87D6811D /* DashboardDesign.swift in Sources */,
 				048591A017EBF42B510AE837 /* DashboardEditingCard.swift in Sources */,
 				D7E998FB75BD198F48B8E873 /* DashboardHostGroupSummary.swift in Sources */,
+				441DBC0FDF254A63F2A62EEB /* DashboardViewEditPolicy.swift in Sources */,
 				CB730908B33B3E28371648D0 /* DashboardIdleTimerLease.swift in Sources */,
 				2DD3BAB3103268DEF6C2FFD8 /* DashboardImportChoicesView.swift in Sources */,
 				D0512F139D295F9B79374183 /* DashboardImportConfirmation.swift in Sources */,
@@ -1287,6 +1296,7 @@
 				366333861753F57985E74472 /* DashboardAppearance.swift in Sources */,
 				2707AA5A90EB2A887E711118 /* DashboardCardSourceChoice.swift in Sources */,
 				9DC1633FD774EEBC8BCF76A4 /* DashboardConfiguration.swift in Sources */,
+				189AABA66E28D516207B1DAF /* DashboardViewEditPolicy.swift in Sources */,
 				F6B25063045B01D51F93B359 /* DashboardIdleTimerLease.swift in Sources */,
 				2C00BC86DAFB43BA125A83DA /* DashboardImportConfirmation.swift in Sources */,
 				F33825AFA7C864821749350F /* DashboardLayoutCollection.swift in Sources */,
@@ -1357,6 +1367,7 @@
 				6E0B63D6AAA178921B9873BF /* DashboardAppearance.swift in Sources */,
 				9E62A614A2DCD897C6623A9D /* DashboardCardSourceChoice.swift in Sources */,
 				120A974FBFA8B0DF0C831F05 /* DashboardConfiguration.swift in Sources */,
+				1D4F0CF627DE1B3B911989F5 /* DashboardViewEditPolicy.swift in Sources */,
 				72630019D968440AB0F79538 /* DashboardIdleTimerLease.swift in Sources */,
 				D475CF09E5DA7AFC00673122 /* DashboardImportConfirmation.swift in Sources */,
 				428F76FBEA36073AA88824C4 /* DashboardLayoutCollection.swift in Sources */,
@@ -1468,6 +1479,7 @@
 				BAEECDFD2C4EC9D42B5D1304 /* DashboardDesign.swift in Sources */,
 				8E25084AA4F8F01BF4C3C570 /* DashboardEditingCard.swift in Sources */,
 				FEB23B7C5B7A9C7F63E5A62D /* DashboardHostGroupSummary.swift in Sources */,
+				1FD4A650BF3A1EE087B7D05A /* DashboardViewEditPolicy.swift in Sources */,
 				0A3E2E19258073028DBC2130 /* DashboardIdleTimerLease.swift in Sources */,
 				9530C61F1CDB49512A1E67B2 /* DashboardImportChoicesView.swift in Sources */,
 				E5B7FC1B8BF34545E0155E0C /* DashboardImportConfirmation.swift in Sources */,
