@@ -221,7 +221,7 @@ class TestFlightReleaseContractTests(unittest.TestCase):
         pbxproj = PBXPROJ.read_text(encoding="utf-8")
         self.assertNotIn("CODE_SIGNING_ALLOWED = NO;", pbxproj)
         self.assertNotIn('CODE_SIGN_IDENTITY = "iPhone Developer";', pbxproj)
-        self.assertIn('CODE_SIGN_IDENTITY = "Apple Distribution";', pbxproj)
+        self.assertNotIn('CODE_SIGN_IDENTITY = "Apple Distribution";', pbxproj)
         self.assertGreaterEqual(pbxproj.count(f"DEVELOPMENT_TEAM = {TEAM_ID};"), 4)
         self.assertGreaterEqual(pbxproj.count("CODE_SIGN_STYLE = Automatic;"), 4)
         self.assertGreaterEqual(pbxproj.count(f"PRODUCT_BUNDLE_IDENTIFIER = {TESTFLIGHT_BUNDLE_ID};"), 6)
