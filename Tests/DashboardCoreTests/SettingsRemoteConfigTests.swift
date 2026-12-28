@@ -12,6 +12,7 @@ final class SettingsRemoteConfigTests: XCTestCase {
             .layouts,
             .layout,
             .demo,
+            .syncHistory,
             .advanced,
             .about,
         ]
@@ -22,7 +23,7 @@ final class SettingsRemoteConfigTests: XCTestCase {
         XCTAssertEqual(
             DashboardSettingsCatalog.visibleRoutes(for: .release, includeDeveloperRoutes: true),
             expected,
-            "Release policy must gate developer tools and iCloud sync out even if debug route flag is set"
+            "Release policy must gate developer tools out even if debug route flag is set"
         )
         XCTAssertTrue(DashboardSettingsCatalog.allowsExampleBoard(for: .release))
         XCTAssertTrue(DashboardSettingsCatalog.allowsHomepageConfiguration(for: .release))

@@ -165,7 +165,7 @@ final class CapabilityPolicyTests: XCTestCase {
         XCTAssertEqual(homepageChoices.map(\.bindingSource), ["homarr:queue", "beszel", "demo:showcase:demo-queue"])
     }
     func testPresetsDependenciesAndUnknownRequests() throws {
-        XCTAssertEqual(CapabilityPolicy.release.enabled, [.homepage, .beszel, .healthyDemo])
+        XCTAssertEqual(CapabilityPolicy.release.enabled, [.homepage, .beszel, .healthyDemo, .iCloudSync])
         XCTAssertEqual(CapabilityPolicy.development.enabled, Set(Capability.allCases))
         XCTAssertThrowsError(try CapabilityPolicy(enabled: [.scenarioGallery]))
         XCTAssertThrowsError(try CapabilityPolicy(enabled: [.agentActivity]))
