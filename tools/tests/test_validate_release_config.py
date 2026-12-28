@@ -27,6 +27,25 @@ def make_png(width: int, height: int, color_type: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + ihdr_chunk + iend_chunk
 
 
+def write_valid_iconsets(root: Path) -> None:
+    for rel in validator.ICONSETS:
+        iconset = root / rel
+        iconset.mkdir(parents=True)
+        (iconset / "Icon.png").write_bytes(make_png(1024, 1024, color_type=2))
+        contents = {
+            "images": [
+                {
+                    "filename": "Icon.png",
+                    "idiom": "universal",
+                    "platform": "ios",
+                    "size": "1024x1024",
+                }
+            ],
+            "info": {"author": "xcode", "version": 1},
+        }
+        (iconset / "Contents.json").write_text(json.dumps(contents), encoding="utf-8")
+
+
 class ValidateReleaseConfigTests(unittest.TestCase):
     def test_repo_passes_validation(self) -> None:
         self.assertEqual(validator.validate_all(ROOT), [])
@@ -74,6 +93,46 @@ class ValidateReleaseConfigTests(unittest.TestCase):
             (root / "App/ExportOptions-AppStore.plist").write_bytes(plistlib.dumps({"method": "development"}))
             problems = validator.validate_export_options(root)
             self.assertTrue(any("app-store-connect" in p for p in problems), problems)
+
+    def test_missing_export_plist_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = validator.validate_export_options(Path(tmp))
+            self.assertEqual(problems, ["Missing App/ExportOptions-AppStore.plist"])
+
+    def test_non_dict_export_plist_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "App").mkdir()
+            (root / "App/ExportOptions-AppStore.plist").write_bytes(plistlib.dumps(["not", "a", "dict"]))
+            problems = validator.validate_export_options(root)
+            self.assertTrue(any("expected dictionary root" in p for p in problems), problems)
+
+    def test_malformed_catalog_shapes_caught_without_tracebacks(self) -> None:
+        bad_contents = [
+            ([], "expected a JSON object"),
+            ({"images": {"filename": "Icon.png"}}, "'images' must be a list"),
+            ({"images": ["not-an-object", 42]}, "image entry must be a JSON object"),
+            ({"images": [{"size": "1024x1024"}]}, "missing filename"),
+            ({"images": [{"filename": 123, "size": "1024x1024"}]}, "filename is not a string"),
+            ({"images": [{"filename": ["Icon.png"], "size": "1024x1024"}]}, "filename is not a string"),
+            (
+                {"images": [{"filename": "Icon.png", "platform": "ios", "size": "1024x1024", "scale": "0x"}]},
+                "invalid size/scale",
+            ),
+            (
+                {"images": [{"filename": "Icon.png", "platform": "ios", "size": "1024x1024", "scale": "bad"}]},
+                "invalid size/scale",
+            ),
+        ]
+        for contents, expected in bad_contents:
+            with self.subTest(contents=contents):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    write_valid_iconsets(root)
+                    target = root / validator.ICONSETS[0] / "Contents.json"
+                    target.write_text(json.dumps(contents), encoding="utf-8")
+                    problems = validator.validate_app_icons(root)
+                    self.assertTrue(any(expected in problem for problem in problems), problems)
 
 
 if __name__ == "__main__":
