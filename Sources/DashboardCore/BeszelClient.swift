@@ -245,6 +245,7 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
         let response: URLResponse
         do { (data, response) = try await session.data(for: request) }
         catch is CancellationError { throw CancellationError() }
+        catch let error as URLError where error.code == .cancelled { throw CancellationError() }
         catch let error as URLError { throw DashboardError.transport(error.code.rawValue) }
         catch { throw DashboardError.unavailable }
         guard let http = response as? HTTPURLResponse else { throw DashboardError.invalidResponse }

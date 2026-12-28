@@ -15,7 +15,17 @@ final class ServerAddressTests: XCTestCase {
             XCTAssertNoThrow(try BeszelClient(baseURL: server.url))
             XCTAssertEqual(server.url.absoluteString, origin)
         }
-        XCTAssertEqual(try ServerAddress("HTTP://NAS.LOCAL:80/").url.absoluteString, "http://nas.local")
+        for (text, normalized) in [
+            ("HTTP://NAS.LOCAL:80/", "http://nas.local"),
+            ("http://192.168.1.20:80/", "http://192.168.1.20"),
+            ("HTTPS://Metrics.Example.Invalid:443/", "https://metrics.example.invalid"),
+            ("https://[2001:db8::1]:8443/", "https://[2001:db8::1]:8443")
+        ] {
+            let server = try ServerAddress(text)
+            XCTAssertEqual(server.url.absoluteString, normalized, text)
+            XCTAssertNoThrow(try BeszelClient(server: server))
+            XCTAssertNoThrow(try BeszelClient(baseURL: server.url))
+        }
     }
     func testProductionClientsAcceptValidatedHTTPSOrigins() throws {
         let address = try ServerAddress("https://metrics.example.invalid")
@@ -23,7 +33,7 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertNoThrow(try BeszelClient(baseURL: address.url))
     }
     func testUnsafeOrNonRootAddressesAreRejected() {
-        for value in ["ftp://example.com", "https://", "example.com", "https://user:password@example.com", "https://user@example.com", "https://example.com?", "https://example.com?token=secret", "https://example.com#", "https://example.com/#fragment", "https://example.com/beszel", "https://example.com/%2F", "https://example.com:0", "https://example.com:65536", "https://exam ple.com"] {
+        for value in ["ftp://example.com", "https://", "example.com", "https://user:password@example.com", "https://user@example.com", "https://example.com?", "https://example.com?token=secret", "https://example.com#", "https://example.com/#fragment", "https://example.com/beszel", "https://example.com/%2F", "https://example.com:0", "https://example.com:65536", "https://exam ple.com", "http://nas.local/beszel", "http://nas.local//", "http://user:password@nas.local", "http://nas.local?token=secret", "http://nas.local#fragment", "http://100.64.0.10:0", "http://100.64.0.10:65536"] {
             XCTAssertThrowsError(try ServerAddress(value), value)
         }
     }
