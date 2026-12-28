@@ -5,6 +5,17 @@
       "scale": 1.0,
       "background": "full-bleed"
     },
+    "square-dark": {
+      "scale": 1.0,
+      "background": "full-bleed",
+      "background_fill": "#0f0711"
+    },
+    "square-tinted": {
+      "scale": 1.0,
+      "background": "full-bleed",
+      "background_fill": "#101012",
+      "grayscale": true
+    },
     "tv": {
       "scale": 0.94,
       "background": "full-bleed"
@@ -124,6 +135,32 @@
           "platform": "ios",
           "size": "1024x1024",
           "composition": "square"
+        },
+        {
+          "appearances": [
+            {
+              "appearance": "luminosity",
+              "value": "dark"
+            }
+          ],
+          "filename": "Perch-Dark-1024.png",
+          "idiom": "universal",
+          "platform": "ios",
+          "size": "1024x1024",
+          "composition": "square-dark"
+        },
+        {
+          "appearances": [
+            {
+              "appearance": "luminosity",
+              "value": "tinted"
+            }
+          ],
+          "filename": "Perch-Tinted-1024.png",
+          "idiom": "universal",
+          "platform": "ios",
+          "size": "1024x1024",
+          "composition": "square-tinted"
         }
       ]
     },

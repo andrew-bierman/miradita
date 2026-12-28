@@ -72,6 +72,8 @@ def composed_svg(master, composition, size, groups=None):
             rectangle.set('width', str(width))
             rectangle.set('height', str(height))
             rectangle.set('rx', '0')
+            if 'background_fill' in composition:
+                rectangle.set('fill', composition['background_fill'])
             root.append(layer)
         else:
             artwork.append(layer)
@@ -87,13 +89,17 @@ def composed_svg(master, composition, size, groups=None):
     return ET.tostring(root, encoding='unicode')
 
 
-def render_image(document, opaque):
+def render_image(document, opaque, grayscale=False):
     png = resvg_py.svg_to_bytes(svg_string=document, skip_system_fonts=True)
     image = Image.open(BytesIO(png)).convert('RGBA')
     if opaque:
         if image.getchannel('A').getextrema() != (255, 255):
             raise ValueError('Opaque composition contains transparent pixels')
-        return image.convert('RGB')
+        image = image.convert('RGB')
+        return image.convert('L').convert('RGB') if grayscale else image
+    if grayscale:
+        gray = image.convert('L')
+        return Image.merge('RGBA', (gray, gray, gray, image.getchannel('A')))
     return image
 
 
@@ -172,8 +178,9 @@ def generate(manifest, output_root):
         destination = Path(output_root) / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(specification, ImageSpec):
-            document = composed_svg(master, manifest['compositions'][specification.composition], specification.size, specification.groups)
-            render_image(document, specification.opaque(manifest)).save(destination, format='PNG')
+            composition = manifest['compositions'][specification.composition]
+            document = composed_svg(master, composition, specification.size, specification.groups)
+            render_image(document, specification.opaque(manifest), grayscale=composition.get('grayscale', False)).save(destination, format='PNG')
         else:
             destination.write_text(json.dumps(specification, indent=2, sort_keys=True) + '\n')
 
@@ -212,6 +219,18 @@ def validate(manifest, output_root):
     return problems
 
 
+def images_match(actual, expected):
+    if actual.read_bytes() == expected.read_bytes():
+        return True
+    try:
+        with Image.open(actual) as actual_image, Image.open(expected) as expected_image:
+            return (actual_image.mode, actual_image.size, actual_image.tobytes()) == (
+                expected_image.mode, expected_image.size, expected_image.tobytes()
+            )
+    except OSError:
+        return False
+
+
 def check(manifest, output_root, scratch_root=SCRATCH):
     scratch_root = Path(scratch_root)
     scratch_root.mkdir(parents=True, exist_ok=True)
@@ -220,11 +239,15 @@ def check(manifest, output_root, scratch_root=SCRATCH):
         generate(manifest, generated)
         differences = []
         plan = catalog_plan(manifest)
-        for relative in plan:
+        for relative, specification in plan.items():
             actual = Path(output_root) / relative
+            expected_file = generated / relative
             if not actual.is_file():
                 differences.append(f'Missing: {relative}')
-            elif actual.read_bytes() != (generated / relative).read_bytes():
+            elif isinstance(specification, ImageSpec):
+                if not images_match(actual, expected_file):
+                    differences.append(f'Changed: {relative}')
+            elif actual.read_bytes() != expected_file.read_bytes():
                 differences.append(f'Changed: {relative}')
         expected = {str(path) for path in plan}
         for catalog in manifest['catalogs']:
@@ -249,7 +272,7 @@ def contact_sheet(manifest, destination):
         groups = preview.get('groups')
         specification = ImageSpec(tuple(preview['size']), preview['composition'], groups)
         opaque = specification.opaque(manifest)
-        image = render_image(composed_svg(master, composition, specification.size, groups), opaque).convert('RGBA')
+        image = render_image(composed_svg(master, composition, specification.size, groups), opaque, grayscale=composition.get('grayscale', False)).convert('RGBA')
         if preview.get('mask') == 'circle':
             mask = Image.new('L', image.size)
             ImageDraw.Draw(mask).ellipse((0, 0, image.width - 1, image.height - 1), fill=255)
