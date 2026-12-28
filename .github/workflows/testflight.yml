@@ -29,7 +29,7 @@ concurrency:
 jobs:
   testflight:
     name: Archive & Upload to TestFlight
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - name: Require a version tag
@@ -44,12 +44,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode
+      - name: Select Xcode 27 & verify iOS 27+ SDK
         run: |
-          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
-          elif [ -d /Applications/Xcode.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
+          set -euo pipefail
+          XCODE_APP="$(find /Applications -maxdepth 1 \( -type d -o -type l \) -name 'Xcode_27*.app' | sort -V | tail -n 1)"
+          if [ -z "$XCODE_APP" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+            XCODE_APP="/Applications/Xcode.app"
+          fi
+          if [ -z "$XCODE_APP" ] || [ ! -d "$XCODE_APP/Contents/Developer" ]; then
+            echo "::error::No Xcode 27+ installation found in /Applications"
+            ls -la /Applications || true
+            exit 1
+          fi
+          export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          sw_vers
+          xcodebuild -version
+          swift --version
+          SDK_VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iPhoneOS SDK: $SDK_VER"
+          SDK_MAJOR="${SDK_VER%%.*}"
+          if ! [[ "$SDK_MAJOR" =~ ^[0-9]+$ ]] || [ "$SDK_MAJOR" -lt 27 ]; then
+            echo "::error::iPhoneOS SDK $SDK_VER is < 27; refusing to archive/upload without iOS 27+ Duo SDK support"
+            exit 1
           fi
 
       - name: Check export compliance declarations
@@ -174,11 +191,6 @@ jobs:
           echo "BUILD_NUMBER=$BUILD_NUM" >> "$GITHUB_ENV"
           /usr/bin/plutil -replace teamID -string "$APPLE_TEAM_ID" App/ExportOptions-AppStore.plist
           /usr/bin/plutil -replace destination -string "export" App/ExportOptions-AppStore.plist
-
-      - name: Show Xcode & Swift versions
-        run: |
-          xcodebuild -version
-          swift --version
 
       - name: Archive & upload tvOS build to TestFlight
         if: ${{ inputs.platform == 'tvos' || inputs.platform == 'all' }}
