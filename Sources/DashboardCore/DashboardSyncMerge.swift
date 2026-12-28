@@ -46,13 +46,15 @@ extension NamedDashboardLayout {
         return shared
     }
 
-    /// Ignores identity and every device-specific field, so a density or column choice is never an edit to share.
+    /// Ignores identity and every device-specific field, so a density, paging, or column choice is never an edit to share.
     func syncFingerprint() throws -> String {
         var content = sharedForSync
         content.configuration.columns = 1
         content.configuration.visualDensity = nil
+        content.configuration.screenPaging = nil
         content.ownership?.overrides.columns = .inherit
         content.ownership?.overrides.visualDensity = .inherit
+        content.ownership?.overrides.screenPaging = .inherit
         return try DashboardSyncFingerprints.digest(
             SharedContent(name: content.name, configuration: content.configuration, ownership: content.ownership)
         )
@@ -63,10 +65,12 @@ extension NamedDashboardLayout {
         var result = self
         result.configuration.columns = other.configuration.columns
         result.configuration.visualDensity = other.configuration.visualDensity
+        result.configuration.screenPaging = other.configuration.screenPaging
         result.configuration.importEvidence = other.configuration.importEvidence
         if result.ownership?.baseline != nil {
             result.ownership?.overrides.columns = other.ownership?.overrides.columns ?? .inherit
             result.ownership?.overrides.visualDensity = other.ownership?.overrides.visualDensity ?? .inherit
+            result.ownership?.overrides.screenPaging = other.ownership?.overrides.screenPaging ?? .inherit
         }
         return result
     }

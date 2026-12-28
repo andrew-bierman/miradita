@@ -12,7 +12,13 @@ private extension Notification.Name {
 #endif
 
 @main struct MiraditaApp: App {
-    @State private var sourceConnections = SourceConnectionCoordinator(store: KeychainSourceCredentialStore(synchronizable: UserDefaults.standard.bool(forKey: "miradita.icloud.keychain.sync.v1")))
+    private static var keychainSyncEnabled: Bool {
+        DashboardSyncPolicy.keychainSyncEnabled(
+            policy: .current,
+            preferenceEnabled: UserDefaults.standard.bool(forKey: DashboardSyncPolicy.keychainSyncPreferenceKey)
+        )
+    }
+    @State private var sourceConnections = SourceConnectionCoordinator(store: KeychainSourceCredentialStore(synchronizable: Self.keychainSyncEnabled))
     @State private var deployment = DeploymentStore()
     @State private var configuration = ConfigurationStore()
     #if DEBUG
@@ -101,7 +107,7 @@ struct DashboardView: View {
     @State private var foldMetrics = DashboardFoldMetrics()
     @State private var fixtureTime = Date()
     @State private var showConnection = false
-    @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: UserDefaults.standard.bool(forKey: "miradita.icloud.keychain.sync.v1")))
+    @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: DashboardSyncPolicy.keychainSyncEnabled(policy: .current, preferenceEnabled: UserDefaults.standard.bool(forKey: DashboardSyncPolicy.keychainSyncPreferenceKey))))
     @State private var restoringSession = true
     @State private var didRestoreSession = false
     @State private var activeSessionRevision: Int?

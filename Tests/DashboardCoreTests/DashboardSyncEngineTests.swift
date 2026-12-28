@@ -225,11 +225,11 @@ final class DashboardSyncEngineTests: XCTestCase {
         try phone.edit("Home") { $0.columns = 1; $0.visualDensity = .compact }
         phone.add("Second")
         deliver(from: phone, to: tv)
-        try tv.edit("Home") { $0.columns = 4; $0.visualDensity = .comfortable }
-        XCTAssertEqual(tv.cloud.writtenKeys, [], "Presentation choices are not shared edits")
+        try tv.edit("Home") { $0.columns = 4; $0.visualDensity = .comfortable; $0.screenPaging = true }
+        XCTAssertEqual(tv.cloud.writtenKeys, [], "Presentation choices including TV paging are not shared edits")
         let active = tv.configuration.activeLayoutID
 
-        try phone.edit("Home") { $0.title = "Renamed"; $0.columns = 3 }
+        try phone.edit("Home") { $0.title = "Renamed"; $0.columns = 3; $0.screenPaging = false }
         XCTAssertTrue(phone.configuration.selectLayout(id: try phone.layout("Second").id))
         phone.engine.localConfigurationDidChange()
         deliver(from: phone, to: tv)
@@ -238,9 +238,17 @@ final class DashboardSyncEngineTests: XCTestCase {
         XCTAssertEqual(home.title, "Renamed")
         XCTAssertEqual(home.columns, 4)
         XCTAssertEqual(home.visualDensity, .comfortable)
+        XCTAssertEqual(home.screenPaging, true)
         XCTAssertEqual(tv.configuration.activeLayoutID, active)
         // The shared default stays as first published, for devices that have not chosen.
         XCTAssertEqual(try payload(phone.cloud).layouts.first { $0.name == "Home" }?.configuration.columns, 2)
+    }
+
+    func testKeychainSyncIsDisabledInReleaseEvenWhenPreferenceIsSet() {
+        XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: .release, preferenceEnabled: true))
+        XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: .release, preferenceEnabled: false))
+        XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: .development, preferenceEnabled: false))
+        XCTAssertTrue(DashboardSyncPolicy.keychainSyncEnabled(policy: .development, preferenceEnabled: true))
     }
 
     @MainActor func testDeletingTheActiveLayoutElsewhereFallsBackAndKeepsABackup() throws {
