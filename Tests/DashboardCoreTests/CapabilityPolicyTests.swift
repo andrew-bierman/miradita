@@ -58,8 +58,8 @@ final class CapabilityPolicyTests: XCTestCase {
 
             // Once the configured source's own snapshot arrives: ONLY its own field identity is returned.
             let liveValue: WidgetValue = presentation == .list
-                ? .list([.init(id: "observed", title: "Observed item", subtitle: "Live", status: "up", value: "42")])
-                : .statistics([.init(id: "observed", label: "Observed", value: .integer(42))])
+                ? .list([StatusItem(id: "observed", title: "Observed item", detail: "Live", state: "up")])
+                : .statistics([Statistic(id: "observed", label: "Observed", value: .number(42), unit: "")])
             let liveSnapshot = WidgetSnapshot(
                 config: .init(id: id, title: source.title, family: source.family, source: id, provenance: .live),
                 value: liveValue,
