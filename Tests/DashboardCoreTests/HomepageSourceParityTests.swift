@@ -67,4 +67,100 @@ final class HomepageSourceParityTests: XCTestCase {
         XCTAssertNil(snapshot.sampledAt)
     }
 
+    func testNestedObjectArrayCredentialRedactionAndUnknownRetention() throws {
+        let payload = Data(#"{"state":"Fresh","age":"0s","api_token":"secret-value","nested":{"queue":{"depth":0,"paused":false,"note":null},"items":[{"name":"alpha","healthy":true},{"name":"beta","healthy":false}]},"extra_banner":"retain-me"}"#.utf8)
+        let depthPath = try SourceFieldPath(components: [.key("nested"), .key("queue"), .key("depth")])
+        let pausedPath = try SourceFieldPath(components: [.key("nested"), .key("queue"), .key("paused")])
+        let notePath = try SourceFieldPath(components: [.key("nested"), .key("queue"), .key("note")])
+        let itemPath = try SourceFieldPath(components: [.key("nested"), .key("items"), .index(1), .key("name")])
+        let secretPath = try SourceFieldPath(components: [.key("api_token")])
+        let source = OperationalSource(
+            id: "nested-customapi", title: "Nested", presentation: .statistics,
+            endpoint: URL(string: "https://example.invalid/api/services/proxy")!,
+            fields: [
+                .init(key: "depth", label: "Depth", kind: .count, path: depthPath),
+                .init(key: "paused", label: "Paused", kind: .boolean, path: pausedPath),
+                .init(key: "note", label: "Note", kind: .text, path: notePath),
+                .init(key: "second", label: "Second", kind: .text, path: itemPath),
+                .init(key: "api_token", label: "Token", kind: .text, path: secretPath),
+            ],
+            freshness: .init())
+        let snapshot = OperationalSnapshots.decode(payload, source: source, now: Date(timeIntervalSince1970: 1000))
+        let doc = try XCTUnwrap(snapshot.sourceDocument)
+        XCTAssertEqual(secretPath.resolve(in: doc), .unavailable(.redacted))
+        XCTAssertEqual(try SourceFieldPath(components: [.key("extra_banner")]).resolve(in: doc), .value(.string("retain-me")))
+        guard case .statistics(let stats) = snapshot.value else { return XCTFail("Expected statistics") }
+        let byID = Dictionary(uniqueKeysWithValues: stats.map { ($0.id, $0.value) })
+        XCTAssertEqual(byID["depth"], .number(0))
+        XCTAssertEqual(byID["paused"], .boolean(false))
+        XCTAssertEqual(byID["note"], .missing)
+        XCTAssertEqual(byID["second"], .text("beta"))
+        XCTAssertEqual(byID["api_token"], .missing)
+        XCTAssertNotNil(snapshot.fieldNotices["note"])
+        XCTAssertNotNil(snapshot.fieldNotices["api_token"])
+    }
+
+    func testHomepageBoardInventoryAccountsForAllGroupsServicesWidgetsAndMetadata() throws {
+        let boardURL = URL(string: "https://example.invalid/api/services")!
+        let customSource = OperationalSource(
+            id: "svc-stats", title: "Queue", presentation: .statistics,
+            endpoint: URL(string: "https://example.invalid/api/services/proxy?group=Ops&service=Queue&index=0")!,
+            fields: [.init(key: "pending", label: "Pending", kind: .count)],
+            freshness: .init(),
+            homepage: .init(group: "Ops", service: "Queue", index: 0))
+        let beszelProvider = HomepageBeszelBinding()
+        let beszelSource = try OperationalSource(
+            id: "svc-beszel", title: "Nodes", presentation: .statistics,
+            endpoint: HomepageBeszelBinding.endpoint(origin: URL(string: "https://example.invalid")!, homepage: .init(group: "Infra", service: "Nodes", index: 0)),
+            fields: beszelProvider.fields,
+            homepage: .init(group: "Infra", service: "Nodes", index: 0),
+            homepageBeszel: beszelProvider).validated()
+        let board: [[String: Any]] = [
+            [
+                "name": "Ops",
+                "services": [
+                    [
+                        "name": "Queue",
+                        "href": "https://queue.example.invalid",
+                        "widgets": [[
+                            "type": "customapi", "index": 0, "service_group": "Ops", "service_name": "Queue",
+                            "mappings": [
+                                ["field": "pending", "label": "In Queue"],
+                                ["field": "state"],
+                                ["field": "unmapped_extra"],
+                            ],
+                        ]],
+                    ],
+                    ["name": "DocsLink", "href": "https://docs.example.invalid"],
+                ],
+                "groups": [[
+                    "name": "Infra",
+                    "services": [
+                        [
+                            "name": "Nodes",
+                            "widgets": [[
+                                "type": "beszel", "index": 0, "service_group": "Infra", "service_name": "Nodes", "version": 2,
+                            ]],
+                        ],
+                        [
+                            "name": "Sonarr",
+                            "widgets": [["type": "sonarr", "index": 0, "service_group": "Infra", "service_name": "Sonarr"]],
+                        ],
+                    ],
+                ]],
+            ],
+        ]
+        let data = try JSONSerialization.data(withJSONObject: board)
+        let inventory = try HomepageLayoutInventory.decode(data, deployment: .init(boardURL: boardURL, sources: [customSource, beszelSource]))
+        XCTAssertEqual(inventory.sections.map(\.title), ["Ops", "Ops / Infra"])
+        XCTAssertEqual(inventory.cards.map(\.type), ["statistics", "unsupported", "statistics", "unsupported"])
+        XCTAssertEqual(inventory.cards[0].binding.fieldLabels?["pending"], "In Queue")
+        XCTAssertTrue(inventory.cards[0].notice?.contains("1 freshness translations, 1 unsupported") == true)
+        XCTAssertEqual(inventory.cards[2].binding.fieldKeys, ["systems", "up"])
+        XCTAssertTrue(inventory.report.entries.contains { $0.outcome == .applied && $0.path.components.last == .index(0) })
+        XCTAssertTrue(inventory.report.entries.contains { $0.outcome == .translated && $0.path.components.last == .index(1) })
+        XCTAssertTrue(inventory.report.entries.contains { $0.outcome == .unsupported && $0.path.components.last == .index(2) })
+        XCTAssertNotNil(inventory.document.root)
+    }
+
 }
