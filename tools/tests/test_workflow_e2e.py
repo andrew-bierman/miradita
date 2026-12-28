@@ -168,12 +168,12 @@ class TestFlightReleaseContractTests(unittest.TestCase):
         self.assertIn("runs-on: xcode-27", self.workflow)
         self.assertIn("name: Require a version tag", self.workflow)
         self.assertIn("^refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$", self.workflow)
-        self.assertIn("Xcode_27*.app", self.workflow)
-        self.assertIn("SDK_MAJOR\" -lt 27", self.workflow)
+        self.assertIn("/Applications/Xcode*.app", self.workflow)
+        self.assertIn('S_MIN" -ge 2', self.workflow)
         for plist in ("App/Info.plist", "App/MiraditaMobile-Info.plist", "App/MiraditaMac-Info.plist"):
             self.assertIn(f"python3 tools/check-export-compliance.py {plist}", self.workflow)
         self.assertIn("python3 tools/check-export-compliance.py --self-test", self.workflow)
-        self.assertIn('XCODE_APP="$(find /Applications -maxdepth 1', self.workflow)
+        self.assertIn("SCORE=$((S_MAJ * 10000 + S_MIN * 100 + X_MIN))", self.workflow)
 
     def test_export_options_and_export_compliance_plists_are_store_ready(self):
         with EXPORT_OPTIONS.open("rb") as handle:
@@ -201,7 +201,7 @@ class TestFlightReleaseContractTests(unittest.TestCase):
         self.assertIn("CODE_SIGN_STYLE: Automatic", yml)
         self.assertNotIn("CODE_SIGNING_ALLOWED: NO", yml)
         self.assertNotIn('CODE_SIGN_IDENTITY: "iPhone Developer"', yml)
-        self.assertIn('CODE_SIGN_IDENTITY: "Apple Distribution"', yml)
+        self.assertNotIn('CODE_SIGN_IDENTITY: "Apple Distribution"', yml)
 
         for target in ("Miradita", "MiraditaMobile", "MiraditaMac"):
             block = project_target_block(yml, target)
