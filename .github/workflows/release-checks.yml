@@ -17,7 +17,8 @@ concurrency:
 jobs:
   verify:
     if: github.event_name != 'pull_request'
-    runs-on: macos-26
+    # Non-UI Python/Node/swift test checks run on GitHub-hosted macOS; keep macmini for iOS UI tests.
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
