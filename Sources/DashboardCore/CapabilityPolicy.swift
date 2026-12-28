@@ -70,6 +70,7 @@ public struct CapabilityPolicy: Equatable, Sendable {
         let configuredBinding = source?.id == card.binding.source && source?.family.rawValue == card.type
         if card.type == "hosts" || (card.binding.source == "beszel" && !configuredBinding) { requirements.insert(.beszel) }
         if card.type.hasPrefix("homarr:") || (card.binding.source.hasPrefix("homarr:") && !configuredBinding) { requirements.insert(.homarrImport) }
+        if DashboardCardSnapshotResolver.isBuiltInDemoSource(card.binding.source) && !configuredBinding { requirements.insert(.healthyDemo) }
         if let source {
             requirements.insert(.homepage)
             if source.activity != nil { requirements.insert(.agentActivity) }
@@ -77,5 +78,138 @@ public struct CapabilityPolicy: Equatable, Sendable {
         let unavailable = Capability.allCases.filter { requirements.contains($0) && !allows($0) }
         guard !unavailable.isEmpty else { return nil }
         return "Unavailable in this build: " + unavailable.map(\.title).joined(separator: ", ") + ". This card and its configuration are preserved."
+    }
+}
+
+/// Shared card-to-snapshot resolution contract used by the dashboard renderer and layout editor.
+/// Configured operational sources always take precedence over built-in demo bindings—even before
+/// their first snapshot arrives—so colliding user source IDs never borrow fixture data or field choices.
+public enum DashboardCardSnapshotResolver {
+    public static let demoShowcasePrefix = "demo:showcase:"
+    public static let legacyDemoSourceIDs: Set<String> = [
+        "demo:audiobookshelf",
+        "demo:jellyfin",
+        "demo:services",
+    ]
+
+    public static func isBuiltInDemoSource(_ sourceID: String) -> Bool {
+        sourceID.hasPrefix(demoShowcasePrefix) || legacyDemoSourceIDs.contains(sourceID)
+    }
+
+    /// Builds the snapshot lookup table used by card editors and field pickers.
+    /// Configured source IDs reserve their keys even while their live snapshot is still loading.
+    public static func layoutSnapshots(
+        operationalSnapshots: [String: WidgetSnapshot],
+        configuredSources: [OperationalSource],
+        policy: CapabilityPolicy,
+        fixtureTime: Date
+    ) -> [String: WidgetSnapshot] {
+        var available = operationalSnapshots
+        let configuredIDs = Set(configuredSources.map(\.id))
+        if policy.allows(.healthyDemo) {
+            for snapshot in DemoShowcase.sections(now: fixtureTime).flatMap(\.cards) {
+                let id = demoShowcasePrefix + snapshot.id
+                if !configuredIDs.contains(id) { available[id] = snapshot }
+            }
+            let statistics = HomarrStatisticsExamples.samples(now: fixtureTime)
+            if !configuredIDs.contains("demo:audiobookshelf") { available["demo:audiobookshelf"] = statistics.first }
+            if !configuredIDs.contains("demo:jellyfin") { available["demo:jellyfin"] = statistics.last }
+            if !configuredIDs.contains("demo:services") {
+                available["demo:services"] = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" }
+            }
+        }
+        return available
+    }
+
+    /// Resolves the widget snapshot rendered for a configured or built-in demo card.
+    public static func resolveSnapshot(
+        card: DashboardConfiguration.Card,
+        configuredSource: OperationalSource?,
+        operationalSnapshots: [String: WidgetSnapshot],
+        policy: CapabilityPolicy,
+        fixtureTime: Date,
+        locale: Locale = .current
+    ) -> WidgetSnapshot {
+        let example: WidgetSnapshot?
+        if configuredSource != nil {
+            example = operationalSnapshots[card.binding.source]
+        } else if policy.allows(.healthyDemo) {
+            if card.binding.source.hasPrefix(demoShowcasePrefix) {
+                let sampleID = String(card.binding.source.dropFirst(demoShowcasePrefix.count))
+                example = DemoShowcase.sections(now: fixtureTime).flatMap(\.cards).first { $0.id == sampleID }
+            } else if card.type == "statistics" {
+                let examples = HomarrStatisticsExamples.samples(now: fixtureTime)
+                example = card.binding.source == "demo:audiobookshelf"
+                    ? examples.first
+                    : card.binding.source == "demo:jellyfin" ? examples.last : nil
+            } else if card.type == "list" && card.binding.source == "demo:services" {
+                example = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" }
+            } else {
+                example = nil
+            }
+        } else {
+            example = nil
+        }
+
+        if let example, case .unsupported = example.value {
+            return WidgetSnapshot(
+                config: .init(
+                    id: card.id,
+                    title: card.title ?? example.config.title,
+                    family: .unsupported,
+                    source: example.config.source,
+                    provenance: example.config.provenance
+                ),
+                value: example.value,
+                sampledAt: example.sampledAt,
+                issue: example.issue,
+                sourceIsStale: example.sourceIsStale,
+                sourceDocument: example.sourceDocument,
+                failedResponse: example.failedResponse,
+                failureValuePolicy: example.failureValuePolicy,
+                fieldNotices: example.fieldNotices
+            )
+        }
+
+        guard let example, example.config.family.rawValue == card.type else {
+            let provenance: DataProvenance = example?.config.provenance
+                ?? configuredSource.map { $0.provenance ?? .live }
+                ?? (isBuiltInDemoSource(card.binding.source) ? .fixture : .live)
+            return WidgetSnapshot(
+                config: .init(
+                    id: card.id,
+                    title: card.title ?? card.type,
+                    family: .unsupported,
+                    source: card.binding.source,
+                    provenance: provenance
+                ),
+                value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)),
+                sampledAt: nil,
+                issue: .unsupported,
+                sourceDocument: example?.sourceDocument,
+                failedResponse: example?.failedResponse,
+                fieldNotices: example?.fieldNotices ?? [:]
+            )
+        }
+
+        let value = CardFieldSelection(binding: card.binding).project(example.value, locale: locale)
+        return WidgetSnapshot(
+            config: .init(
+                id: card.id,
+                title: card.title ?? example.config.title,
+                family: example.config.family,
+                source: example.config.source,
+                staleAfter: example.config.staleAfter,
+                provenance: example.config.provenance
+            ),
+            value: value,
+            sampledAt: example.sampledAt,
+            issue: example.issue,
+            sourceIsStale: example.sourceIsStale,
+            sourceDocument: example.sourceDocument,
+            failedResponse: example.failedResponse,
+            failureValuePolicy: example.failureValuePolicy,
+            fieldNotices: example.fieldNotices
+        )
     }
 }

@@ -634,19 +634,12 @@ struct DashboardView: View {
         }
     }
     private var layoutSnapshots: [String: WidgetSnapshot] {
-        var available = operational.snapshots
-        let configuredIDs = Set(deployment.configuration.sources.map(\.id))
-        if policy.allows(.healthyDemo) {
-            for snapshot in DemoShowcase.sections(now: fixtureTime).flatMap(\.cards) {
-                let id = "demo:showcase:" + snapshot.id
-                if !configuredIDs.contains(id) { available[id] = snapshot }
-            }
-            let statistics = HomarrStatisticsExamples.samples(now: fixtureTime)
-            if !configuredIDs.contains("demo:audiobookshelf") { available["demo:audiobookshelf"] = statistics.first }
-            if !configuredIDs.contains("demo:jellyfin") { available["demo:jellyfin"] = statistics.last }
-            if !configuredIDs.contains("demo:services") { available["demo:services"] = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" } }
-        }
-        return available
+        DashboardCardSnapshotResolver.layoutSnapshots(
+            operationalSnapshots: operational.snapshots,
+            configuredSources: deployment.configuration.sources,
+            policy: policy,
+            fixtureTime: fixtureTime
+        )
     }
     @ViewBuilder private func editingFace(_ card: DashboardConfiguration.Card, configuration: DashboardConfiguration) -> some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -972,29 +965,14 @@ struct DashboardView: View {
         }
     }
     private func configuredSnapshot(_ card: DashboardConfiguration.Card) -> WidgetSnapshot {
-        let example: WidgetSnapshot?
-        if deployment.configuration.source(id: card.binding.source) != nil {
-            example = operational.snapshots[card.binding.source]
-        } else if card.binding.source.hasPrefix("demo:showcase:"), policy.allows(.healthyDemo) {
-            let sampleID = String(card.binding.source.dropFirst("demo:showcase:".count))
-            example = DemoShowcase.sections(now: fixtureTime).flatMap(\.cards).first { $0.id == sampleID }
-        } else if card.type == "statistics" {
-            let examples = HomarrStatisticsExamples.samples(now: fixtureTime)
-            example = card.binding.source == "demo:audiobookshelf" ? examples.first : card.binding.source == "demo:jellyfin" ? examples.last : nil
-        } else if card.type == "list" && card.binding.source == "demo:services" {
-            example = WidgetFixtures.samples(now: fixtureTime).first { $0.config.id == "services" }
-        } else { example = nil }
-        if let example, case .unsupported = example.value {
-            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title,
-                family: .unsupported, source: example.config.source, provenance: example.config.provenance),
-                value: example.value, sampledAt: example.sampledAt, issue: example.issue,
-                sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
-        }
-        guard let example, example.config.family.rawValue == card.type else {
-            return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? card.type, family: .unsupported, source: card.binding.source, provenance: example?.config.provenance ?? deployment.configuration.source(id: card.binding.source).map { $0.provenance ?? .live } ?? ((card.binding.source.hasPrefix("demo:showcase:") || ["demo:audiobookshelf", "demo:jellyfin", "demo:services"].contains(card.binding.source)) ? .fixture : .live)), value: .unsupported(card.notice ?? String(localized: "No native provider for this type and binding.", locale: locale)), sampledAt: nil, issue: .unsupported, sourceDocument: example?.sourceDocument, failedResponse: example?.failedResponse, fieldNotices: example?.fieldNotices ?? [:])
-        }
-        let value = CardFieldSelection(binding: card.binding).project(example.value, locale: locale)
-        return WidgetSnapshot(config: .init(id: card.id, title: card.title ?? example.config.title, family: example.config.family, source: example.config.source, staleAfter: example.config.staleAfter, provenance: example.config.provenance), value: value, sampledAt: example.sampledAt, issue: example.issue, sourceIsStale: example.sourceIsStale, sourceDocument: example.sourceDocument, failedResponse: example.failedResponse, failureValuePolicy: example.failureValuePolicy, fieldNotices: example.fieldNotices)
+        DashboardCardSnapshotResolver.resolveSnapshot(
+            card: card,
+            configuredSource: deployment.configuration.source(id: card.binding.source),
+            operationalSnapshots: operational.snapshots,
+            policy: policy,
+            fixtureTime: fixtureTime,
+            locale: locale
+        )
     }
     private var demoSelection: ((DemoScenario) -> Void)? {
         guard store.isDemo, session.client == nil else { return nil }
