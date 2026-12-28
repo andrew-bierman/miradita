@@ -52,12 +52,16 @@ final class DashboardSyncTests: XCTestCase {
         )
     }
 
-    func testCapabilityPolicyDisablesSyncInRelease() throws {
-        XCTAssertFalse(CapabilityPolicy.release.allows(.iCloudSync))
+    func testCapabilityPolicyEnablesSyncInReleaseAndGatesDisabledPolicy() throws {
+        XCTAssertTrue(CapabilityPolicy.release.allows(.iCloudSync))
         XCTAssertTrue(CapabilityPolicy.development.allows(.iCloudSync))
+        XCTAssertTrue(DashboardSyncCoordinator(policy: .release, store: InMemoryKeyValueSyncStore()).isEnabled)
+
+        let disabledPolicy = try CapabilityPolicy(enabled: [.homepage, .beszel, .healthyDemo])
+        XCTAssertFalse(disabledPolicy.allows(.iCloudSync))
 
         let store = InMemoryKeyValueSyncStore()
-        let coordinator = DashboardSyncCoordinator(policy: .release, store: store)
+        let coordinator = DashboardSyncCoordinator(policy: disabledPolicy, store: store)
         XCTAssertFalse(coordinator.isEnabled)
 
         let payload = DashboardSyncPayload(
