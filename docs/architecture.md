@@ -42,12 +42,12 @@ Miradita is the selected product name. Legacy technical asset/project names do n
 
 ## iCloud sync
 
-Sync is gated by the `iCloudSync` capability: Release builds disable it and never open the iCloud store. In development builds it is off until enabled under Settings → Version History & Sync. Local stores stay authoritative, so editing never depends on iCloud or a network.
+Sync is gated by the `iCloudSync` capability: Release builds disable both iCloud configuration sync and iCloud Keychain credential sync (`DashboardSyncPolicy.keychainSyncEnabled`) and never open the iCloud store. In development builds it is off until enabled under Settings → Version History & Sync. Local stores stay authoritative, so editing never depends on iCloud or a network.
 
 | Shared | Kept on each device |
 | --- | --- |
-| Layout names, sections, cards, order, labels, appearance, paging | Active layout |
-| Source endpoints, fields and bindings, including private server URLs, in the user's own iCloud account | Columns and visual density, after a layout first arrives with its shared defaults |
+| Layout names, sections, cards, order, labels, appearance | Active layout |
+| Source endpoints, fields and bindings, including private server URLs, in the user's own iCloud account | Columns, visual density and TV screen paging, after a layout first arrives with its shared defaults |
 | Credential reference (ID, origin, method) for a newly arriving source | Credential reference for a source already on the device, while its server is unchanged |
 | | Import evidence, passwords, tokens, sessions and live telemetry |
 

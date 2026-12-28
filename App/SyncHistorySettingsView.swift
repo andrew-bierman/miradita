@@ -8,10 +8,17 @@ struct SyncHistorySettingsView: View {
     let sync: DashboardSyncEngine
 
     @Environment(\.capabilityPolicy) private var policy
-    @AppStorage("miradita.icloud.keychain.sync.v1") private var keychainSyncEnabled = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
+    @AppStorage(DashboardSyncPolicy.keychainSyncPreferenceKey) private var keychainSyncEnabled = false
     @State private var pendingRestore: ICloudSyncEnvelope?
     @State private var pendingChoice: DashboardSyncChoice?
     @State private var confirmRemoval = false
+
+    private func closeView() {
+        if let settingsDetailDismiss { settingsDetailDismiss() }
+        else { dismiss() }
+    }
 
     var body: some View {
         List {
@@ -28,8 +35,30 @@ struct SyncHistorySettingsView: View {
                         .accessibilityIdentifier("sync-history-unavailable")
                 }
             }
+            #if os(tvOS)
+            Section {
+                Button("Close") { closeView() }
+                    .accessibilityIdentifier("sync-history-close")
+            }
+            #endif
         }
+        #if os(tvOS)
+        .frame(maxWidth: 1200)
+        .frame(maxWidth: .infinity)
+        #endif
+        .foregroundStyle(.primary)
         .editorTitle("Version History & Sync")
+        #if !os(tvOS)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button { closeView() } label: { EditorBarLabel("Close", systemImage: "xmark") }
+                    .accessibilityIdentifier("sync-history-close")
+                    #if os(macOS)
+                    .keyboardShortcut(.cancelAction)
+                    #endif
+            }
+        }
+        #endif
         .alert("Restore this version?", isPresented: isPresented($pendingRestore), presenting: pendingRestore) { snapshot in
             Button("Restore", role: .destructive) { sync.restore(snapshotID: snapshot.id) }
             Button("Cancel", role: .cancel) { }
@@ -121,7 +150,7 @@ struct SyncHistorySettingsView: View {
         } header: {
             Text("iCloud Sync")
         } footer: {
-            Text("Shares layouts, cards and sources, including private server addresses, through your iCloud account. The selected layout, columns and density stay separate on each device. Passwords, tokens and live data are never included. iCloud delivers changes when it can, so other devices may update later.")
+            Text("Shares layouts, cards and sources, including private server addresses, through your iCloud account. The selected layout, columns, density and TV paging stay separate on each device. Passwords, tokens and live data are never included. iCloud delivers changes when it can, so other devices may update later.")
         }
     }
 
@@ -129,7 +158,7 @@ struct SyncHistorySettingsView: View {
         Section {
             Toggle("Sync credentials via iCloud Keychain", isOn: $keychainSyncEnabled)
                 .accessibilityIdentifier("sync-history-keychain-toggle")
-            Text("When enabled, Beszel sign-in tokens and source credentials use end-to-end encrypted iCloud Keychain (`kSecAttrSynchronizable`). Credentials never touch iCloud Key-Value Storage.")
+            Text("When enabled, Beszel sign-in tokens and source credentials use end-to-end encrypted iCloud Keychain, separate from dashboard sync. Credentials never touch iCloud Key-Value Storage. Changes take effect after restarting Miradita.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         } header: {
