@@ -41,7 +41,9 @@ struct DashboardCardEditor: View {
         DashboardCardSourceChoice.available(sources: sources, hosts: hosts, policy: policy, family: existing?.type)
     }
     private var hasFixedExampleSource: Bool {
-        card.binding.source.hasPrefix("demo:") && snapshots[card.binding.source]?.config.provenance == .fixture
+        !sources.contains(where: { $0.id == card.binding.source })
+            && DashboardCardSnapshotResolver.isBuiltInDemoSource(card.binding.source)
+            && snapshots[card.binding.source]?.config.provenance == .fixture
     }
     private var willReconnect: Bool {
         rebindRequested || existing.map { $0.binding.source != card.binding.source || $0.binding.hostId != card.binding.hostId } == true
