@@ -157,6 +157,277 @@ final class CustomizationPersistenceTests: XCTestCase {
         }
     }
 
+    @MainActor func testHostMetricsLabelsCardOrderSectionsAndChartsSurviveReloadAndRelaunch() async throws {
+        try await isolated { defaults in
+            let store = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            let board = DashboardConfiguration(
+                title: "Living Room",
+                columns: 4,
+                cards: [
+                    .init(
+                        id: "queue",
+                        type: "statistics",
+                        title: "Queue",
+                        binding: .init(source: "configured:queue", fieldKeys: ["waiting", "running"], fieldLabels: ["waiting": "Queued"]),
+                        density: .compact,
+                        size: .small
+                    ),
+                    .init(
+                        id: "computers",
+                        type: "hosts",
+                        title: "Servers",
+                        binding: .init(source: "beszel", hostId: "host-a", fieldKeys: ["cpu", "load", "memory"], fieldLabels: ["memory": "RAM"]),
+                        density: .detailed,
+                        size: .large
+                    ),
+                    .init(
+                        id: "chart",
+                        type: "hostChart",
+                        title: "CPU history",
+                        binding: .init(source: "beszel", hostId: "host-a"),
+                        chart: .init(seriesID: "cpu", style: .area),
+                        size: .medium
+                    )
+                ],
+                sections: [
+                    .init(id: "apps", title: "Apps", cardIDs: ["queue"]),
+                    .init(id: "infra", title: "Infrastructure", cardIDs: ["chart", "computers"])
+                ],
+                visualDensity: .comfortable,
+                screenPaging: true,
+                appearance: .init(background: .midnight, accent: .teal)
+            )
+            XCTAssertTrue(store.apply(try board.encoded()))
+            let savedCollection = defaults.data(forKey: ConfigurationStore.collectionStorageKey)
+            let savedConfiguration = defaults.data(forKey: ConfigurationStore.storageKey)
+            XCTAssertNotNil(savedCollection)
+            XCTAssertNotNil(savedConfiguration)
+
+            // Dismissing Settings / reloading the stored collection must not rewrite or lose selections.
+            XCTAssertTrue(store.reloadSavedLayouts())
+            XCTAssertEqual(store.configuration, board)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.collectionStorageKey), savedCollection)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.storageKey), savedConfiguration)
+
+            // A fresh store models background termination and relaunch from the same device storage.
+            let relaunched = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            XCTAssertEqual(relaunched.configuration, board)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.collectionStorageKey), savedCollection)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.storageKey), savedConfiguration)
+            XCTAssertEqual(relaunched.configuration.cards.map(\.id), ["queue", "computers", "chart"])
+            XCTAssertEqual(relaunched.configuration.sections?.map(\.id), ["apps", "infra"])
+            XCTAssertEqual(relaunched.configuration.sections?.map(\.cardIDs), [["queue"], ["chart", "computers"]])
+            XCTAssertEqual(relaunched.configuration.cards[0].binding.fieldKeys, ["waiting", "running"])
+            XCTAssertEqual(relaunched.configuration.cards[0].binding.fieldLabels, ["waiting": "Queued"])
+            XCTAssertEqual(relaunched.configuration.cards[1].binding.hostId, "host-a")
+            XCTAssertEqual(relaunched.configuration.cards[1].binding.fieldKeys, ["cpu", "load", "memory"])
+            XCTAssertEqual(relaunched.configuration.cards[1].binding.fieldLabels, ["memory": "RAM"])
+            XCTAssertEqual(relaunched.configuration.cards[1].size, .large)
+            XCTAssertEqual(relaunched.configuration.cards[1].presentationDensity, .detailed)
+            XCTAssertEqual(relaunched.configuration.cards[2].chart, .init(seriesID: "cpu", style: .area))
+            XCTAssertEqual(relaunched.configuration.columns, 4)
+            XCTAssertEqual(relaunched.configuration.resolvedVisualDensity, .comfortable)
+            XCTAssertEqual(relaunched.configuration.resolvedAppearance, .init(background: .midnight, accent: .teal))
+            XCTAssertTrue(relaunched.configuration.usesScreenPaging)
+        }
+    }
+
+    @MainActor func testUnavailableStaleAndCrossObjectInvalidSourceUpdatesPreserveCustomization() async throws {
+        try await isolated { defaults in
+            let boardURL = try XCTUnwrap(URL(string: "https://example.invalid/board"))
+            let connection = try SourceLayoutConnection(provider: "homepage", boardURL: boardURL)
+            let sourceEntity = SourceLayoutBaseline.Card(
+                id: "wire-queue",
+                identity: .binding("queue"),
+                card: .init(id: "wire-queue", type: "statistics", title: "Queue", binding: .init(source: "configured:queue"))
+            )
+            let baseline = SourceLayoutBaseline(connection: connection, cards: [sourceEntity])
+            let nativeCard = DashboardConfiguration.Card(
+                id: "native-queue",
+                type: "statistics",
+                title: "My Queue",
+                binding: .init(source: "configured:queue", fieldKeys: ["waiting"], fieldLabels: ["waiting": "Queued"]),
+                density: .compact,
+                size: .large
+            )
+            let configuration = DashboardConfiguration(
+                title: "Personal",
+                columns: 3,
+                cards: [nativeCard],
+                sections: [.init(id: "main", title: "My Main", cardIDs: ["native-queue"])]
+            )
+            var ownership = DashboardLayoutOwnership(baseline: baseline, cardMappings: ["wire-queue": "native-queue"])
+            ownership.title = .set("Personal")
+            ownership.sectionTitles["main"] = "My Main"
+            ownership.overrides.cards["native-queue"] = .init()
+            ownership.overrides.cards["native-queue"]?.title = .set("My Queue")
+            ownership.overrides.cards["native-queue"]?.binding = .set(nativeCard.binding)
+            ownership.overrides.cards["native-queue"]?.size = .set(.large)
+            ownership.overrides.cards["native-queue"]?.density = .set(.compact)
+            let owned = DashboardOwnedLayout(configuration: configuration, ownership: ownership)
+
+            let store = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            XCTAssertTrue(store.applyImport(owned, confirmation: store.importConfirmation(sourceGeneration: 1), sourceGeneration: 1))
+            let savedCollection = defaults.data(forKey: ConfigurationStore.collectionStorageKey)
+            let savedConfiguration = defaults.data(forKey: ConfigurationStore.storageKey)
+
+            // An unavailable source must not advance the baseline or remove imported/customized content.
+            XCTAssertThrowsError(try DashboardLayoutReconciliation.prepare(current: store.ownedLayout, update: .unavailable)) { error in
+                XCTAssertEqual(error as? DashboardOwnershipError, .unavailableSource)
+            }
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.collectionStorageKey), savedCollection)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.storageKey), savedConfiguration)
+
+            let renamedEntity = SourceLayoutBaseline.Card(
+                id: "wire-queue-2",
+                identity: .binding("queue"),
+                card: .init(id: "wire-queue-2", type: "statistics", title: "Queue renamed", binding: .init(source: "configured:queue"))
+            )
+            let updatedBaseline = SourceLayoutBaseline(connection: connection, cards: [renamedEntity])
+            let preview = try DashboardLayoutReconciliation.prepare(current: store.ownedLayout, update: .available(updatedBaseline))
+            XCTAssertTrue(preview.conflicts.isEmpty)
+            let resolved = try DashboardLayoutResolver.resolve(preview)
+            XCTAssertEqual(resolved.configuration.title, "Personal")
+            XCTAssertEqual(resolved.configuration.columns, 3)
+            XCTAssertEqual(resolved.configuration.cards, [nativeCard])
+            XCTAssertEqual(resolved.configuration.sections, [.init(id: "main", title: "My Main", cardIDs: ["native-queue"])])
+            XCTAssertEqual(resolved.ownership.baseline?.cards.map(\.id), ["wire-queue-2"])
+
+            // A stale preview confirmation cannot commit and leaves every saved byte intact.
+            let previewed = store.importConfirmation(sourceGeneration: 2, authorizationRevision: 4)
+            XCTAssertFalse(store.applyImport(resolved, confirmation: previewed, sourceGeneration: 2, authorizationRevision: 5))
+            XCTAssertEqual(store.error, DashboardOwnershipError.stalePreview.localizedDescription)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.collectionStorageKey), savedCollection)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.storageKey), savedConfiguration)
+
+            // A structurally invalid ownership candidate is rejected before any write.
+            var orphaned = store.ownedLayout
+            orphaned.ownership.missingSourceCards["orphan"] = .init(connection: connection, card: renamedEntity)
+            XCTAssertFalse(store.applyImport(orphaned, confirmation: store.importConfirmation(sourceGeneration: 2, authorizationRevision: 4),
+                                             sourceGeneration: 2, authorizationRevision: 4))
+            XCTAssertEqual(store.error, DashboardOwnershipError.invalid.localizedDescription)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.collectionStorageKey), savedCollection)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.storageKey), savedConfiguration)
+
+            XCTAssertTrue(store.applyImport(resolved, confirmation: previewed, sourceGeneration: 2, authorizationRevision: 4))
+            let relaunched = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            XCTAssertEqual(relaunched.configuration, resolved.configuration)
+            XCTAssertEqual(relaunched.ownedLayout, resolved)
+            XCTAssertEqual(relaunched.ownedLayout.ownership.baseline?.cards.map(\.id), ["wire-queue-2"])
+        }
+    }
+
+    @MainActor func testStaleResetCannotDiscardCustomizationAndConfirmedResetReplacesOnlyActiveLayout() async throws {
+        try await isolated { defaults in
+            let store = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            let customized = DashboardConfiguration(
+                title: "Customized",
+                columns: 4,
+                cards: [
+                    .init(id: "computers", type: "hosts", title: "Servers",
+                          binding: .init(source: "beszel", fieldKeys: ["cpu", "memory"], fieldLabels: ["memory": "RAM"]),
+                          density: .detailed, size: .large),
+                    .init(id: "queue", type: "statistics", title: "Queue",
+                          binding: .init(source: "configured:queue", fieldKeys: ["waiting"], fieldLabels: ["waiting": "Queued"]),
+                          density: .compact, size: .small)
+                ],
+                sections: [.init(id: "main", title: "Main", cardIDs: ["computers", "queue"])],
+                visualDensity: .comfortable,
+                screenPaging: true,
+                appearance: .init(background: .slate, accent: .purple)
+            )
+            XCTAssertTrue(store.apply(try customized.encoded()))
+            var appearanceDraft = DashboardLayoutDraft(configuration: store.configuration)
+            XCTAssertTrue(appearanceDraft.resetAppearance())
+            XCTAssertNil(appearanceDraft.current.appearance)
+            XCTAssertNil(appearanceDraft.current.visualDensity)
+            XCTAssertEqual(appearanceDraft.current.cards, customized.cards)
+            XCTAssertEqual(appearanceDraft.current.sections, customized.sections)
+            XCTAssertEqual(appearanceDraft.current.columns, customized.columns)
+            XCTAssertTrue(appearanceDraft.current.usesScreenPaging)
+            let activeID = store.activeLayoutID
+            let secondary = DashboardConfiguration(
+                title: "Secondary",
+                columns: 1,
+                cards: [.init(id: "secondary", type: "list", binding: .init(source: "secondary"))]
+            )
+            XCTAssertTrue(store.createLayout(name: "Secondary", configuration: secondary))
+            let secondaryID = store.activeLayoutID
+            XCTAssertNotEqual(activeID, secondaryID)
+            XCTAssertTrue(store.selectLayout(id: activeID))
+
+            let staleReset = store.importConfirmation(sourceGeneration: 10, authorizationRevision: 3)
+            let reset = try DashboardLayoutOwnership.migrateNative(.standard)
+            var edited = store.configuration
+            edited.title = "Customized Again"
+            XCTAssertTrue(store.apply(try edited.encoded(), expectedLayoutID: activeID))
+            let editedCollection = defaults.data(forKey: ConfigurationStore.collectionStorageKey)
+            let editedConfiguration = defaults.data(forKey: ConfigurationStore.storageKey)
+
+            XCTAssertFalse(store.applyImport(reset, confirmation: staleReset, sourceGeneration: 10, authorizationRevision: 3))
+            XCTAssertEqual(store.error, DashboardOwnershipError.stalePreview.localizedDescription)
+            XCTAssertEqual(store.configuration, edited)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.collectionStorageKey), editedCollection)
+            XCTAssertEqual(defaults.data(forKey: ConfigurationStore.storageKey), editedConfiguration)
+
+            let confirmedReset = store.importConfirmation(sourceGeneration: 11, authorizationRevision: 4)
+            XCTAssertTrue(store.applyImport(reset, confirmation: confirmedReset, sourceGeneration: 11, authorizationRevision: 4))
+            XCTAssertEqual(store.configuration, .standard)
+            let relaunched = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            XCTAssertEqual(relaunched.activeLayoutID, activeID)
+            XCTAssertEqual(relaunched.configuration, .standard)
+            XCTAssertEqual(relaunched.layouts.first { $0.id == secondaryID }?.configuration, secondary)
+        }
+    }
+
+    @MainActor func testDisabledHomarrImportAndKitchenSinkPreserveSavedCustomizationBytes() async throws {
+        try await isolated { defaults in
+            let fullStore = ConfigurationStore(defaults: defaults, arguments: [], policy: .release)
+            let homarrCard = DashboardConfiguration.Card(
+                id: "homarr-books",
+                type: "statistics",
+                title: "Books",
+                binding: .init(source: "homarr:books", fieldKeys: ["loans"], fieldLabels: ["loans": "Checked out"]),
+                density: .compact,
+                capability: "homarrImport",
+                size: .small
+            )
+            let board = DashboardConfiguration(
+                title: "Preserved",
+                columns: 3,
+                cards: [
+                    .init(id: "computers", type: "hosts", title: "Servers",
+                          binding: .init(source: "beszel", fieldKeys: ["cpu", "memory"], fieldLabels: ["memory": "RAM"]),
+                          density: .detailed, size: .large),
+                    homarrCard
+                ],
+                sections: [.init(id: "main", title: "Main", cardIDs: ["computers", "homarr-books"])],
+                appearance: .init(background: .midnight, accent: .teal)
+            )
+            XCTAssertTrue(fullStore.apply(try board.encoded()))
+
+            let restrictedPolicy = try CapabilityPolicy(enabled: [.beszel])
+            let store = ConfigurationStore(defaults: defaults, arguments: [], policy: restrictedPolicy)
+            XCTAssertEqual(store.configuration, board)
+            let keys = [ConfigurationStore.storageKey, ConfigurationStore.collectionStorageKey,
+                        ConfigurationStore.activeLayoutStorageKey, ConfigurationStore.legacyBackupStorageKey]
+            let before = defaults.dictionaryRepresentation().filter { keys.contains($0.key) } as NSDictionary
+
+            XCTAssertFalse(store.apply(Data(#"{"name":"Homarr","layouts":[],"items":[]}"#.utf8)))
+            XCTAssertEqual(store.error, ConfigurationError.featureUnavailable("Homarr import is unavailable in this build. Existing native configurations are preserved.").localizedDescription)
+            XCTAssertFalse(store.createKitchenSinkLayout())
+            XCTAssertEqual(store.error, ConfigurationError.featureUnavailable("Kitchen Sink layout is unavailable in this build. Existing native configurations are preserved.").localizedDescription)
+
+            let after = defaults.dictionaryRepresentation().filter { keys.contains($0.key) } as NSDictionary
+            XCTAssertTrue(before.isEqual(to: after))
+            XCTAssertEqual(store.configuration, board)
+            XCTAssertEqual(store.layouts.map(\.configuration), [board])
+            let reason = try XCTUnwrap(restrictedPolicy.resolve(card: homarrCard, source: nil))
+            XCTAssertTrue(reason.contains("Homarr import"))
+            XCTAssertEqual(ConfigurationStore(defaults: defaults, arguments: [], policy: restrictedPolicy).configuration, board)
+        }
+    }
+
     @MainActor func testDensityAppearancePagingAndFieldSelectionSurviveRelaunch() async throws {
         try await isolated { defaults in
             let store = ConfigurationStore(defaults: defaults, arguments: [])
