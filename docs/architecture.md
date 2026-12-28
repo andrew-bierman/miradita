@@ -2,6 +2,14 @@
 
 `Sources/DashboardCore` owns typed provider/client, configuration, persistence, ownership and session contracts. `App` owns native SwiftUI/Swift Charts presentation. Package tests cover core/formatting contracts; native UI and physical acceptance are separate. No web dashboard is embedded.
 
+## Typed composition and capability policy
+
+Dashboard sections, cards, presentation defaults and feature availability are driven from validated `DashboardConfiguration` models and a single `CapabilityPolicy` resolution point (`Sources/DashboardCore/CapabilityPolicy.swift`):
+
+- **Release defaults vs. development overrides:** `CapabilityPolicy.release` enables `[.homepage, .beszel, .healthyDemo]` and ignores launch/environment overrides in Release builds. `CapabilityPolicy.development` enables all capabilities (including `.homarrImport`, `.scenarioGallery`, `.agentActivity`, and `.iCloudSync`) and supports `--release-capabilities` in Debug for production-availability testing. Dependency rules (`.scenarioGallery -> .healthyDemo`, `.agentActivity -> .homepage`) are enforced at policy construction.
+- **Opaque configured identities:** `CapabilityPolicy.resolve` and `DashboardCardSnapshotResolver` derive adapter requirements from the actual configured `OperationalSource` contract rather than binding-name conventions alone. Configured sources named `beszel`, `homarr:*`, or `demo:*` remain available under Homepage-enabled policies and take precedence over built-in demo fixtures even before their first snapshot arrives; unconfigured/mismatched legacy or demo bindings retain their `.beszel`, `.homarrImport`, or `.healthyDemo` gates.
+- **Preservation over silent drop:** Cards referencing disabled or unknown capabilities remain intact in saved layouts with an explicit availability reason rather than being discarded or silently rebound.
+
 ## Data and provider limits
 
 Adapters preserve supported data within explicit payload, pagination, inspection and history bounds. Selection controls presentation, not permission to silently discard retained fields. Typed values distinguish zero, null, unavailable, unsupported and stale/last-good state. Credential-like data is suppressed; arbitrary authenticated strings must not enter diagnostic exports.
