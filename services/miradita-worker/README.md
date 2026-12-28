@@ -52,7 +52,10 @@ After dependencies are present, these package commands check the prepared servic
 
 ```sh
 npm test
-WRANGLER_SEND_METRICS=false WRANGLER_LOG_PATH=.wrangler/logs npx wrangler deploy --config wrangler.reviewer.jsonc --dry-run --outdir .out/reviewer
+WRANGLER_SEND_METRICS=false WRANGLER_LOG_PATH=.wrangler/logs npm run check:reviewer
+npm run verify:sandbox -- --origin https://miradita-reviewer-sandbox.abbierman101.workers.dev
+# Optional authenticated check (never pass the password on argv):
+MIRADITA_SANDBOX_PASSWORD='...' npm run verify:sandbox -- --origin https://miradita-reviewer-sandbox.abbierman101.workers.dev
 ```
 
 The release owner then verifies actual static routing through local Wrangler and the exact public HTTPS deployment: anonymous HTML pages; protected anonymous/wrong/valid API requests; two hosts and 60-point histories; all three Basic-authorized source proxies; unsupported writes; JSON unknown API responses; and binding readback. A dry run or an in-memory unit test does not establish public availability or native UI acceptance. See the [release readiness tracker](../../docs/release/release-readiness.md) for accepted evidence and remaining gates.

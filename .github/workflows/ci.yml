@@ -39,6 +39,13 @@ jobs:
           python3 tools/check-export-compliance.py App/Info.plist
           python3 tools/check-export-compliance.py App/MiraditaMobile-Info.plist
           python3 tools/check-export-compliance.py App/MiraditaMac-Info.plist
+      - name: Check tvOS release artifact and receipt verifiers
+        run: python3 -B -m unittest discover -s tools/tests -p 'test_tvos_*.py'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check public reviewer sandbox worker and static site
+        run: node --test --test-concurrency=2 services/miradita-worker/test/*.test.mjs
 
   changes:
     # Only pushes to non-main branches are filtered. When this job is skipped
