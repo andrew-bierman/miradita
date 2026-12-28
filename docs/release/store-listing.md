@@ -37,29 +37,27 @@ dashboard,monitoring,homelab,server,beszel,homepage,metrics,status,charts,selfho
 ### Promotional text
 
 ```text
-Give your computers, services and metrics a place on the big screen. Make a dashboard your own, or explore the built-in demo.
+Put your servers, services, and live metrics on the big screen. Customize your layout or explore the built-in offline demo—no account required.
 ```
 
 ### Description
 
 ```text
-Bring your monitoring dashboard to Apple TV.
+Bring your home server and service dashboards to the big screen.
 
-Miradita puts your computers, services and metrics on the big screen. Connect to Beszel for computer statistics and history, or bring in supported cards from your Homepage dashboard.
+Miradita turns Apple TV into a clean, glanceable status board for your computers, apps, and live metrics. Connect to Beszel for system health and performance history, or bring in cards from your Homepage dashboard.
 
 MAKE IT YOURS
-Arrange and resize cards, organize sections, and choose the values and labels that matter to you. Save separate layouts for different views. Adjust appearance, density, columns and paging in Settings.
+Arrange and resize cards, organize sections, and highlight the numbers and labels that matter most. Save separate layouts for different views and tune appearance, density, columns, and paging right in Settings.
 
-TAKE A CLOSER LOOK
-Open cards to explore their details and available history. Keep the dashboard clear in View mode, then enter Edit when you want to change the layout or manage connections.
+EXPLORE THE DETAILS
+Open any card to inspect live metrics and historical charts. Keep the screen uncluttered in View mode, then switch to Edit whenever you want to adjust your layout or manage connections.
 
-EXPLORE BEFORE CONNECTING
-Try the built-in offline demo without an account or server. Its computers, services and other sample cards use clearly labeled invented data.
+TRY IT INSTANTLY
+Explore the built-in offline demo right out of the box—no account or server required.
 
-CONNECT YOUR OWN SOURCES
-Your Apple TV needs access to a compatible Beszel or Homepage server to display your own data. Homepage support depends on the widget and available fields; preview the import and its coverage before applying it. Source definitions and some advanced options require configuration JSON. Beszel sign-in and Homepage source authorization are separate.
-
-Layouts and remembered connections are stored on your device. Use HTTPS for your server connections.
+CONNECT YOUR OWN SERVERS
+Connect directly to your Beszel or Homepage server over HTTPS. Layouts and remembered connections stay private on your device with no ads or third-party tracking.
 ```
 
 ### Copyright
