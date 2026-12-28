@@ -70,16 +70,29 @@ def validate_app_icons(root: Path) -> list[str]:
             problems.append(f"Invalid JSON in {rel_iconset}/Contents.json: {err}")
             continue
 
-        images = contents.get("images") or []
+        if not isinstance(contents, dict):
+            problems.append(f"{rel_iconset}/Contents.json: expected a JSON object, got {type(contents).__name__}")
+            continue
+
+        images = contents.get("images")
+        if images is None:
+            problems.append(f"{rel_iconset}/Contents.json has no image entries")
+            continue
+        if not isinstance(images, list):
+            problems.append(f"{rel_iconset}/Contents.json: 'images' must be a list, got {type(images).__name__}")
+            continue
         if not images:
             problems.append(f"{rel_iconset}/Contents.json has no image entries")
             continue
 
         referenced: set[str] = set()
         for entry in images:
+            if not isinstance(entry, dict):
+                problems.append(f"{rel_iconset}: image entry must be a JSON object, got {type(entry).__name__}: {entry!r}")
+                continue
             filename = entry.get("filename")
-            if not filename:
-                problems.append(f"{rel_iconset}: entry missing filename: {entry}")
+            if not isinstance(filename, str) or not filename.strip():
+                problems.append(f"{rel_iconset}: entry missing filename or filename is not a string: {entry!r}")
                 continue
             referenced.add(filename)
             png_path = iconset / filename
@@ -88,7 +101,7 @@ def validate_app_icons(root: Path) -> list[str]:
                 continue
 
             match = re.fullmatch(r"(\d+)x(\d+)", str(entry.get("size") or ""))
-            scale_match = re.fullmatch(r"(\d+)x", str(entry.get("scale") or "1x"))
+            scale_match = re.fullmatch(r"([1-9]\d*)x", str(entry.get("scale") or "1x"))
             if not match or not scale_match:
                 problems.append(f"{rel_iconset}/{filename}: invalid size/scale {entry.get('size')} @ {entry.get('scale')}")
                 continue
@@ -125,6 +138,8 @@ def validate_export_options(root: Path) -> list[str]:
         plist = plistlib.loads(export_plist.read_bytes())
     except Exception as err:  # noqa: BLE001
         return [f"Invalid plist in App/ExportOptions-AppStore.plist: {err}"]
+    if not isinstance(plist, dict):
+        return [f"App/ExportOptions-AppStore.plist: expected dictionary root, got {type(plist).__name__}"]
     if plist.get("method") != "app-store-connect":
         return [f"App/ExportOptions-AppStore.plist: expected method 'app-store-connect', got {plist.get('method')!r}"]
     return []
