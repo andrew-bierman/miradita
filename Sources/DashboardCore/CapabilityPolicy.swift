@@ -172,7 +172,7 @@ public enum DashboardCardSnapshotResolver {
         }
 
         guard let example, example.config.family.rawValue == card.type else {
-            let provenance: DataProvenance = example?.config.provenance
+            let provenance: SourceProvenance = example?.config.provenance
                 ?? configuredSource.map { $0.provenance ?? .live }
                 ?? (isBuiltInDemoSource(card.binding.source) ? .fixture : .live)
             return WidgetSnapshot(
