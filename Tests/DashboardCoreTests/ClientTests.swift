@@ -136,7 +136,8 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(summary.batteryState, .charging)
         XCTAssertEqual(summary.wifi["wlan0"], HostWiFiSummary(ssid: "Home", signalDBm: -52))
         XCTAssertNil(hosts[0].metrics)
-        XCTAssertTrue(hosts[0].historyUnavailable)
+        XCTAssertTrue(hosts[0].history.isEmpty)
+        XCTAssertFalse(hosts[0].historyUnavailable)
         XCTAssertNil(hosts[1].infoSummary, "A summary with only values already on the snapshot is not duplicated")
     }
     func testSelectedHTTPSOriginAndEncodedHostFilter() async throws {
@@ -184,6 +185,9 @@ final class ClientTests: XCTestCase {
                     let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
                     XCTAssertEqual(query.first { $0.name == "perPage" }?.value, "60")
                     return (200, history)
+                }
+                if request.url!.path.contains("container_stats") {
+                    return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
                 }
                 XCTAssertEqual(request.url?.path, "/api/collections/systems/records")
                 return (200, systems)

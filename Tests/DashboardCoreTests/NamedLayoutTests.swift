@@ -58,7 +58,7 @@ final class NamedLayoutTests: XCTestCase {
 
     @MainActor func testCardFieldsInvalidSelectionAndStorageFailurePreserveAllSavedBytes() throws {
         try isolated { defaults in
-            let store = ConfigurationStore(defaults: defaults, arguments: [], storageBudgetBytes: 20 * 1_024)
+            let store = ConfigurationStore(defaults: defaults, arguments: [], storageBudgetBytes: 128 * 1_024)
             let card = DashboardConfiguration.Card(id: "target", type: "statistics", binding: .init(source: "configured"))
             XCTAssertTrue(store.apply(try DashboardConfiguration(title: "Board", cards: [card]).encoded()))
             let keys = [ConfigurationStore.storageKey, ConfigurationStore.collectionStorageKey, ConfigurationStore.activeLayoutStorageKey, ConfigurationStore.legacyBackupStorageKey]
@@ -66,7 +66,7 @@ final class NamedLayoutTests: XCTestCase {
             let invalid = CardFieldSelection(binding: .init(source: "configured", fieldKeys: ["a", "a"]))
             XCTAssertFalse(store.applyCardFields(invalid, original: card, expectedLayoutID: store.activeLayoutID))
             XCTAssertEqual(defaults.dictionaryRepresentation().filter { keys.contains($0.key) } as NSDictionary, before)
-            defaults.set(Data(repeating: 1, count: 40 * 1_024), forKey: "retained-other-settings")
+            defaults.set(Data(repeating: 1, count: 160 * 1_024), forKey: "retained-other-settings")
             let valid = CardFieldSelection(binding: .init(source: "configured", fieldKeys: [], fieldLabels: nil))
             XCTAssertFalse(store.applyCardFields(valid, original: card, expectedLayoutID: store.activeLayoutID))
             XCTAssertEqual(store.configuration.cards, [card])
@@ -285,9 +285,9 @@ final class NamedLayoutTests: XCTestCase {
             let layout = NamedDashboardLayout(id: "saved", name: "Everyday", configuration: .standard)
             defaults.set(try DashboardLayoutCollection(layouts: [layout]).encoded(), forKey: ConfigurationStore.collectionStorageKey)
             defaults.set("missing", forKey: ConfigurationStore.activeLayoutStorageKey)
-            defaults.set(Data(repeating: 9, count: 40 * 1_024), forKey: "other-retained-settings")
+            defaults.set(Data(repeating: 9, count: 160 * 1_024), forKey: "other-retained-settings")
             let before = defaults.dictionaryRepresentation()
-            let store = ConfigurationStore(defaults: defaults, arguments: [], storageBudgetBytes: 20 * 1_024)
+            let store = ConfigurationStore(defaults: defaults, arguments: [], storageBudgetBytes: 128 * 1_024)
             XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: defaults.dictionaryRepresentation()))
             XCTAssertEqual(store.activeLayoutID, "saved")
             XCTAssertEqual(store.configuration, .standard)

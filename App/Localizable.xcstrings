@@ -1402,38 +1402,38 @@
         }
       }
     },
-    "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network.": {
+    "Could not connect to that server (Network %@). Check the server address, its port and that this device is on the same network.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network."
+            "value": "Could not connect to that server (Network %@). Check the server address, its port and that this device is on the same network."
           }
         }
       }
     },
-    "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time.": {
+    "Could not establish a secure connection (Network %@). Check the server's HTTPS certificate and this device's date and time.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time."
+            "value": "Could not establish a secure connection (Network %@). Check the server's HTTPS certificate and this device's date and time."
           }
         }
       }
     },
-    "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry.": {
+    "Could not find that server (Network %@). Check the hostname and this device's DNS or Wi-Fi, then retry.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry."
+            "value": "Could not find that server (Network %@). Check the hostname and this device's DNS or Wi-Fi, then retry."
           }
         }
       }
@@ -1461,14 +1461,14 @@
         }
       }
     },
-    "Could not reach the server (Network %lld). Check this device's network access and retry.": {
+    "Could not reach the server (Network %@). Check this device's network access and retry.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not reach the server (Network %lld). Check this device's network access and retry."
+            "value": "Could not reach the server (Network %@). Check this device's network access and retry."
           }
         }
       }
@@ -2396,14 +2396,14 @@
         }
       }
     },
-    "Hub request failed (HTTP %lld).": {
+    "Hub request failed (HTTP %@).": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hub request failed (HTTP %lld)."
+            "value": "Hub request failed (HTTP %@)."
           }
         }
       }
@@ -4581,14 +4581,14 @@
         }
       }
     },
-    "The server did not respond in time (Network %lld). Check this device's network access and retry.": {
+    "The server did not respond in time (Network %@). Check this device's network access and retry.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not respond in time (Network %lld). Check this device's network access and retry."
+            "value": "The server did not respond in time (Network %@). Check this device's network access and retry."
           }
         }
       }
