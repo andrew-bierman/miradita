@@ -30,7 +30,10 @@ class E2EWorkflowTests(unittest.TestCase):
         self.ci = CI_WORKFLOW.read_text()
 
     def test_e2e_workflow_skips_macos_on_pr_and_runs_all_journeys_on_main(self):
-        self.assertRegex(self.e2e, r"(?m)^on:\n  pull_request:")
+        self.assertRegex(
+            self.e2e,
+            r"(?m)^on:\n  pull_request:\n  push:\n    branches: \[main\]\n    paths-ignore:\n      - '\*\*/\*\.md'\n      - 'docs/\*\*'\n      - '\.github/ISSUE_TEMPLATE/\*\*'\n  workflow_dispatch:",
+        )
         job = job_block(self.e2e, "e2e")
         self.assertIn("if: ${{ github.event_name != 'pull_request' }}", job)
         self.assertIn("runs-on: macos-26", job)
@@ -42,7 +45,10 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertIn("run: python3 scripts/e2e", job)
 
     def test_ci_workflow_skips_macos_jobs_on_prs_with_private_gating(self):
-        self.assertRegex(self.ci, r"(?m)^on:\n  push:\n    branches: \[main\]\n  pull_request:")
+        self.assertRegex(
+            self.ci,
+            r"(?m)^on:\n  push:\n    branches: \[main\]\n    paths-ignore:\n      - '\*\*/\*\.md'\n      - 'docs/\*\*'\n      - '!docs/branding/\*\*'\n      - '!docs/release/\*\*'\n      - '\.github/ISSUE_TEMPLATE/\*\*'\n  pull_request:",
+        )
         portable = job_block(self.ci, "portable")
         native = job_block(self.ci, "native")
         self.assertIn(PRIVATE_ANY_MAIN_GATE, portable)

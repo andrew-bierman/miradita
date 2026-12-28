@@ -3,6 +3,12 @@ name: Native checks
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '!docs/branding/**'
+      - '!docs/release/**'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
   workflow_dispatch:
 
