@@ -77,7 +77,7 @@ targets:
           CODE_SIGN_IDENTITY: "Apple Development"
         CloudRelease:
           PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
-          CODE_SIGN_IDENTITY: "Apple Distribution"
+          CODE_SIGN_IDENTITY: "Apple Development"
     info:
       path: App/MiraditaMobile-Info.plist
       properties:
