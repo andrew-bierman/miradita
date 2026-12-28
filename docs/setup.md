@@ -12,6 +12,12 @@ HTTP is supported for self-hosted servers but exposes credentials and measuremen
 
 Provider/source definitions outside the native board-endpoint, credential and field controls remain Advanced JSON. The card Source picker chooses compatible already-configured sources; it does not discover arbitrary integrations or create provider schemas.
 
+## Settings ownership and remote configuration
+
+A single native **Settings** destination owns Connections (Beszel sign-in, Disconnect and forget, Homepage sources, Source & card fields), Appearance & layout (Visible computer metrics, Saved layouts, Edit current layout), Explore (Try the demo), Advanced (Import & configuration, About & privacy), and—in development builds only—iCloud Version History & Sync and Developer testing scenarios. Release builds gate developer-only routes and tools out via `CapabilityPolicy.release`, and `ConfigurationView` hides Homepage configuration and Example board controls whenever `.homepage` or `.healthyDemo` is disabled.
+
+The normal passive dashboard stays free of sign-out, import, demo, and JSON controls, while connection and saved-configuration failure banners retain direct actionable routes (`Sign in again`, `Connection settings`, or `Open Settings`). Remote and keyboard Return navigation advances across Beszel sign-in fields (`Server` -> `Email` -> `Password` -> submit) and source credential fields (`Username` -> `Password`/token -> save), and triggers preview/save from the configuration URL and Homepage board endpoint fields without losing saved settings on cancel, validation failure, or dismissal. Live physical Apple TV keyboard/remote acceptance, VoiceOver/Reduce Motion runtime audits, and signing/distribution remain separate release gates.
+
 ## Native customization and save boundaries
 
 In Edit choose Arrange, then select a card for Edit, Duplicate, Remove, Move, size/detail or existing chart controls. Add card uses compatible existing sources. Choose a destination section when the board has sections. A removed imported card is not permission to delete its source or discard retained inventory. Missing-source cards stay unavailable until explicit compatible rebinding; duplication must not invent working provenance.

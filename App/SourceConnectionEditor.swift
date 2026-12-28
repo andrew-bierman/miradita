@@ -6,6 +6,10 @@ struct SourceConnectionEditor: View {
     let origin: URL
     let reference: SourceAuthorizationReference?
     @Environment(\.dismiss) private var dismiss
+    private enum Field: Hashable {
+        case username, secret
+    }
+    @FocusState private var focusedField: Field?
     @State private var method: SourceAuthorizationReference.Method
     @State private var username = ""
     @State private var secret = ""
@@ -44,12 +48,26 @@ struct SourceConnectionEditor: View {
                 }
                 if method == .basic {
                     TextField("Username", text: $username).autocorrectionDisabled()
+                        .focused($focusedField, equals: .username)
+                        .submitLabel(.next)
+                        .onSubmit { focusedField = .secret }
                         .accessibilityIdentifier("source-auth-username")
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
                         #endif
                 }
                 SecureField(method == .basic ? "Password" : "Bearer token", text: $secret)
+                    .focused($focusedField, equals: .secret)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        if let reference {
+                            if !secret.isEmpty && !connections.working {
+                                Task { await saveCredential(reference) }
+                            }
+                        } else if canCreate {
+                            Task { await create() }
+                        }
+                    }
                     .accessibilityIdentifier("source-auth-secret")
                 Toggle("Remember on this device", isOn: $remember).accessibilityIdentifier("source-auth-remember")
                 Text("Remember saves these source credentials in this device’s non-syncing Keychain. Saved secrets are never shown here.").font(.caption).foregroundStyle(.secondary)

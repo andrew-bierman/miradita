@@ -71,9 +71,11 @@ struct ConfigurationView: View {
                     .accessibilityIdentifier("configure-host-metrics")
                     .disabled(busy)
                 }
-                Button("Configure sources") { showSources = true }
-                    .accessibilityIdentifier("configuration-sources")
-                    .disabled(busy)
+                if DashboardSettingsCatalog.allowsHomepageConfiguration(for: policy) {
+                    Button("Configure sources") { showSources = true }
+                        .accessibilityIdentifier("configuration-sources")
+                        .disabled(busy)
+                }
             } header: {
                 Text("Layout & sources")
             } footer: {
@@ -84,6 +86,8 @@ struct ConfigurationView: View {
 
             Section {
                 configurationURLField
+                    .submitLabel(.go)
+                    .onSubmit { previewConfigurationURL() }
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("configuration-url")
                     .disabled(busy)
@@ -91,25 +95,22 @@ struct ConfigurationView: View {
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
                 Button("Preview configuration URL") {
-                    candidate = nil; inventory = nil; homepageError = nil; importError = nil
-                    captureImportTarget()
-                    download = Task {
-                        let result = await store.load(from: url)
-                        if !Task.isCancelled { candidate = result; importError = store.error }
-                    }
+                    previewConfigurationURL()
                 }
                 .disabled(busy || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("configuration-preview")
-                Button("Preview current Homepage") { previewHomepage() }
-                    .disabled(busy || !policy.allows(.homepage) || deployment.configuration.boardURL == nil)
-                    .accessibilityIdentifier("configuration-homepage")
+                if DashboardSettingsCatalog.allowsHomepageConfiguration(for: policy) {
+                    Button("Preview current Homepage") { previewHomepage() }
+                        .disabled(busy || deployment.configuration.boardURL == nil)
+                        .accessibilityIdentifier("configuration-homepage")
+                }
             } header: {
                 Text("Import a dashboard")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Enter a configuration URL from your dashboard administrator. Previewing leaves your saved layout unchanged.")
                     Text("Use HTTPS without a login, query, or fragment. Redirects are not accepted. This URL is not saved.")
-                    if deployment.configuration.boardURL == nil {
+                    if DashboardSettingsCatalog.allowsHomepageConfiguration(for: policy), deployment.configuration.boardURL == nil {
                         Text("To import Homepage, first add its board endpoint in Configure sources.")
                     }
                 }
@@ -215,16 +216,20 @@ struct ConfigurationView: View {
                         confirmReplacement = true
                     }
                     .accessibilityIdentifier("configuration-reset")
-                    Button("Example board") {
-                        replacement = .showcase
-                        replacementTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision)
-                        confirmReplacement = true
+                    if DashboardSettingsCatalog.allowsExampleBoard(for: policy) {
+                        Button("Example board") {
+                            replacement = .showcase
+                            replacementTarget = store.importConfirmation(sourceGeneration: UInt64(deployment.generation), authorizationRevision: connections.revision)
+                            confirmReplacement = true
+                        }
+                        .accessibilityIdentifier("configuration-example")
                     }
-                    .accessibilityIdentifier("configuration-example")
                 } header: {
                     Text("Advanced sources")
                 } footer: {
-                    Text("The example board contains demo data. Reset and Example board replace only the saved layout after confirmation.")
+                    Text(DashboardSettingsCatalog.allowsExampleBoard(for: policy)
+                        ? "The example board contains demo data. Reset and Example board replace only the saved layout after confirmation."
+                        : "Reset replaces only the saved layout after confirmation.")
                 }
                 .disabled(busy)
             }
@@ -298,7 +303,24 @@ struct ConfigurationView: View {
         }
         .onDisappear {
             guard !showSources, !showHostMetrics, !showImportReport, !showSavedImport, !showOwnershipReview else { return }
-            download?.cancel(); draft = ""; url = ""; candidate = nil; inventory = nil
+            download?.cancel()
+            initializedDraft = false
+            draft = ""
+            url = ""
+            candidate = nil
+            inventory = nil
+            sourceBaseline = nil
+            importTarget = nil
+            homepageLoading = false
+        }
+    }
+    private func previewConfigurationURL() {
+        guard !busy, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        candidate = nil; inventory = nil; homepageError = nil; importError = nil
+        captureImportTarget()
+        download = Task {
+            let result = await store.load(from: url)
+            if !Task.isCancelled { candidate = result; importError = store.error }
         }
     }
     private var previewTitle: LocalizedStringKey {
@@ -389,6 +411,7 @@ struct DeploymentView: View {
     @State private var confirmRemoval = false
     @State private var confirmReload = false
     @State private var showAdvanced = false
+    @State private var saveError: String?
     private var staleJSON: Bool { initialized && draft != savedJSON && expectedGeneration != store.generation }
     private func sourceType(_ presentation: OperationalSource.Presentation) -> LocalizedStringKey {
         switch presentation {
@@ -419,18 +442,19 @@ struct DeploymentView: View {
             Section("Homepage board endpoint") {
                 Text("Enter the endpoint that returns your Homepage board. Saving keeps existing sources and field mappings. Leave it blank to remove only the board address.")
                 TextField("Board endpoint URL", text: $boardURL).autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit { saveBoardEndpoint() }
                     .accessibilityIdentifier("deployment-board-url")
                     #if !os(macOS)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
                 Text("Use HTTP or HTTPS without embedded credentials. HTTP is unencrypted; enter credentials separately in Source credentials.").font(.caption).foregroundStyle(.secondary)
                 Button("Save board endpoint") {
-                    let text = boardURL, expectedBoard = capturedBoardURL
-                    Task { if await connections.saveBoardURL(text, expectedBoardURL: expectedBoard, deployment: store) { closeView() } }
+                    saveBoardEndpoint()
                 }
                     .accessibilityIdentifier("deployment-save-board-url")
                     .disabled(!initialized)
-                if let error = store.error { Text(error).foregroundStyle(.orange) }
+                if let error = store.error, error != saveError { Text(error).foregroundStyle(.orange) }
             }
             Section {
                 Button(showAdvanced ? "Hide advanced source options" : "Advanced: source JSON") { showAdvanced.toggle() }
@@ -442,11 +466,22 @@ struct DeploymentView: View {
                     #if os(tvOS)
                     TextField("Source JSON", text: $draft).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("deployment-json")
                     #else
-                    TextEditor(text: $draft).font(.system(.body, design: .monospaced)).frame(minHeight: 280).accessibilityIdentifier("deployment-json")
+                    TextEditor(text: $draft)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(minHeight: 280)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .accessibilityIdentifier("deployment-json")
                     #endif
                     Button("Save sources") {
                         let data = Data(draft.utf8), generation = expectedGeneration
-                        Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { closeView() } }
+                        saveError = nil
+                        Task {
+                            if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { closeView() }
+                            else { saveError = connections.error }
+                        }
                     }.accessibilityIdentifier("deployment-apply").disabled(!initialized || staleJSON)
                     Button("Remove sources") { removalGeneration = expectedGeneration; confirmRemoval = true }
                         .accessibilityIdentifier("deployment-remove").disabled(!initialized || staleJSON)
@@ -461,7 +496,7 @@ struct DeploymentView: View {
             Section {
                 Button("Reload saved sources") { confirmReload = true }.accessibilityIdentifier("deployment-reload")
             }
-            if let error = connections.error { Section("Source status") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("deployment-save-error") } }
+            if let error = saveError { Section("Source status") { Text(error).foregroundStyle(.orange).accessibilityIdentifier("deployment-save-error") } }
             #if os(tvOS)
             Section {
                 Button("Close") { closeView() }.accessibilityIdentifier("deployment-close")
@@ -484,13 +519,17 @@ struct DeploymentView: View {
             Button("Remove sources", role: .destructive) {
                 if let data = try? DeploymentConfiguration.empty.encoded() {
                     let generation = removalGeneration
-                    Task { if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { store.reset(); closeView() } }
+                    saveError = nil
+                    Task {
+                        if await connections.replaceDeployment(data, deployment: store, expectedGeneration: generation) { store.reset(); closeView() }
+                        else { saveError = connections.error }
+                    }
                 }
             }
             Button("Cancel", role: .cancel) { }
         } message: { Text("This removes operational sources and the Homepage board endpoint from this device. Your dashboard layout and computer sign-in stay unchanged.") }
         .alert("Reload saved sources?", isPresented: $confirmReload) {
-            Button("Reload saved sources", role: .destructive) { refreshDrafts(discardEdits: true) }
+            Button("Reload saved sources", role: .destructive) { saveError = nil; refreshDrafts(discardEdits: true) }
             Button("Cancel", role: .cancel) { }
         } message: { Text("This replaces your unsaved source JSON and board endpoint entries with the saved values.") }
         .onAppear { refreshDrafts() }
@@ -500,6 +539,15 @@ struct DeploymentView: View {
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 540)
         #endif
+    }
+    private func saveBoardEndpoint() {
+        guard initialized, !connections.working else { return }
+        let text = boardURL, expectedBoard = capturedBoardURL
+        saveError = nil
+        Task {
+            if await connections.saveBoardURL(text, expectedBoardURL: expectedBoard, deployment: store) { closeView() }
+            else { saveError = connections.error }
+        }
     }
     private func closeView() {
         if let settingsDetailDismiss { settingsDetailDismiss() }

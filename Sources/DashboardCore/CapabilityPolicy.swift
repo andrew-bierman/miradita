@@ -213,3 +213,62 @@ public enum DashboardCardSnapshotResolver {
         )
     }
 }
+
+/// Typed identifiers for Settings destinations so route gating is testable in DashboardCore.
+public enum DashboardSettingsRouteID: String, CaseIterable, Hashable, Sendable {
+    case connection, sources, fields, metrics, layouts, layout, demo, syncHistory, advanced, about, developer
+}
+
+/// Actionable recovery destination surfaced on the dashboard only when a failure banner is active.
+public enum DashboardFailureRoute: Equatable, Sendable {
+    case signInAgain
+    case openSettings
+
+    public static func hostFailureRoute(hasError: Bool, needsSignIn: Bool) -> DashboardFailureRoute? {
+        guard hasError else { return nil }
+        return needsSignIn ? .signInAgain : .openSettings
+    }
+
+    public static func storedConfigurationFailureRoute(hasError: Bool) -> DashboardFailureRoute? {
+        hasError ? .openSettings : nil
+    }
+}
+
+/// Capability-driven visibility contract for Settings destinations and advanced configuration tools.
+public enum DashboardSettingsCatalog {
+    public static func visibleRoutes(
+        for policy: CapabilityPolicy,
+        includeDeveloperRoutes: Bool
+    ) -> [DashboardSettingsRouteID] {
+        var routes: [DashboardSettingsRouteID] = []
+        if policy.allows(.beszel) {
+            routes.append(.connection)
+        }
+        if policy.allows(.homepage) {
+            routes.append(contentsOf: [.sources, .fields])
+        }
+        if policy.allows(.beszel) {
+            routes.append(.metrics)
+        }
+        routes.append(contentsOf: [.layouts, .layout])
+        if policy.allows(.healthyDemo) {
+            routes.append(.demo)
+        }
+        if policy.allows(.iCloudSync) {
+            routes.append(.syncHistory)
+        }
+        routes.append(contentsOf: [.advanced, .about])
+        if includeDeveloperRoutes, policy.allows(.scenarioGallery) {
+            routes.append(.developer)
+        }
+        return routes
+    }
+
+    public static func allowsExampleBoard(for policy: CapabilityPolicy) -> Bool {
+        policy.allows(.healthyDemo)
+    }
+
+    public static func allowsHomepageConfiguration(for policy: CapabilityPolicy) -> Bool {
+        policy.allows(.homepage)
+    }
+}
