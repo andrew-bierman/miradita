@@ -17,7 +17,7 @@ Implemented in `AgentActivity.swift` and `AgentActivitySnapshots.swift`:
 - **Providers**: `codex`, `claude-code` (`ActivityProvider`).
 - **Source binding**: `OperationalSource` must use `presentation == .list`, `fields.isEmpty`, `freshness == nil`, and a valid ASCII `[A-Za-z0-9_-]` `activity.host` alias (`1...80` chars).
 - **Top-level closed keyset** (max `262_144` bytes, max `100` sessions):
-  `version` (`1`), `host`, `provider`, `coverage` (`connected-observed-sessions` | `complete`), `collectorGeneration`, `collectorCheckedAt` (ISO-8601), `sessions`.
+  `version` (`1`), `host`, `provider`, `coverage` (`connected-observed-sessions` | `complete`), `collectorGeneration`, `collectorCheckedAt` (ISO-8601), `sessions`; duplicate object keys are rejected as `invalidSummary`.
 - **Per-session closed keyset**:
   `id` (unique alias), `state` (`running` | `idle` | `waiting` | `ended` | `error` | `unknown`), `observedAt` (ISO-8601), `evidence` (`runtime-status` | `validated-idle` | `session-end` | `unverified`), `sequence` (`UInt64`).
 - **State / evidence coupling**:

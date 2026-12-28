@@ -32,6 +32,7 @@ public struct AgentActivitySummary: Decodable, Sendable {
     public static func decode(_ data: Data, host: String, provider: ActivityProvider) throws -> Self {
         guard data.count <= maximumBytes,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              !SourceDocument(data: data).hasDuplicateObjectKeys,
               Set(object.keys) == Set(["version", "host", "provider", "coverage", "collectorGeneration", "collectorCheckedAt", "sessions"]),
               let sessions = object["sessions"] as? [[String: Any]], sessions.count <= 100,
               sessions.allSatisfy({ Set($0.keys) == Set(["id", "state", "observedAt", "evidence", "sequence"]) }) else { throw ActivityError.invalidSummary }
