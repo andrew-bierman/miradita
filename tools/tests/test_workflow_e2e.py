@@ -81,6 +81,11 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertIn("      - name: Check native SwiftUI patterns\n"
                       "        run: python3 -m unittest discover -s tools/tests -p test_native_swiftui.py\n", portable)
 
+    def test_portable_job_runs_reviewer_sandbox_and_tvos_verifier_tests(self):
+        portable = job_block(self.ci, "portable")
+        self.assertIn("python3 -B -m unittest discover -s tools/tests -p 'test_tvos_*.py'", portable)
+        self.assertIn("node --test --test-concurrency=2 services/miradita-worker/test/*.test.mjs", portable)
+
 
 if __name__ == "__main__":
     unittest.main()
