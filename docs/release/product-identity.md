@@ -2,7 +2,7 @@
 
 The Xcode project, tvOS target, ordinary shared scheme and app product are `Miradita.xcodeproj`, `Miradita` and `Miradita.app`. The Swift entry point and package are `MiraditaApp` and `Miradita`. Companion targets use `MiraditaMobile`, `MiraditaMac`, `MiraditaWatch` and `MiraditaVision`; their display name remains Miradita. The Cloud scheme stays `MiraditaCloud`.
 
-`CloudDebug` and `CloudRelease` use the production tvOS identifier `com.biermancollective.miradita.app`. Production app/product naming is Miradita. A previously built or validated archive remains bound to its original source and product names; this rename requires a new build before distribution.
+`CloudDebug` and `CloudRelease` use the production identifier `com.biermancollective.miradita.app` for the tvOS, iOS and macOS apps. Ordinary Debug/Release configurations keep the engineering identifiers below. Production app/product naming is Miradita. A previously built or validated archive remains bound to its original source and product names; this rename requires a new build before distribution.
 
 ## Engineering compatibility
 

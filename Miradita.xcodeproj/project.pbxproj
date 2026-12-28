@@ -1583,13 +1583,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
 				CODE_SIGN_ENTITLEMENTS = App/MiraditaMobile.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_IDENTITY = "Apple Development";
 				INFOPLIST_FILE = "App/MiraditaMobile-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.biermancollective.miradita.app;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -1623,7 +1623,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.biermancollective.miradita.app;
 				SDKROOT = macosx;
 			};
 			name = CloudRelease;
@@ -1821,7 +1821,8 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 666HGMV2LU;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
@@ -1987,7 +1988,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.biermancollective.miradita.app;
 				SDKROOT = macosx;
 			};
 			name = CloudDebug;
@@ -2015,7 +2016,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
 				CODE_SIGN_ENTITLEMENTS = App/MiraditaMobile.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_IDENTITY = "Apple Development";
 				INFOPLIST_FILE = "App/MiraditaMobile-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2080,7 +2081,8 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 666HGMV2LU;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -2192,7 +2194,8 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 666HGMV2LU;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -2243,13 +2246,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
 				CODE_SIGN_ENTITLEMENTS = App/MiraditaMobile.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_IDENTITY = "Apple Distribution";
 				INFOPLIST_FILE = "App/MiraditaMobile-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.biermancollective.miradita.app;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -2290,7 +2293,8 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 666HGMV2LU;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
@@ -2370,7 +2374,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = PerchMobile;
 				CODE_SIGN_ENTITLEMENTS = App/MiraditaMobile.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_IDENTITY = "Apple Development";
 				INFOPLIST_FILE = "App/MiraditaMobile-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

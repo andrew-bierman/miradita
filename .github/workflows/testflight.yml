@@ -78,37 +78,56 @@ jobs:
 
       - name: Prepare TestFlight credentials and build number
         env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 || secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '666HGMV2LU' }}
           ASC_BUNDLE_ID: com.biermancollective.miradita.app
           INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           set -eo pipefail
           missing=0
-          for var in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_BASE64; do
-            if [ -z "${!var}" ]; then
-              echo "::error::Missing required secret: $var"
+          check_secret() {
+            if [ -z "${!1:-}" ]; then
+              echo "::error::Missing required App Store Connect secret: $1 (or $2)"
               missing=1
             fi
-          done
-          if [ "$missing" = 1 ]; then exit 1; fi
+          }
+          check_secret ASC_KEY_ID APP_STORE_CONNECT_API_KEY_ID
+          check_secret ASC_ISSUER_ID APP_STORE_CONNECT_ISSUER_ID
+          check_secret ASC_API_KEY_P8 APP_STORE_CONNECT_API_KEY_BASE64
+          if [ "$missing" = 1 ]; then
+            echo "::error::Configure ASC_KEY_ID, ASC_ISSUER_ID and ASC_API_KEY_P8 (or the APP_STORE_CONNECT_* aliases) before dispatching TestFlight uploads."
+            exit 1
+          fi
 
           umask 077
-          KEY_PATH="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          case "$ASC_API_KEY_P8" in
+            *"-----BEGIN PRIVATE KEY-----"*)
+              printf '%s\n' "$ASC_API_KEY_P8" > "$KEY_PATH"
+              ;;
+            *)
+              printf '%s' "$ASC_API_KEY_P8" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode("".join(sys.stdin.read().split())))' > "$KEY_PATH"
+              ;;
+          esac
+          if ! openssl pkey -in "$KEY_PATH" -noout >/dev/null 2>&1; then
+            rm -f "$KEY_PATH"
+            echo "::error::ASC_API_KEY_P8 (or APP_STORE_CONNECT_API_KEY_BASE64) did not decode to a valid .p8 private key."
+            exit 1
+          fi
+          chmod 600 "$KEY_PATH"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-          printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEY_PATH"
 
           mkdir -p "$HOME/.appstoreconnect/private_keys"
-          cp "$KEY_PATH" "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
-          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          cp "$KEY_PATH" "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
 
           BUILD_NUM=$(python3 - <<'PY'
           import base64, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
-          key_id = os.environ["APP_STORE_CONNECT_API_KEY_ID"]
-          issuer_id = os.environ["APP_STORE_CONNECT_ISSUER_ID"]
+          key_id = os.environ["ASC_KEY_ID"]
+          issuer_id = os.environ["ASC_ISSUER_ID"]
           key_path = os.path.join(os.environ["RUNNER_TEMP"], f"AuthKey_{key_id}.p8")
           bundle_id = os.environ["ASC_BUNDLE_ID"]
           override = os.environ.get("INPUT_BUILD_NUMBER", "").strip()
@@ -189,29 +208,35 @@ jobs:
           fi
           echo "APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$BUILD_NUM" >> "$GITHUB_ENV"
-          /usr/bin/plutil -replace teamID -string "$APPLE_TEAM_ID" App/ExportOptions-AppStore.plist
-          /usr/bin/plutil -replace destination -string "export" App/ExportOptions-AppStore.plist
+
+          EXPORT_OPTIONS="$RUNNER_TEMP/ExportOptions-AppStore.plist"
+          cp App/ExportOptions-AppStore.plist "$EXPORT_OPTIONS"
+          /usr/bin/plutil -replace teamID -string "$APPLE_TEAM_ID" "$EXPORT_OPTIONS"
+          /usr/bin/plutil -replace destination -string "export" "$EXPORT_OPTIONS"
+          echo "EXPORT_OPTIONS_PLIST=$EXPORT_OPTIONS" >> "$GITHUB_ENV"
 
       - name: Archive & upload tvOS build to TestFlight
         if: ${{ inputs.platform == 'tvos' || inputs.platform == 'all' }}
         env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '666HGMV2LU' }}
         run: |
-          set -eo pipefail
+          set -euo pipefail
           xcodebuild archive \
             -project Miradita.xcodeproj \
-            -scheme Miradita \
-            -configuration Release \
+            -scheme MiraditaCloud \
+            -configuration CloudRelease \
             -destination 'generic/platform=tvOS' \
             -archivePath "$RUNNER_TEMP/Miradita-tvOS.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
           ARCHIVED="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Miradita-tvOS.xcarchive/Info.plist")"
           if [ "v$ARCHIVED" != "$GITHUB_REF_NAME" ]; then
@@ -224,12 +249,12 @@ jobs:
           rm -rf "$EXPORT_DIR"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Miradita-tvOS.xcarchive" \
-            -exportOptionsPlist App/ExportOptions-AppStore.plist \
+            -exportOptionsPlist "$EXPORT_OPTIONS_PLIST" \
             -exportPath "$EXPORT_DIR" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
           ARTIFACT=$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' | head -n 1)
           if [ -z "$ARTIFACT" ] || [ ! -f "$ARTIFACT" ]; then
@@ -241,8 +266,8 @@ jobs:
           if ! xcrun altool --upload-app \
             --type appletvos \
             --file "$ARTIFACT" \
-            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" \
             --output-format json > "$UPLOAD_LOG"; then
             cat "$UPLOAD_LOG"
             echo "::error::altool upload failed for $ARTIFACT"
@@ -266,23 +291,25 @@ jobs:
       - name: Archive & upload iOS build to TestFlight
         if: ${{ inputs.platform == 'ios' || inputs.platform == 'all' }}
         env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '666HGMV2LU' }}
         run: |
-          set -eo pipefail
+          set -euo pipefail
           xcodebuild archive \
             -project Miradita.xcodeproj \
             -scheme MiraditaMobile \
-            -configuration Release \
+            -configuration CloudRelease \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Miradita-iOS.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
           ARCHIVED="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Miradita-iOS.xcarchive/Info.plist")"
           if [ "v$ARCHIVED" != "$GITHUB_REF_NAME" ]; then
@@ -295,12 +322,12 @@ jobs:
           rm -rf "$EXPORT_DIR"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Miradita-iOS.xcarchive" \
-            -exportOptionsPlist App/ExportOptions-AppStore.plist \
+            -exportOptionsPlist "$EXPORT_OPTIONS_PLIST" \
             -exportPath "$EXPORT_DIR" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
           ARTIFACT=$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' | head -n 1)
           if [ -z "$ARTIFACT" ] || [ ! -f "$ARTIFACT" ]; then
@@ -312,8 +339,8 @@ jobs:
           if ! xcrun altool --upload-app \
             --type ios \
             --file "$ARTIFACT" \
-            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" \
             --output-format json > "$UPLOAD_LOG"; then
             cat "$UPLOAD_LOG"
             echo "::error::altool upload failed for $ARTIFACT"
@@ -337,23 +364,25 @@ jobs:
       - name: Archive & upload macOS build to TestFlight
         if: ${{ inputs.platform == 'macos' || inputs.platform == 'all' }}
         env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '666HGMV2LU' }}
         run: |
-          set -eo pipefail
+          set -euo pipefail
           xcodebuild archive \
             -project Miradita.xcodeproj \
             -scheme MiraditaMac \
-            -configuration Release \
+            -configuration CloudRelease \
             -destination 'generic/platform=macOS' \
             -archivePath "$RUNNER_TEMP/Miradita-macOS.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
+            CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
           ARCHIVED="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Miradita-macOS.xcarchive/Info.plist")"
           if [ "v$ARCHIVED" != "$GITHUB_REF_NAME" ]; then
@@ -366,12 +395,12 @@ jobs:
           rm -rf "$EXPORT_DIR"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Miradita-macOS.xcarchive" \
-            -exportOptionsPlist App/ExportOptions-AppStore.plist \
+            -exportOptionsPlist "$EXPORT_OPTIONS_PLIST" \
             -exportPath "$EXPORT_DIR" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
           ARTIFACT=$(find "$EXPORT_DIR" -maxdepth 1 -name '*.pkg' | head -n 1)
           if [ -z "$ARTIFACT" ] || [ ! -f "$ARTIFACT" ]; then
@@ -383,8 +412,8 @@ jobs:
           if ! xcrun altool --upload-app \
             --type macos \
             --file "$ARTIFACT" \
-            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" \
             --output-format json > "$UPLOAD_LOG"; then
             cat "$UPLOAD_LOG"
             echo "::error::altool upload failed for $ARTIFACT"
@@ -408,5 +437,5 @@ jobs:
       - name: Clean up TestFlight credentials
         if: always()
         env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-        run: rm -f "${ASC_KEY_PATH:-}" "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID:-}.p8"
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID }}
+        run: rm -f "${ASC_KEY_PATH:-}" "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID:-}.p8"

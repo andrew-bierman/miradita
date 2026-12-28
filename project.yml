@@ -22,7 +22,8 @@ settings:
     MARKETING_VERSION: '0.0.0'
     CURRENT_PROJECT_VERSION: '1'
     PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelTV
-    CODE_SIGNING_ALLOWED: NO
+    DEVELOPMENT_TEAM: '666HGMV2LU'
+    CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CLANG_MODULE_CACHE_PATH: $(PROJECT_DIR)/.build/ModuleCache
     SWIFT_MODULE_CACHE_PATH: $(PROJECT_DIR)/.build/ModuleCache
@@ -68,7 +69,15 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: PerchMobile
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMobile
         CODE_SIGN_ENTITLEMENTS: App/MiraditaMobile.entitlements
+        CODE_SIGN_IDENTITY: "Apple Development"
         TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        CloudDebug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
+          CODE_SIGN_IDENTITY: "Apple Development"
+        CloudRelease:
+          PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
+          CODE_SIGN_IDENTITY: "Apple Distribution"
     info:
       path: App/MiraditaMobile-Info.plist
       properties:
@@ -95,6 +104,11 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: PerchMac
         PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMac
         CODE_SIGN_ENTITLEMENTS: App/MiraditaMac.entitlements
+      configs:
+        CloudDebug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
+        CloudRelease:
+          PRODUCT_BUNDLE_IDENTIFIER: com.biermancollective.miradita.app
     info:
       path: App/MiraditaMac-Info.plist
       properties:
@@ -224,6 +238,8 @@ schemes:
         MiraditaMobile: all
     test:
       targets: [MiraditaMobileUITests]
+    archive:
+      config: CloudRelease
   MiraditaMac:
     build:
       targets:
@@ -232,6 +248,8 @@ schemes:
       gatherCoverageData: true
       coverageTargets: [MiraditaMac]
       targets: [MiraditaMacUITests]
+    archive:
+      config: CloudRelease
   MiraditaWatch:
     build:
       targets:
