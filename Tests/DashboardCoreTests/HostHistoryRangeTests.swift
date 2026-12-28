@@ -59,6 +59,7 @@ final class HostHistoryRangeTests: XCTestCase {
     }
     func testEachRangeAsksForItsOwnRecordsWithinItsSpan() async throws {
         let starts: [(HostHistoryRange, String, String)] = [
+            (.minute, "1m", "2027-01-15 07:59:00.000Z"),
             (.hour, "1m", "2027-01-15 07:00:00.000Z"), (.halfDay, "10m", "2027-01-14 20:00:00.000Z"), (.day, "20m", "2027-01-14 08:00:00.000Z"),
             (.week, "120m", "2027-01-08 08:00:00.000Z"), (.month, "480m", "2026-12-16 08:00:00.000Z")]
         XCTAssertEqual(starts.map(\.0), HostHistoryRange.allCases)
@@ -66,29 +67,80 @@ final class HostHistoryRangeTests: XCTestCase {
             let recorder = Recorder(), client = try await client(recorder)
             let points = try await client.history(of: "host1", range: range)
             XCTAssertEqual(points.map(\.cpu), [12, 91], "Samples must be oldest first")
-            let request = try XCTUnwrap(recorder.all.first)
-            XCTAssertEqual(recorder.all.count, 1)
-            XCTAssertEqual(value("filter", of: request), "system = 'host1' && type = '\(type)' && created > '\(start)'")
-            XCTAssertEqual(value("sort", of: request), "-created")
-            XCTAssertEqual(value("perPage", of: request), "100")
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "range-token")
+            XCTAssertEqual(recorder.all.count, 2)
+            let request = try XCTUnwrap(recorder.all.first { $0.url!.path.contains("system_stats") })
+            let containerRequest = try XCTUnwrap(recorder.all.first { $0.url!.path.contains("container_stats") })
+            for request in [request, containerRequest] {
+                XCTAssertEqual(value("filter", of: request), "system = 'host1' && type = '\(type)' && created > '\(start)'")
+                XCTAssertEqual(value("sort", of: request), "-created")
+                XCTAssertEqual(value("perPage", of: request), "100")
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "range-token")
+            }
             XCTAssertLessThanOrEqual(range.span / range.sampleInterval, 100, "One page must cover \(range)")
         }
+    }
+    func testMinuteRangeIsUnaveragedAndRequestsRecentOneMinuteRecords() {
+        XCTAssertEqual(HostHistoryRange.allCases, [.minute, .hour, .halfDay, .day, .week, .month])
+        XCTAssertEqual(HostHistoryRange.minute.recordType, "1m")
+        XCTAssertEqual(HostHistoryRange.minute.sampleInterval, 60)
+        XCTAssertEqual(HostHistoryRange.minute.span, 60)
+        XCTAssertFalse(HostHistoryRange.minute.isAveraged)
+        XCTAssertFalse(HostHistoryRange.hour.isAveraged)
+        for range in HostHistoryRange.allCases where range != .minute && range != .hour {
+            XCTAssertTrue(range.isAveraged, range.rawValue)
+        }
+    }
+    func testContainerStatsFailureLeavesSystemHistoryWithoutInventedContainers() async throws {
+        let record = Recorder()
+        RangeStub.set { request in
+            if request.url!.path.hasSuffix("auth-with-password") { return (200, #"{"token":"range-token"}"#) }
+            if request.url!.path.contains("container_stats") {
+                record.add(request)
+                return (500, "{}")
+            }
+            return (200, #"{"totalPages":1,"items":[{"created":"2027-01-15 08:00:00.000Z","stats":{"cpu":42}}]}"#)
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RangeStub.self]
+        let client = BeszelClient(session: URLSession(configuration: configuration), server: try ServerAddress("https://metrics.example.invalid"))
+        try await client.signIn(email: "fixture", password: "fixture")
+        let points = try await client.history(of: "host1", range: .hour)
+        XCTAssertEqual(points.map(\.cpu), [42])
+        XCTAssertEqual(points.first?.metrics?.containers.isEmpty, true)
+        XCTAssertEqual(record.all.count, 1)
+    }
+    func testContainerStatsAttachOnlyWithinFiveSecondsOfTheSystemSample() async throws {
+        RangeStub.set { request in
+            if request.url!.path.hasSuffix("auth-with-password") { return (200, #"{"token":"range-token"}"#) }
+            if request.url!.path.contains("container_stats") {
+                return (200, #"{"totalPages":1,"items":[{"created":"2027-01-15 08:00:03.000Z","stats":[{"n":"web","c":5}]}]}"#)
+            }
+            return (200, #"{"totalPages":1,"items":[{"created":"2027-01-15 08:00:00.000Z","stats":{"cpu":91}},{"created":"2027-01-15 07:40:00.000Z","stats":{"cpu":12}}]}"#)
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RangeStub.self]
+        let client = BeszelClient(session: URLSession(configuration: configuration), server: try ServerAddress("https://metrics.example.invalid"))
+        try await client.signIn(email: "fixture", password: "fixture")
+        let points = try await client.history(of: "host1", range: .hour)
+        XCTAssertEqual(points.map(\.cpu), [12, 91])
+        XCTAssertTrue(points[0].metrics?.containers.isEmpty ?? false)
+        XCTAssertEqual(points[1].metrics?.containers.map(\.name), ["web"])
+        XCTAssertEqual(points[1].metrics?.containers.first?.cpuPercent, 5)
     }
     func testResultIsKeptForOneSampleInterval() async throws {
         let recorder = Recorder(), client = try await client(recorder)
         _ = try await client.history(of: "host1", range: .day)
         recorder.advance(1_199)
         _ = try await client.history(of: "host1", range: .day)
-        XCTAssertEqual(recorder.all.count, 1)
+        XCTAssertEqual(recorder.all.count, 2)
         recorder.advance(1)
         _ = try await client.history(of: "host1", range: .day)
-        XCTAssertEqual(recorder.all.count, 2)
-        _ = try await client.history(of: "host2", range: .day)
-        XCTAssertEqual(recorder.all.count, 3, "One computer's samples must never answer for another")
-        XCTAssertTrue(value("filter", of: recorder.all[2])?.contains("system = 'host2'") == true)
-        _ = try await client.history(of: "host1", range: .week)
         XCTAssertEqual(recorder.all.count, 4)
+        _ = try await client.history(of: "host2", range: .day)
+        XCTAssertEqual(recorder.all.count, 6, "One computer's samples must never answer for another")
+        XCTAssertTrue(recorder.all.suffix(2).allSatisfy { value("filter", of: $0)?.contains("system = 'host2'") == true })
+        _ = try await client.history(of: "host1", range: .week)
+        XCTAssertEqual(recorder.all.count, 8)
     }
     func testEmptyRangeIsBelievedOnlyWhileTheSessionIsValid() async throws {
         let recorder = Recorder(), client = try await client(recorder)
@@ -123,7 +175,8 @@ final class HostHistoryRangeTests: XCTestCase {
         let recorder = Recorder(), client = try await client(recorder)
         let hosts = try await client.fetch()
         XCTAssertNotNil(hosts.first?.archive)
-        XCTAssertEqual(recorder.all.map { value("filter", of: $0) }, ["system = 'host1' && type = '1m'"])
+        XCTAssertEqual(recorder.all.map { value("filter", of: $0) }, ["system = 'host1' && type = '1m'", "system = 'host1' && type = '1m'"])
+        XCTAssertEqual(Set(recorder.all.map { $0.url!.path.contains("container_stats") ? "container_stats" : "system_stats" }), ["system_stats", "container_stats"])
     }
     func testMissingLongSampleSplitsTheLineAndJitterDoesNot() {
         let samples = [0.0, 1_200, 2_900, 5_400].map { MetricPoint(date: Date(timeIntervalSince1970: $0), cpu: 1, memory: nil) }

@@ -1,6 +1,18 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ %@ · CPU %@ · RAM %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ · CPU %@ · RAM %@"
+          }
+        }
+      }
+    },
     "%@ GiB": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
@@ -21,6 +33,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ MiB/s"
+          }
+        }
+      }
+    },
+    "%@ could not be loaded. Still showing %@. %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ could not be loaded. Still showing %@. %@"
           }
         }
       }
@@ -85,6 +109,18 @@
         }
       }
     },
+    "%@ to %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        }
+      }
+    },
     "%@ used": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
@@ -121,14 +157,14 @@
         }
       }
     },
-    "%@ \u2022 %@": {
+    "%@ • %@": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ \u2022 %@"
+            "value": "%@ • %@"
           }
         }
       }
@@ -140,6 +176,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld additional endpoints"
+          }
+        }
+      }
+    },
+    "%lld failing of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld failing of %lld"
+          }
+        }
+      }
+    },
+    "%lld items": {
+      "extractionState": "manual",
+      "comment": "Spoken count of things needing attention on the Attention tab.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld services reported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld services reported"
+          }
+        }
+      }
+    },
+    "%lld total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld total"
+          }
+        }
+      }
+    },
+    "%lld total, %lld security": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld total, %lld security"
+          }
+        }
+      }
+    },
+    "1 hour": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hour"
           }
         }
       }
@@ -156,6 +272,30 @@
         }
       }
     },
+    "12 hours": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 hours"
+          }
+        }
+      }
+    },
+    "12h": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12h"
+          }
+        }
+      }
+    },
     "15 minutes": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -168,6 +308,77 @@
         }
       }
     },
+    "1h": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1h"
+          }
+        }
+      }
+    },
+    "1m": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1m"
+          }
+        }
+      }
+    },
+    "24 hours": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 hours"
+          }
+        }
+      }
+    },
+    "24h": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24h"
+          }
+        }
+      }
+    },
+    "30 days": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days"
+          }
+        }
+      }
+    },
+    "30d": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30d"
+          }
+        }
+      }
+    },
     "5 minutes": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -176,6 +387,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "5 minutes"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 days"
+          }
+        }
+      }
+    },
+    "7d": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7d"
           }
         }
       }
@@ -210,6 +445,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "About & privacy"
+          }
+        }
+      }
+    },
+    "Active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
           }
         }
       }
@@ -295,6 +541,17 @@
         }
       }
     },
+    "All clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All clear"
+          }
+        }
+      }
+    },
     "All computers": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -341,6 +598,17 @@
         }
       }
     },
+    "Attention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attention"
+          }
+        }
+      }
+    },
     "Authentication": {
       "extractionState": "manual",
       "localizations": {
@@ -364,14 +632,14 @@
         }
       }
     },
-    "BESZEL DETAILS \u2022 Live source": {
+    "BESZEL DETAILS • Live source": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "BESZEL DETAILS \u2022 Live source"
+            "value": "BESZEL DETAILS • Live source"
           }
         }
       }
@@ -384,6 +652,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "BESZEL HISTORY"
+          }
+        }
+      }
+    },
+    "Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
           }
         }
       }
@@ -410,6 +689,16 @@
         }
       }
     },
+    "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device’s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings → Homepage sources → Advanced: source JSON → Remove sources."
+          }
+        }
+      }
+    },
     "Beszel account email": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -418,6 +707,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beszel account email"
+          }
+        }
+      }
+    },
+    "Beszel alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel alerts"
           }
         }
       }
@@ -445,16 +745,6 @@
         }
       }
     },
-    "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device\u2019s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings \u2192 Homepage sources \u2192 Advanced: source JSON \u2192 Remove sources.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beszel Remember saves only a server-scoped Beszel session token. Source credentials are separate: enabling Remember there saves the source username/password or token in this device\u2019s non-syncing Keychain. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, open Settings \u2192 Homepage sources \u2192 Advanced: source JSON \u2192 Remove sources."
-          }
-        }
-      }
-    },
     "Beszel credentials and its session are not saved between app launches. Disconnect clears the Beszel session and restores computer demo data. It does not stop Homepage requests. To remove Homepage sources, use Configure dashboard and Reset.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -463,6 +753,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beszel credentials and its session are not saved between app launches. Disconnect clears the Beszel session and restores computer demo data. It does not stop Homepage requests. To remove Homepage sources, use Configure dashboard and Reset."
+          }
+        }
+      }
+    },
+    "Beszel has recorded no alerts. Set alert limits in Beszel, and its alerts appear here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beszel has recorded no alerts. Set alert limits in Beszel, and its alerts appear here."
           }
         }
       }
@@ -479,14 +780,14 @@
         }
       }
     },
-    "COMPATIBILITY DEMO \u2022 Fixtures only": {
+    "COMPATIBILITY DEMO • Fixtures only": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "COMPATIBILITY DEMO \u2022 Fixtures only"
+            "value": "COMPATIBILITY DEMO • Fixtures only"
           }
         }
       }
@@ -515,31 +816,31 @@
         }
       }
     },
-    "CPU %@ \u2022 RAM %@": {
+    "CPU %@ • RAM %@": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CPU %@ \u2022 RAM %@"
+            "value": "CPU %@ • RAM %@"
           }
         }
       }
     },
-    "CPU %@ \u2022 RAM %@ \u2022 Disk %@": {
+    "CPU %@ • RAM %@ • Disk %@": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language. Binary unit symbols GiB and MiB/s must not become decimal GB or MB/s.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CPU %@ \u2022 RAM %@ \u2022 Disk %@"
+            "value": "CPU %@ • RAM %@ • Disk %@"
           }
         }
       }
     },
-    "CPU & memory \u2022 Latest %lld samples": {
+    "CPU & memory • Latest %lld samples": {
       "extractionState": "manual",
       "comment": "Count is loaded historical samples, not seconds.",
       "localizations": {
@@ -549,13 +850,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "CPU & memory \u2022 Latest %lld sample"
+                  "value": "CPU & memory • Latest %lld sample"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "CPU & memory \u2022 Latest %lld samples"
+                  "value": "CPU & memory • Latest %lld samples"
                 }
               }
             }
@@ -795,14 +1096,14 @@
         }
       }
     },
-    "Choose each card\u2019s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.": {
+    "Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose each card\u2019s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available."
+            "value": "Choose each card’s density and the sections shown in computer details. Changes save immediately. Computer CPU history remains available."
           }
         }
       }
@@ -887,6 +1188,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Computer: %@"
+          }
+        }
+      }
+    },
+    "Computers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers"
           }
         }
       }
@@ -1023,13 +1335,13 @@
         }
       }
     },
-    "Connecting \u2022 Waiting for Beszel metrics": {
+    "Connecting • Waiting for Beszel metrics": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connecting \u2022 Waiting for Beszel metrics"
+            "value": "Connecting • Waiting for Beszel metrics"
           }
         }
       }
@@ -1056,6 +1368,17 @@
         }
       }
     },
+    "Containers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Containers"
+          }
+        }
+      }
+    },
     "Continuous samples": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1068,13 +1391,60 @@
         }
       }
     },
-    "Could not import the configured board. Open Settings \u2192 Import & configuration to retry.": {
+    "Could not check": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not import the configured board. Open Settings \u2192 Import & configuration to retry."
+            "value": "Could not check"
+          }
+        }
+      }
+    },
+    "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network."
+          }
+        }
+      }
+    },
+    "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time."
+          }
+        }
+      }
+    },
+    "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry."
+          }
+        }
+      }
+    },
+    "Could not import the configured board. Open Settings → Import & configuration to retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not import the configured board. Open Settings → Import & configuration to retry."
           }
         }
       }
@@ -1091,6 +1461,18 @@
         }
       }
     },
+    "Could not reach the server (Network %lld). Check this device's network access and retry.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not reach the server (Network %lld). Check this device's network access and retry."
+          }
+        }
+      }
+    },
     "Could not read Homepage. Your current board is unchanged.": {
       "extractionState": "manual",
       "localizations": {
@@ -1098,6 +1480,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not read Homepage. Your current board is unchanged."
+          }
+        }
+      }
+    },
+    "Could not restore the saved session. %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not restore the saved session. %@"
+          }
+        }
+      }
+    },
+    "Could not restore the saved session. Connect to try again.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not restore the saved session. Connect to try again."
           }
         }
       }
@@ -1195,36 +1601,36 @@
         }
       }
     },
-    "DEMO DATA \u2022 Fixtures only \u2022 %@": {
+    "DEMO DATA • Fixtures only • %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO DATA \u2022 Fixtures only \u2022 %@"
+            "value": "DEMO DATA • Fixtures only • %@"
           }
         }
       }
     },
-    "DEMO DATA \u2022 Synthetic examples only": {
+    "DEMO DATA • Synthetic examples only": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO DATA \u2022 Synthetic examples only"
+            "value": "DEMO DATA • Synthetic examples only"
           }
         }
       }
     },
-    "DEMO DETAILS \u2022 Sample data": {
+    "DEMO DETAILS • Sample data": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO DETAILS \u2022 Sample data"
+            "value": "DEMO DETAILS • Sample data"
           }
         }
       }
@@ -1241,25 +1647,25 @@
         }
       }
     },
-    "DEMO \u2022 Fixtures only \u2022 %@": {
+    "DEMO • Fixtures only • %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO \u2022 Fixtures only \u2022 %@"
+            "value": "DEMO • Fixtures only • %@"
           }
         }
       }
     },
-    "DEMO \u2022 Sample data, not live metrics": {
+    "DEMO • Sample data, not live metrics": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DEMO \u2022 Sample data, not live metrics"
+            "value": "DEMO • Sample data, not live metrics"
           }
         }
       }
@@ -1287,6 +1693,17 @@
         }
       }
     },
+    "Dashboard temperature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dashboard temperature"
+          }
+        }
+      }
+    },
     "Dashboard title": {
       "extractionState": "manual",
       "localizations": {
@@ -1298,25 +1715,25 @@
         }
       }
     },
-    "Demo computers \u2022 Homepage sources configured": {
+    "Demo computers • Homepage sources configured": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo computers \u2022 Homepage sources configured"
+            "value": "Demo computers • Homepage sources configured"
           }
         }
       }
     },
-    "Demo computers \u2022 Other sources configured": {
+    "Demo computers • Other sources configured": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo computers \u2022 Other sources configured"
+            "value": "Demo computers • Other sources configured"
           }
         }
       }
@@ -1381,14 +1798,14 @@
         }
       }
     },
-    "Detailed sections are hidden. Choose visible metrics in Settings \u2192 Visible computer metrics.": {
+    "Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detailed sections are hidden. Choose visible metrics in Settings \u2192 Visible computer metrics."
+            "value": "Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics."
           }
         }
       }
@@ -1497,6 +1914,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disk write"
+          }
+        }
+      }
+    },
+    "Down": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Down"
           }
         }
       }
@@ -1630,6 +2059,17 @@
         }
       }
     },
+    "Failed services": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed services"
+          }
+        }
+      }
+    },
     "Field unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -1707,6 +2147,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forgets the saved Beszel session. Homepage sources continue refreshing"
+          }
+        }
+      }
+    },
+    "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples."
           }
         }
       }
@@ -1804,6 +2256,17 @@
         }
       }
     },
+    "Health": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health"
+          }
+        }
+      }
+    },
     "Healthy": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1839,6 +2302,30 @@
         }
       }
     },
+    "History could not be loaded. Retrying automatically.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History could not be loaded. Retrying automatically."
+          }
+        }
+      }
+    },
+    "History could not be updated. The chart shows the last loaded samples.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History could not be updated. The chart shows the last loaded samples."
+          }
+        }
+      }
+    },
     "History metric": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1847,6 +2334,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "History metric"
+          }
+        }
+      }
+    },
+    "History range": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History range"
           }
         }
       }
@@ -1862,14 +2361,14 @@
         }
       }
     },
-    "Homepage sources configured \u2022 Status shown on each card": {
+    "Homepage sources configured • Status shown on each card": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Homepage sources configured \u2022 Status shown on each card"
+            "value": "Homepage sources configured • Status shown on each card"
           }
         }
       }
@@ -1909,6 +2408,17 @@
         }
       }
     },
+    "I/O utilization": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I/O utilization"
+          }
+        }
+      }
+    },
     "Import current Homepage": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -1933,14 +2443,47 @@
         }
       }
     },
-    "Invalid configuration. Use version 1, 1\u20134 columns, and at most 32 cards with unique IDs.": {
+    "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invalid configuration. Use version 1, 1\u20134 columns, and at most 32 cards with unique IDs."
+            "value": "Invalid configuration. Use version 1, 1–4 columns, and at most 32 cards with unique IDs."
+          }
+        }
+      }
+    },
+    "Its data is not supported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its data is not supported"
+          }
+        }
+      }
+    },
+    "Its data is old": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its data is old"
+          }
+        }
+      }
+    },
+    "Its state is unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its state is unknown"
           }
         }
       }
@@ -1978,25 +2521,25 @@
         }
       }
     },
-    "LIVE SOURCE \u2022 %@": {
+    "LIVE SOURCE • %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LIVE SOURCE \u2022 %@"
+            "value": "LIVE SOURCE • %@"
           }
         }
       }
     },
-    "LIVE \u2022 Beszel": {
+    "LIVE • Beszel": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LIVE \u2022 Beszel"
+            "value": "LIVE • Beszel"
           }
         }
       }
@@ -2044,6 +2587,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last known sample"
+          }
+        }
+      }
+    },
+    "Last known values": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known values"
+          }
+        }
+      }
+    },
+    "Last known. The latest check failed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known. The latest check failed."
           }
         }
       }
@@ -2180,14 +2746,14 @@
         }
       }
     },
-    "Memory: %@ \u2022 Disk: %@": {
+    "Memory: %@ • Disk: %@": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Memory: %@ \u2022 Disk: %@"
+            "value": "Memory: %@ • Disk: %@"
           }
         }
       }
@@ -2255,6 +2821,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move section later"
+          }
+        }
+      }
+    },
+    "Needs attention: %lld": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention: %lld"
           }
         }
       }
@@ -2388,6 +2966,17 @@
         }
       }
     },
+    "No report yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No report yet"
+          }
+        }
+      }
+    },
     "No reported history": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2434,6 +3023,17 @@
         }
       }
     },
+    "Not loaded yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not loaded yet"
+          }
+        }
+      }
+    },
     "Not reported": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2442,6 +3042,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not reported"
+          }
+        }
+      }
+    },
+    "Not reporting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reporting"
           }
         }
       }
@@ -2457,13 +3068,24 @@
         }
       }
     },
-    "Observed range: %@\u2013%@ %@": {
+    "Nothing found, but not everything could be checked": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observed range: %@\u2013%@ %@"
+            "value": "Nothing found, but not everything could be checked"
+          }
+        }
+      }
+    },
+    "Observed range: %@–%@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observed range: %@–%@ %@"
           }
         }
       }
@@ -2583,6 +3205,28 @@
         }
       }
     },
+    "Package power": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Package power"
+          }
+        }
+      }
+    },
+    "Package updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Package updates"
+          }
+        }
+      }
+    },
     "Password": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2591,6 +3235,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Password"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused"
+          }
+        }
+      }
+    },
+    "Peak %@ at %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peak %@ at %@"
+          }
+        }
+      }
+    },
+    "Pending": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
           }
         }
       }
@@ -2643,13 +3323,13 @@
         }
       }
     },
-    "Range: %@\u2013%@ %@": {
+    "Range: %@–%@ %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Range: %@\u2013%@ %@"
+            "value": "Range: %@–%@ %@"
           }
         }
       }
@@ -2662,6 +3342,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read"
+          }
+        }
+      }
+    },
+    "Read latency peak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read latency peak"
+          }
+        }
+      }
+    },
+    "Read peak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read peak"
+          }
+        }
+      }
+    },
+    "Read time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read time"
+          }
+        }
+      }
+    },
+    "Recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
           }
         }
       }
@@ -2712,37 +3436,37 @@
         }
       }
     },
-    "Remember on this device saves only a server-scoped Beszel session token in this device\u2019s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.": {
+    "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources.": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember on this device saves only a server-scoped Beszel session token in this device\u2019s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources."
+            "value": "Remember on this device saves only a server-scoped Beszel session token in this device’s Keychain. Passwords are never saved. Disconnect and forget removes the saved sign-in and returns computers to demo data. It does not stop Homepage requests. To stop summary requests, use Configure dashboard, Configure sources, then Remove sources."
           }
         }
       }
     },
-    "Remember saves these source credentials in this device\u2019s non-syncing Keychain. Saved secrets are never shown here.": {
+    "Remember saves these source credentials in this device’s non-syncing Keychain. Saved secrets are never shown here.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember saves these source credentials in this device\u2019s non-syncing Keychain. Saved secrets are never shown here."
+            "value": "Remember saves these source credentials in this device’s non-syncing Keychain. Saved secrets are never shown here."
           }
         }
       }
     },
-    "Remember stores only a server-scoped session token in this device\u2019s Keychain. Your password is never saved. Turn this off to sign in for this app session only.": {
+    "Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only.": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember stores only a server-scoped session token in this device\u2019s Keychain. Your password is never saved. Turn this off to sign in for this app session only."
+            "value": "Remember stores only a server-scoped session token in this device’s Keychain. Your password is never saved. Turn this off to sign in for this app session only."
           }
         }
       }
@@ -2920,14 +3644,26 @@
         }
       }
     },
-    "Restoring saved Beszel sign-in\u2026": {
+    "Restoring saved Beszel sign-in…": {
       "extractionState": "manual",
       "comment": "Remembered Beszel session UI. English source only.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restoring saved Beszel sign-in\u2026"
+            "value": "Restoring saved Beszel sign-in…"
+          }
+        }
+      }
+    },
+    "Retry": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
           }
         }
       }
@@ -2955,14 +3691,25 @@
         }
       }
     },
-    "STALE \u2022 Last known": {
+    "Root disk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Root disk"
+          }
+        }
+      }
+    },
+    "STALE • Last known": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "STALE \u2022 Last known"
+            "value": "STALE • Last known"
           }
         }
       }
@@ -3126,6 +3873,30 @@
         }
       }
     },
+    "Saved session could not be verified. %@": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved session could not be verified. %@"
+          }
+        }
+      }
+    },
+    "Saved session could not be verified. Retrying when the server is available.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved session could not be verified. Retrying when the server is available."
+          }
+        }
+      }
+    },
     "Saved source unavailable": {
       "extractionState": "manual",
       "comment": "Native card editor control or draft feedback. Changes remain local until the parent layout is saved.",
@@ -3229,14 +4000,14 @@
         }
       }
     },
-    "Select a computer for history \u2022 Refreshes every 30 seconds": {
+    "Select a computer for history • Refreshes every 30 seconds": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select a computer for history \u2022 Refreshes every 30 seconds"
+            "value": "Select a computer for history • Refreshes every 30 seconds"
           }
         }
       }
@@ -3309,6 +4080,17 @@
         }
       }
     },
+    "Services": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Services"
+          }
+        }
+      }
+    },
     "Shared native cards for metrics, statistics, and status lists. Each card owns its freshness and error state.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -3321,14 +4103,14 @@
         }
       }
     },
-    "Showing last known values \u2014 connection interrupted": {
+    "Showing last known values — connection interrupted": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Showing last known values \u2014 connection interrupted"
+            "value": "Showing last known values — connection interrupted"
           }
         }
       }
@@ -3357,6 +4139,17 @@
         }
       }
     },
+    "Sign in to see your computers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to see your computers"
+          }
+        }
+      }
+    },
     "Sign-in required or expired. Connect again with your existing Beszel account.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
@@ -3365,6 +4158,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign-in required or expired. Connect again with your existing Beszel account."
+          }
+        }
+      }
+    },
+    "Since %@": {
+      "extractionState": "manual",
+      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Since %@"
           }
         }
       }
@@ -3453,6 +4258,17 @@
         }
       }
     },
+    "Source could not be read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source could not be read"
+          }
+        }
+      }
+    },
     "Source draft": {
       "extractionState": "manual",
       "localizations": {
@@ -3460,6 +4276,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Source draft"
+          }
+        }
+      }
+    },
+    "Source needs sign-in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source needs sign-in"
           }
         }
       }
@@ -3475,14 +4302,14 @@
         }
       }
     },
-    "Source unavailable \u2014 use Refresh to retry": {
+    "Source unavailable — use Refresh to retry": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source unavailable \u2014 use Refresh to retry"
+            "value": "Source unavailable — use Refresh to retry"
           }
         }
       }
@@ -3498,13 +4325,13 @@
         }
       }
     },
-    "Sources configured \u2022 Status shown on each card": {
+    "Sources configured • Status shown on each card": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sources configured \u2022 Status shown on each card"
+            "value": "Sources configured • Status shown on each card"
           }
         }
       }
@@ -3556,6 +4383,17 @@
         }
       }
     },
+    "Start time unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start time unknown"
+          }
+        }
+      }
+    },
     "Storage": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -3564,6 +4402,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Storage"
+          }
+        }
+      }
+    },
+    "Storage pools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage pools"
           }
         }
       }
@@ -3686,26 +4535,37 @@
         }
       }
     },
-    "The saved dashboard could not be read. Its original data is still on this device. Open Settings \u2192 Import & configuration to review supported recovery options.": {
+    "The latest check failed": {
       "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved dashboard could not be read. Its original data is still on this device. Open Settings \u2192 Import & configuration to review supported recovery options."
+            "value": "The latest check failed"
           }
         }
       }
     },
-    "The saved sources could not be read. Their original data is still on this device. Open Settings \u2192 Homepage sources \u2192 Advanced: source JSON to import a supported configuration or explicitly remove it.": {
+    "The saved dashboard could not be read. Its original data is still on this device. Open Settings → Import & configuration to review supported recovery options.": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved sources could not be read. Their original data is still on this device. Open Settings \u2192 Homepage sources \u2192 Advanced: source JSON to import a supported configuration or explicitly remove it."
+            "value": "The saved dashboard could not be read. Its original data is still on this device. Open Settings → Import & configuration to review supported recovery options."
+          }
+        }
+      }
+    },
+    "The saved sources could not be read. Their original data is still on this device. Open Settings → Homepage sources → Advanced: source JSON to import a supported configuration or explicitly remove it.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved sources could not be read. Their original data is still on this device. Open Settings → Homepage sources → Advanced: source JSON to import a supported configuration or explicitly remove it."
           }
         }
       }
@@ -3717,6 +4577,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "The selected source will be used when this layout is saved. Your labels and presentation remain."
+          }
+        }
+      }
+    },
+    "The server did not respond in time (Network %lld). Check this device's network access and retry.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server did not respond in time (Network %lld). Check this device's network access and retry."
           }
         }
       }
@@ -3754,12 +4626,12 @@
         }
       }
     },
-    "This Homepage requires credentials. Open Settings \u2192 Homepage sources \u2192 Source credentials, assign this board endpoint, and retry.": {
+    "This Homepage requires credentials. Open Settings → Homepage sources → Source credentials, assign this board endpoint, and retry.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Homepage requires credentials. Open Settings \u2192 Homepage sources \u2192 Source credentials, assign this board endpoint, and retry."
+            "value": "This Homepage requires credentials. Open Settings → Homepage sources → Source credentials, assign this board endpoint, and retry."
           }
         }
       }
@@ -3844,6 +4716,18 @@
         }
       }
     },
+    "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address."
+          }
+        }
+      }
+    },
     "This imported card is unavailable. Renaming keeps that state; explicitly use a compatible source to reconnect it.": {
       "extractionState": "manual",
       "localizations": {
@@ -3855,13 +4739,25 @@
         }
       }
     },
-    "This is the dashboard's displayed title. Rename the saved layout separately in Settings \u2192 Saved layouts.": {
+    "This is the dashboard's displayed title. Rename the saved layout separately in Settings → Saved layouts.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the dashboard's displayed title. Rename the saved layout separately in Settings \u2192 Saved layouts."
+            "value": "This is the dashboard's displayed title. Rename the saved layout separately in Settings → Saved layouts."
+          }
+        }
+      }
+    },
+    "This range could not be loaded.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This range could not be loaded."
           }
         }
       }
@@ -3925,6 +4821,28 @@
         }
       }
     },
+    "Total read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total read"
+          }
+        }
+      }
+    },
+    "Total written": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total written"
+          }
+        }
+      }
+    },
     "Unable to connect.": {
       "extractionState": "manual",
       "localizations": {
@@ -3959,13 +4877,13 @@
         }
       }
     },
-    "Unavailable \u2014 your saved identity and label are retained.": {
+    "Unavailable — your saved identity and label are retained.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unavailable \u2014 your saved identity and label are retained."
+            "value": "Unavailable — your saved identity and label are retained."
           }
         }
       }
@@ -3994,6 +4912,17 @@
         }
       }
     },
+    "Unknown computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown computer"
+          }
+        }
+      }
+    },
     "Unsupported widget": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -4002,6 +4931,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unsupported widget"
+          }
+        }
+      }
+    },
+    "Up": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up"
           }
         }
       }
@@ -4214,6 +5155,17 @@
         }
       }
     },
+    "Utilization peak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilization peak"
+          }
+        }
+      }
+    },
     "Values reflect the reported sample time. Return to the dashboard to check for updates.": {
       "extractionState": "manual",
       "comment": "Widget detail UI. English source only; no translation verification claimed.",
@@ -4238,14 +5190,14 @@
         }
       }
     },
-    "Version 1 \u2022 Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card.": {
+    "Version 1 • Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card.": {
       "extractionState": "manual",
       "comment": "Built-in English UI copy; runtime String call sites require explicit localization.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version 1 \u2022 Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card."
+            "value": "Version 1 • Native host, statistics and list cards. Configure your own source endpoints and fields separately. Unknown types show an unsupported card."
           }
         }
       }
@@ -4272,24 +5224,24 @@
         }
       }
     },
-    "Waiting for Beszel metrics \u2022 Homepage sources configured": {
+    "Waiting for Beszel metrics • Homepage sources configured": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Beszel metrics \u2022 Homepage sources configured"
+            "value": "Waiting for Beszel metrics • Homepage sources configured"
           }
         }
       }
     },
-    "Waiting for Beszel metrics \u2022 Other sources configured": {
+    "Waiting for Beszel metrics • Other sources configured": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for Beszel metrics \u2022 Other sources configured"
+            "value": "Waiting for Beszel metrics • Other sources configured"
           }
         }
       }
@@ -4312,6 +5264,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warning"
+          }
+        }
+      }
+    },
+    "Weighted I/O": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weighted I/O"
+          }
+        }
+      }
+    },
+    "Weighted I/O peak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weighted I/O peak"
           }
         }
       }
@@ -4363,6 +5337,39 @@
         }
       }
     },
+    "Write latency peak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write latency peak"
+          }
+        }
+      }
+    },
+    "Write peak": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write peak"
+          }
+        }
+      }
+    },
+    "Write time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write time"
+          }
+        }
+      }
+    },
     "Yes": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -4399,6 +5406,29 @@
         }
       }
     },
+    "Your saved session expired or was revoked. Connect to sign in again.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your saved session expired or was revoked. Connect to sign in again."
+          }
+        }
+      }
+    },
+    "ZFS ARC": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ZFS ARC"
+          }
+        }
+      }
+    },
     "^[%lld card](inflect: true)": {
       "extractionState": "manual",
       "localizations": {
@@ -4410,745 +5440,12 @@
         }
       }
     },
-    "^[%lld card](inflect: true) \u2022 ^[%lld configured source](inflect: true)": {
+    "^[%lld card](inflect: true) • ^[%lld configured source](inflect: true)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "^[%lld card](inflect: true) \u2022 ^[%lld configured source](inflect: true)"
-          }
-        }
-      }
-    },
-    "History could not be updated. The chart shows the last loaded samples.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "History could not be updated. The chart shows the last loaded samples."
-          }
-        }
-      }
-    },
-    "History could not be loaded. Retrying automatically.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "History could not be loaded. Retrying automatically."
-          }
-        }
-      }
-    },
-    "Up": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Up"
-          }
-        }
-      }
-    },
-    "Down": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Down"
-          }
-        }
-      }
-    },
-    "Paused": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paused"
-          }
-        }
-      }
-    },
-    "Pending": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pending"
-          }
-        }
-      }
-    },
-    "Retry": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retry"
-          }
-        }
-      }
-    },
-    "History range": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "History range"
-          }
-        }
-      }
-    },
-    "1 hour": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 hour"
-          }
-        }
-      }
-    },
-    "12 hours": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "12 hours"
-          }
-        }
-      }
-    },
-    "24 hours": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "24 hours"
-          }
-        }
-      }
-    },
-    "7 days": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7 days"
-          }
-        }
-      }
-    },
-    "30 days": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30 days"
-          }
-        }
-      }
-    },
-    "1h": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1h"
-          }
-        }
-      }
-    },
-    "12h": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "12h"
-          }
-        }
-      }
-    },
-    "24h": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "24h"
-          }
-        }
-      }
-    },
-    "7d": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7d"
-          }
-        }
-      }
-    },
-    "30d": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30d"
-          }
-        }
-      }
-    },
-    "Peak %@ at %@": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peak %@ at %@"
-          }
-        }
-      }
-    },
-    "%@ could not be loaded. Still showing %@. %@": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ could not be loaded. Still showing %@. %@"
-          }
-        }
-      }
-    },
-    "This range could not be loaded.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This range could not be loaded."
-          }
-        }
-      }
-    },
-    "Last known values": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last known values"
-          }
-        }
-      }
-    },
-    "%@ %@ \u00b7 CPU %@ \u00b7 RAM %@": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@ \u00b7 CPU %@ \u00b7 RAM %@"
-          }
-        }
-      }
-    },
-    "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples."
-          }
-        }
-      }
-    },
-    "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This device's transport security blocks plain HTTP to that address (Network -1022). Use HTTPS, a .local name or an IP address."
-          }
-        }
-      }
-    },
-    "Attention": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attention"
-          }
-        }
-      }
-    },
-    "Active": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Active"
-          }
-        }
-      }
-    },
-    "Recent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent"
-          }
-        }
-      }
-    },
-    "All clear": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All clear"
-          }
-        }
-      }
-    },
-    "Could not check": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not check"
-          }
-        }
-      }
-    },
-    "Not reporting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not reporting"
-          }
-        }
-      }
-    },
-    "Source needs sign-in": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Source needs sign-in"
-          }
-        }
-      }
-    },
-    "Source could not be read": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Source could not be read"
-          }
-        }
-      }
-    },
-    "Beszel alerts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beszel alerts"
-          }
-        }
-      }
-    },
-    "Computers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Computers"
-          }
-        }
-      }
-    },
-    "The latest check failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The latest check failed"
-          }
-        }
-      }
-    },
-    "Not loaded yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not loaded yet"
-          }
-        }
-      }
-    },
-    "Its data is old": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Its data is old"
-          }
-        }
-      }
-    },
-    "No report yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No report yet"
-          }
-        }
-      }
-    },
-    "Its state is unknown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Its state is unknown"
-          }
-        }
-      }
-    },
-    "Its data is not supported": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Its data is not supported"
-          }
-        }
-      }
-    },
-    "Unknown computer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unknown computer"
-          }
-        }
-      }
-    },
-    "%lld items": {
-      "extractionState": "manual",
-      "comment": "Spoken count of things needing attention on the Attention tab.",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld item"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld items"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Needs attention: %lld": {
-      "extractionState": "manual",
-      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs attention: %lld"
-          }
-        }
-      }
-    },
-    "Nothing found, but not everything could be checked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing found, but not everything could be checked"
-          }
-        }
-      }
-    },
-    "Beszel has recorded no alerts. Set alert limits in Beszel, and its alerts appear here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beszel has recorded no alerts. Set alert limits in Beszel, and its alerts appear here."
-          }
-        }
-      }
-    },
-    "Last known. The latest check failed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last known. The latest check failed."
-          }
-        }
-      }
-    },
-    "Start time unknown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start time unknown"
-          }
-        }
-      }
-    },
-    "Since %@": {
-      "extractionState": "manual",
-      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Since %@"
-          }
-        }
-      }
-    },
-    "%@ to %@": {
-      "extractionState": "manual",
-      "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "Sign in to see your computers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to see your computers"
-          }
-        }
-      }
-    },
-    "Back": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        }
-      }
-    },
-    "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not find that server (Network %lld). Check the hostname and this device's DNS or Wi-Fi, then retry."
-          }
-        }
-      }
-    },
-    "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not connect to that server (Network %lld). Check the server address, its port and that this device is on the same network."
-          }
-        }
-      }
-    },
-    "The server did not respond in time (Network %lld). Check this device's network access and retry.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server did not respond in time (Network %lld). Check this device's network access and retry."
-          }
-        }
-      }
-    },
-    "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not establish a secure connection (Network %lld). Check the server's HTTPS certificate and this device's date and time."
-          }
-        }
-      }
-    },
-    "Could not reach the server (Network %lld). Check this device's network access and retry.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not reach the server (Network %lld). Check this device's network access and retry."
-          }
-        }
-      }
-    },
-    "Saved session could not be verified. %@": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved session could not be verified. %@"
-          }
-        }
-      }
-    },
-    "Saved session could not be verified. Retrying when the server is available.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved session could not be verified. Retrying when the server is available."
-          }
-        }
-      }
-    },
-    "Could not restore the saved session. %@": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not restore the saved session. %@"
-          }
-        }
-      }
-    },
-    "Could not restore the saved session. Connect to try again.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not restore the saved session. Connect to try again."
-          }
-        }
-      }
-    },
-    "Your saved session expired or was revoked. Connect to sign in again.": {
-      "extractionState": "manual",
-      "comment": "User-facing source English. No other language translation has been reviewed.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your saved session expired or was revoked. Connect to sign in again."
+            "value": "^[%lld card](inflect: true) • ^[%lld configured source](inflect: true)"
           }
         }
       }

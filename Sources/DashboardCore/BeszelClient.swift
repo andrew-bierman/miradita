@@ -126,7 +126,8 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
             // Older samples must not make fresh readings from the systems list look stale, and their
             // detailed readings must not look current.
             let sampledAt = (loaded == nil ? nil : history.last?.date) ?? record.updated.flatMap(PBDate.parse)
-            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: loaded?.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil, archive: self))
+            let summary = record.info?.summary
+            hosts.append(HostSnapshot(id: record.id, name: record.name, status: record.status ?? "unknown", sampledAt: sampledAt, cpu: nonnegative(record.info?.cpu), memory: nonnegative(record.info?.mp), disk: nonnegative(record.info?.dp), bytesPerSecond: nonnegative(record.info?.bb) ?? nonnegative(record.info?.b).flatMap { nonnegative($0 * 1_048_576) }, history: history, metrics: loaded?.last?.metrics, uptimeSeconds: nonnegative(record.info?.u), agentVersion: record.info?.v, loadAverage: validLoadAverage(record.info?.la), historyUnavailable: loaded == nil, archive: self, infoSummary: summary?.isEmpty == false ? summary : nil))
         }
         lastHistory = kept
         archived = archived.filter { kept[$0.key.hostID] != nil }
@@ -201,10 +202,43 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
             URLQueryItem(name: "filter", value: filter),
             URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "\(limit)")
         ])
+        guard !result.items.isEmpty else { return [] }
+        let containers = try await containerSamples(filter: filter, limit: limit)
         return result.items.compactMap { row -> MetricPoint? in
             guard let date = PBDate.parse(row.created) else { return nil }
-            return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: row.stats.metrics)
+            var metrics = row.stats.metrics
+            if let reported = containers[date] ?? nearestContainers(to: date, in: containers) {
+                metrics.containers = reported
+            }
+            return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: metrics)
         }.sorted { $0.date < $1.date }
+    }
+    /// Container stats live in their own collection. A hub without it, or a failed read there,
+    /// leaves container values unavailable instead of failing the host's system history.
+    private func containerSamples(filter: String, limit: Int) async throws -> [Date: [ContainerMetrics]] {
+        do {
+            let result: RecordPage<ContainerStatsRecord> = try await get("container_stats", query: [
+                URLQueryItem(name: "filter", value: filter),
+                URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "\(limit)")
+            ])
+            var byDate: [Date: [ContainerMetrics]] = [:]
+            for row in result.items {
+                guard let date = PBDate.parse(row.created ?? ""), let stats = row.stats else { continue }
+                byDate[date] = containerMetrics(from: stats)
+            }
+            return byDate
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch DashboardError.authentication {
+            throw DashboardError.authentication
+        } catch {
+            return [:]
+        }
+    }
+    private func nearestContainers(to date: Date, in containers: [Date: [ContainerMetrics]]) -> [ContainerMetrics]? {
+        let match = containers.min { abs($0.key.timeIntervalSince(date)) < abs($1.key.timeIntervalSince(date)) }
+        guard let match, abs(match.key.timeIntervalSince(date)) <= 5 else { return nil }
+        return match.value
     }
     private func systems() async throws -> [SystemRecord] {
         var records: [SystemRecord] = []

@@ -18,6 +18,8 @@ public struct HostSnapshot: Identifiable, Sendable {
     public var historyUnavailable = false
     /// Loads samples older than `history`. Nil when the source keeps none.
     public var archive: (any HostHistoryArchive)? = nil
+    /// Summary fields from the computer's `info` record. Available even when no detailed sample loaded.
+    public var infoSummary: HostInfoSummary? = nil
     public var state: HostState { HostState(status) }
     public func isStale(at now: Date) -> Bool {
         guard let sampledAt else { return true }
@@ -49,11 +51,11 @@ public enum HostState: String, CaseIterable, Sendable {
 }
 /// How far back a chart looks. Beszel averages older samples into longer records, one type for each range.
 public enum HostHistoryRange: String, CaseIterable, Identifiable, Sendable {
-    case hour, halfDay, day, week, month
+    case minute, hour, halfDay, day, week, month
     public var id: String { rawValue }
     public var recordType: String {
         switch self {
-        case .hour: "1m"
+        case .minute, .hour: "1m"
         case .halfDay: "10m"
         case .day: "20m"
         case .week: "120m"
@@ -62,7 +64,7 @@ public enum HostHistoryRange: String, CaseIterable, Identifiable, Sendable {
     }
     public var sampleInterval: TimeInterval {
         switch self {
-        case .hour: 60
+        case .minute, .hour: 60
         case .halfDay: 600
         case .day: 1_200
         case .week: 7_200
@@ -71,6 +73,7 @@ public enum HostHistoryRange: String, CaseIterable, Identifiable, Sendable {
     }
     public var span: TimeInterval {
         switch self {
+        case .minute: 60
         case .hour: 3_600
         case .halfDay: 43_200
         case .day: 86_400
@@ -78,6 +81,8 @@ public enum HostHistoryRange: String, CaseIterable, Identifiable, Sendable {
         case .month: 2_592_000
         }
     }
+    /// False when the range comes from one-minute records instead of Beszel's averaged archives.
+    public var isAveraged: Bool { recordType != "1m" }
 }
 public protocol HostHistoryArchive: Sendable {
     /// Samples in the range, oldest first.
@@ -150,6 +155,69 @@ struct SystemInfo: Decodable {
     let u: Double?
     let v: String?
     let la: [Double]?
+    let g: Double?
+    let dt: Double?
+    let rdn: String?
+    let efs: [String: Double]?
+    let sv: [Int]?
+    let pu: [Int]?
+    let bat: [Double]?
+    let wf: [String: WiFi]?
+    struct WiFi: Decodable { let s: String?, r: Double? }
+    var summary: HostInfoSummary {
+        var result = HostInfoSummary()
+        result.gpuPercent = nonnegative(g)
+        result.dashboardTemperatureCelsius = dt.flatMap { $0.isFinite ? $0 : nil }
+        let name = rdn?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        result.rootDiskName = name.isEmpty ? nil : name
+        result.extraFilesystemPercent = (efs ?? [:]).filter { $0.value.isFinite && $0.value >= 0 }
+        if let sv, let total = sv.first, total >= 0 {
+            result.serviceTotal = total
+            if sv.count > 1, sv[1] >= 0 { result.serviceFailed = sv[1] }
+        }
+        if let pu, let total = pu.first, total >= 0 {
+            result.packageUpdatesTotal = total
+            if pu.count > 1, pu[1] >= 0 { result.packageUpdatesSecurity = pu[1] }
+        }
+        if let bat, bat.count == 2 {
+            if let percent = nonnegative(bat[0]), percent <= 100 { result.batteryPercent = percent }
+            if bat[1].isFinite, (0...5).contains(bat[1]), bat[1].rounded() == bat[1] {
+                result.batteryState = BatteryChargeState(rawValue: Int(bat[1]))
+            }
+        }
+        for (id, wifi) in (wf ?? [:]).sorted(by: { $0.key < $1.key }) {
+            let ssid = wifi.s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let signal = wifi.r.flatMap { $0.isFinite ? $0 : nil }
+            if !ssid.isEmpty || signal != nil {
+                result.wifi[id] = HostWiFiSummary(ssid: ssid.isEmpty ? nil : ssid, signalDBm: signal)
+            }
+        }
+        return result
+    }
+}
+/// Fields from the hub's `systems.info` summary. Nil/empty values are omitted, never zero-filled.
+public struct HostInfoSummary: Sendable, Equatable {
+    public var gpuPercent: Double? = nil
+    public var dashboardTemperatureCelsius: Double? = nil
+    public var rootDiskName: String? = nil
+    public var extraFilesystemPercent: [String: Double] = [:]
+    public var serviceTotal: Int? = nil
+    public var serviceFailed: Int? = nil
+    public var packageUpdatesTotal: Int? = nil
+    public var packageUpdatesSecurity: Int? = nil
+    public var batteryPercent: Double? = nil
+    public var batteryState: BatteryChargeState? = nil
+    public var wifi: [String: HostWiFiSummary] = [:]
+    public var isEmpty: Bool {
+        gpuPercent == nil && dashboardTemperatureCelsius == nil && rootDiskName == nil
+            && extraFilesystemPercent.isEmpty && serviceTotal == nil && serviceFailed == nil
+            && packageUpdatesTotal == nil && packageUpdatesSecurity == nil
+            && batteryPercent == nil && batteryState == nil && wifi.isEmpty
+    }
+}
+public struct HostWiFiSummary: Sendable, Equatable {
+    public var ssid: String?
+    public var signalDBm: Double?
 }
 struct AlertRecord: Decodable {
     let id: String

@@ -248,9 +248,14 @@ public enum DemoShowcase {
                 loadAverage: [cpu / 25, 0.9 + Double(index) * 0.2, 0.75 + Double(index) * 0.2],
                 temperaturesCelsius: ["CPU": 38 + cpu * 0.35, "SSD": 34 + wave * 2],
                 filesystems: [.init(id: "Media volume", totalBytes: 2_048 * gib, usedBytes: 768 * gib,
-                    readBytesPerSecond: wave * 2 * mib, writeBytesPerSecond: wave * mib)],
+                    readBytesPerSecond: wave * 2 * mib, writeBytesPerSecond: wave * mib,
+                    totalReadBytes: read, totalWriteBytes: written,
+                    diskIO: .init(readTimePercent: wave * 1.5, writeTimePercent: wave * 1,
+                        utilizationPercent: wave * 2.5, readAwaitMilliseconds: wave * 0.4,
+                        writeAwaitMilliseconds: wave * 0.8, weightedIOPercent: wave * 3))],
                 gpus: [.init(id: "integrated", name: "Integrated graphics", usagePercent: wave * 16,
-                    memoryUsedBytes: wave * 512 * mib, memoryTotalBytes: 4 * gib, powerWatts: wave * 9)])
+                    memoryUsedBytes: wave * 512 * mib, memoryTotalBytes: 4 * gib, powerWatts: wave * 9,
+                    packagePowerWatts: wave * 11, engines: ["Render": wave * 12, "Video": wave * 6])])
             metrics.cpuCoreUsagePercent = [-6.0, -2, 2, 6].map { cpu + $0 }
             metrics.cpuBreakdown = .init(userPercent: cpu * 0.7, systemPercent: cpu * 0.25,
                 ioWaitPercent: cpu * 0.05, stealPercent: 0, idlePercent: 100 - cpu)
@@ -260,6 +265,7 @@ public enum DemoShowcase {
             metrics.diskIO = .init(readTimePercent: wave * 3, writeTimePercent: wave * 2,
                 utilizationPercent: wave * 5, readAwaitMilliseconds: wave * 0.6,
                 writeAwaitMilliseconds: wave * 1.1, weightedIOPercent: wave * 6)
+            metrics.memoryARCBytes = ram * 0.08
             metrics.diskTotalReadBytes = read
             metrics.diskTotalWriteBytes = written
             metrics.fanRPM = ["System fan": 1_100 + cpu * 10]
@@ -267,6 +273,13 @@ public enum DemoShowcase {
             metrics.batteryPercent = 96
             metrics.batteryState = .idle
             metrics.batteriesPercent = [index == 0 ? "UPS battery" : "Backup battery": 96]
+            metrics.zfsPools = [.init(id: "tank", name: "tank", totalBytes: 4_096 * gib, usedBytes: 1_024 * gib,
+                readBytesPerSecond: wave * 3 * mib, writeBytesPerSecond: wave * 2 * mib, health: "ONLINE",
+                hideUsage: false, hideIO: false, rawCapacity: false)]
+            metrics.containers = [.init(name: index == 0 ? "homeassistant" : "render-worker",
+                cpuPercent: 4 + wave * 2, memoryBytes: 256 * mib,
+                networkUploadBytesPerSecond: wave * 0.2 * mib,
+                networkDownloadBytesPerSecond: wave * 0.4 * mib)]
             return MetricPoint(date: now.addingTimeInterval(Double(tick - count + 1) * interval), cpu: cpu,
                 memory: memoryPercent, metrics: metrics)
         }
@@ -281,6 +294,13 @@ public enum DemoShowcase {
             cpu: latest.cpu, memory: latest.memory, disk: metrics.diskPercent,
             bytesPerSecond: metrics.networkUploadBytesPerSecond! + metrics.networkDownloadBytesPerSecond!,
             history: history, metrics: metrics, uptimeSeconds: Double(index == 0 ? 1_209_600 : 345_600),
-            agentVersion: "0.21.0", loadAverage: metrics.loadAverage, archive: Archive(index: index, now: now))
+            agentVersion: "0.21.0", loadAverage: metrics.loadAverage, archive: Archive(index: index, now: now),
+            infoSummary: .init(gpuPercent: metrics.gpus.first?.usagePercent,
+                dashboardTemperatureCelsius: metrics.temperaturesCelsius["CPU"],
+                rootDiskName: index == 0 ? "/dev/root" : "disk0s2",
+                extraFilesystemPercent: ["Media volume": 37.5],
+                serviceTotal: 148, serviceFailed: 2, packageUpdatesTotal: 6, packageUpdatesSecurity: 1,
+                batteryPercent: 96, batteryState: .idle,
+                wifi: ["Wi-Fi standby": .init(ssid: "Studio", signalDBm: -51)]))
     }
 }
