@@ -1,11 +1,18 @@
-"""Contract checks for the E2E and Native checks workflows."""
+"""Contract checks for the E2E, Native checks and TestFlight release workflows."""
 from pathlib import Path
+import plistlib
 import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 E2E_WORKFLOW = ROOT / ".github/workflows/e2e.yml"
 CI_WORKFLOW = ROOT / ".github/workflows/ci.yml"
+TESTFLIGHT_WORKFLOW = ROOT / ".github/workflows/testflight.yml"
+EXPORT_OPTIONS = ROOT / "App/ExportOptions-AppStore.plist"
+PROJECT_YML = ROOT / "project.yml"
+PBXPROJ = ROOT / "Miradita.xcodeproj/project.pbxproj"
+TESTFLIGHT_BUNDLE_ID = "com.biermancollective.miradita.app"
+TEAM_ID = "666HGMV2LU"
 
 FORK_GATE = "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
 PRIVATE_MANUAL_GATE = "(toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'))"
@@ -85,6 +92,141 @@ class E2EWorkflowTests(unittest.TestCase):
         portable = job_block(self.ci, "portable")
         self.assertIn("python3 -B -m unittest discover -s tools/tests -p 'test_tvos_*.py'", portable)
         self.assertIn("node --test --test-concurrency=2 services/miradita-worker/test/*.test.mjs", portable)
+
+
+def step_block(text, name):
+    match = re.search(rf"      - name: {re.escape(name)}\n(.*?)(?=\n      - name: |\Z)", text, re.S)
+    if not match:
+        raise AssertionError(f"missing workflow step {name}")
+    return match.group(1)
+
+
+def project_target_block(text, target):
+    match = re.search(rf"(?m)^  {re.escape(target)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:|\Z)", text, re.S)
+    if not match:
+        raise AssertionError(f"missing project target {target}")
+    return match.group(1)
+
+
+class TestFlightReleaseContractTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow = TESTFLIGHT_WORKFLOW.read_text(encoding="utf-8")
+
+    def test_secrets_support_issue_names_and_existing_aliases_without_silent_skip(self):
+        self.assertIn("secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_API_KEY_ID", self.workflow)
+        self.assertIn("secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID", self.workflow)
+        self.assertIn("secrets.ASC_API_KEY_P8 || secrets.APP_STORE_CONNECT_API_KEY_BASE64", self.workflow)
+        self.assertIn("APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '666HGMV2LU' }}", self.workflow)
+        prepare = step_block(self.workflow, "Prepare TestFlight credentials and build number")
+        for var in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_API_KEY_P8"):
+            self.assertIn(f"check_secret {var} ", prepare)
+        self.assertIn('if [ "$missing" = 1 ]; then', prepare)
+        self.assertIn("exit 1", prepare)
+        self.assertIn("openssl pkey", prepare)
+        self.assertRegex(self.workflow, r"(?i)missing required app store connect secret")
+        self.assertNotRegex(self.workflow, r"(?i)skip(ping)? (the )?(testflight )?upload")
+        self.assertNotIn("configured=false", self.workflow)
+
+    def test_prepare_exports_from_a_temp_copy_of_checked_in_export_options(self):
+        prepare = step_block(self.workflow, "Prepare TestFlight credentials and build number")
+        self.assertIn('cp App/ExportOptions-AppStore.plist "$EXPORT_OPTIONS"', prepare)
+        self.assertIn('/usr/bin/plutil -replace teamID -string "$APPLE_TEAM_ID" "$EXPORT_OPTIONS"', prepare)
+        self.assertIn('/usr/bin/plutil -replace destination -string "export" "$EXPORT_OPTIONS"', prepare)
+        self.assertNotIn("plutil -replace destination -string \"export\" App/ExportOptions-AppStore.plist", self.workflow)
+
+    def test_archives_production_schemes_with_automatic_signing_and_asc_api_auth(self):
+        platforms = {
+            "Archive & upload tvOS build to TestFlight": ("MiraditaCloud", "generic/platform=tvOS"),
+            "Archive & upload iOS build to TestFlight": ("MiraditaMobile", "generic/platform=iOS"),
+            "Archive & upload macOS build to TestFlight": ("MiraditaMac", "generic/platform=macOS"),
+        }
+        for step, (scheme, destination) in platforms.items():
+            with self.subTest(platform=step):
+                block = step_block(self.workflow, step)
+                self.assertIn("-scheme " + scheme, block)
+                self.assertIn("-configuration CloudRelease", block)
+                self.assertIn("-destination '" + destination + "'", block)
+                self.assertIn("-allowProvisioningUpdates", block)
+                self.assertIn('-authenticationKeyPath "$ASC_KEY_PATH"', block)
+                self.assertIn('-authenticationKeyID "$ASC_KEY_ID"', block)
+                self.assertIn('-authenticationKeyIssuerID "$ASC_ISSUER_ID"', block)
+                self.assertIn("CODE_SIGNING_ALLOWED=YES", block)
+                self.assertIn("CODE_SIGN_STYLE=Automatic", block)
+                self.assertIn('DEVELOPMENT_TEAM="$APPLE_TEAM_ID"', block)
+                self.assertIn(f'PRODUCT_BUNDLE_IDENTIFIER="{TESTFLIGHT_BUNDLE_ID}"', block)
+                self.assertIn('CURRENT_PROJECT_VERSION="$BUILD_NUMBER"', block)
+                self.assertIn('-exportOptionsPlist "$EXPORT_OPTIONS_PLIST"', block)
+                self.assertIn('--apiKey "$ASC_KEY_ID"', block)
+                self.assertIn('--apiIssuer "$ASC_ISSUER_ID"', block)
+                self.assertNotIn("CODE_SIGNING_ALLOWED=NO", block)
+                self.assertNotIn("CODE_SIGNING_REQUIRED=NO", block)
+                self.assertNotIn("CODE_SIGN_STYLE=Manual", block)
+                self.assertNotIn('CODE_SIGN_IDENTITY="-"', block)
+                self.assertNotIn("PROVISIONING_PROFILE_SPECIFIER", block)
+
+    def test_preserves_version_tag_check_xcode_27_guard_and_export_compliance_checks(self):
+        self.assertIn("runs-on: xcode-27", self.workflow)
+        self.assertIn("name: Require a version tag", self.workflow)
+        self.assertIn("^refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$", self.workflow)
+        self.assertIn("Xcode_27*.app", self.workflow)
+        self.assertIn("SDK_MAJOR\" -lt 27", self.workflow)
+        for plist in ("App/Info.plist", "App/MiraditaMobile-Info.plist", "App/MiraditaMac-Info.plist"):
+            self.assertIn(f"python3 tools/check-export-compliance.py {plist}", self.workflow)
+        self.assertIn("python3 tools/check-export-compliance.py --self-test", self.workflow)
+        self.assertIn('XCODE_APP="$(find /Applications -maxdepth 1', self.workflow)
+
+    def test_export_options_and_export_compliance_plists_are_store_ready(self):
+        with EXPORT_OPTIONS.open("rb") as handle:
+            options = plistlib.load(handle)
+        self.assertEqual(options["destination"], "upload")
+        self.assertEqual(options["method"], "app-store-connect")
+        self.assertEqual(options["signingStyle"], "automatic")
+        self.assertEqual(options["teamID"], TEAM_ID)
+        self.assertIs(options["manageAppVersionAndBuildNumber"], False)
+        self.assertIs(options["generateAppStoreInformation"], False)
+        self.assertIs(options["stripSwiftSymbols"], True)
+        self.assertIs(options["uploadSymbols"], True)
+        for relative in (
+            "App/Info.plist",
+            "App/MiraditaMobile-Info.plist",
+            "App/MiraditaMac-Info.plist",
+        ):
+            with (ROOT / relative).open("rb") as handle:
+                info = plistlib.load(handle)
+            self.assertIs(info["ITSAppUsesNonExemptEncryption"], False, relative)
+
+    def test_project_and_xcodeproj_keep_engineering_ids_and_supply_production_cloud_signing(self):
+        yml = PROJECT_YML.read_text(encoding="utf-8")
+        self.assertRegex(yml, rf"DEVELOPMENT_TEAM:\s*['\"]?{TEAM_ID}['\"]?")
+        self.assertIn("CODE_SIGN_STYLE: Automatic", yml)
+        self.assertNotIn("CODE_SIGNING_ALLOWED: NO", yml)
+        self.assertNotIn('CODE_SIGN_IDENTITY: "iPhone Developer"', yml)
+        self.assertIn('CODE_SIGN_IDENTITY: "Apple Distribution"', yml)
+
+        for target in ("Miradita", "MiraditaMobile", "MiraditaMac"):
+            block = project_target_block(yml, target)
+            self.assertGreaterEqual(block.count(f"PRODUCT_BUNDLE_IDENTIFIER: {TESTFLIGHT_BUNDLE_ID}"), 2, target)
+            self.assertIn("CloudDebug:", block, target)
+            self.assertIn("CloudRelease:", block, target)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMobile", project_target_block(yml, "MiraditaMobile"))
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: local.miradita.BeszelMac", project_target_block(yml, "MiraditaMac"))
+
+        for scheme in ("MiraditaCloud", "MiraditaMobile", "MiraditaMac"):
+            scheme_file = ROOT / "Miradita.xcodeproj/xcshareddata/xcschemes" / f"{scheme}.xcscheme"
+            xml = scheme_file.read_text(encoding="utf-8")
+            archive = re.search(r"<ArchiveAction\s+buildConfiguration\s*=\s*\"([^\"]+)\"", xml)
+            self.assertIsNotNone(archive, scheme)
+            self.assertEqual(archive.group(1), "CloudRelease", scheme)
+
+        pbxproj = PBXPROJ.read_text(encoding="utf-8")
+        self.assertNotIn("CODE_SIGNING_ALLOWED = NO;", pbxproj)
+        self.assertNotIn('CODE_SIGN_IDENTITY = "iPhone Developer";', pbxproj)
+        self.assertIn('CODE_SIGN_IDENTITY = "Apple Distribution";', pbxproj)
+        self.assertGreaterEqual(pbxproj.count(f"DEVELOPMENT_TEAM = {TEAM_ID};"), 4)
+        self.assertGreaterEqual(pbxproj.count("CODE_SIGN_STYLE = Automatic;"), 4)
+        self.assertGreaterEqual(pbxproj.count(f"PRODUCT_BUNDLE_IDENTIFIER = {TESTFLIGHT_BUNDLE_ID};"), 6)
+        self.assertGreaterEqual(pbxproj.count("PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMobile;"), 2)
+        self.assertGreaterEqual(pbxproj.count("PRODUCT_BUNDLE_IDENTIFIER = local.miradita.BeszelMac;"), 2)
 
 
 if __name__ == "__main__":

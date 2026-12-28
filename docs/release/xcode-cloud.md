@@ -4,11 +4,11 @@
 
 ## Source configuration
 
-- [Project definition](../../project.yml): `CloudDebug` and `CloudRelease` retain unsigned signing defaults. Only the tvOS app receives `com.biermancollective.miradita.app` in these configurations.
+- [Project definition](../../project.yml): `CloudDebug` and `CloudRelease` use the production `com.biermancollective.miradita.app` identifier for the tvOS, iOS and macOS apps with team `666HGMV2LU` and automatic signing. Ordinary Debug/Release configurations retain the engineering identifiers; local and CI simulator builds pass `CODE_SIGNING_ALLOWED=NO` explicitly. TestFlight archives receive App Store Connect API credentials at runtime.
 - [Shared scheme](../../Miradita.xcodeproj/xcshareddata/xcschemes/MiraditaCloud.xcscheme): testing uses `CloudDebug`; its archive configuration is `CloudRelease` for product discovery. That scheme setting does not enable a workflow Archive action.
 - [Test plan](../../UITests/MiraditaCloud.xctestplan): selects only `ViewModeUITests/testContentOnlyViewSettingsAndDone()`, with English/U.S. locale and `SOURCE_FIELDS_DISPOSABLE_SIMULATOR=1` in the test environment.
 
-The ordinary `Miradita` scheme and Debug/Release configurations retain the [engineering bundle identity](product-identity.md). No private URL, credentials, profile, team identifier or signing key belongs in the cloud configuration.
+The ordinary `Miradita` scheme and Debug/Release configurations retain the [engineering bundle identity](product-identity.md). No private URL, credentials, profile or signing key belongs in source control; the distribution team identifier is shared through `project.yml` and `App/ExportOptions-AppStore.plist`.
 
 The focused test imports synthetic data on a disposable DEBUG simulator and checks View, Edit, Settings, demo details and return navigation. It needs no loopback server or live provider. Do not select the whole UI target: other cases have separate live, device or fixture prerequisites. A skipped selected test is a failed acceptance gate.
 
