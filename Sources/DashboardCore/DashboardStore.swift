@@ -73,7 +73,6 @@ import Observation
             hosts = snapshot
             lastSuccess = Date()
             error = nil
-            loading = false
             await refreshAlerts(from: activeProvider, generation: requestGeneration, sequence: sequence)
         } catch {
             guard generation == requestGeneration, refreshSequence == sequence, !Task.isCancelled else { return }
