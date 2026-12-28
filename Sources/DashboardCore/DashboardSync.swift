@@ -1,5 +1,15 @@
 import Foundation
 
+/// Policy gate for optional iCloud features so Release builds never enable Keychain sync
+/// from a leftover UserDefaults preference.
+public enum DashboardSyncPolicy {
+    public static let keychainSyncPreferenceKey = "miradita.icloud.keychain.sync.v1"
+
+    public static func keychainSyncEnabled(policy: CapabilityPolicy, preferenceEnabled: Bool) -> Bool {
+        policy.allows(.iCloudSync) && preferenceEnabled
+    }
+}
+
 public enum DashboardSyncError: Error, LocalizedError, Equatable, Sendable {
     case invalid
     case tooLarge
