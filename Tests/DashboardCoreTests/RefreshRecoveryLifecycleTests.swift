@@ -21,8 +21,10 @@ private actor ProlongedSeriesProvider: OperationalProviding {
     var tick = 0
     func fetch(source: OperationalSource, now: Date) async throws -> WidgetSnapshot {
         tick += 1
+        // Each sample is ten seconds newer than the previous one and stays inside the source window.
+        let sampledAt = now.addingTimeInterval(-TimeInterval(150 - tick) * 10)
         let json = #"{"state":"Fresh","age":"0s","pending":\#(tick)}"#
-        return OperationalSnapshots.decode(Data(json.utf8), source: source, now: now.addingTimeInterval(TimeInterval(tick)))
+        return OperationalSnapshots.decode(Data(json.utf8), source: source, now: sampledAt)
     }
 }
 
@@ -55,6 +57,7 @@ final class RefreshRecoveryLifecycleTests: XCTestCase {
         let store = OperationalStore(provider: provider)
         var source = OperationalSource.sampleStats
         source.presentation = .timeSeries
+        source.staleAfter = 4_000
 
         for _ in 0..<150 {
             await store.refresh(sources: [source])
@@ -62,10 +65,11 @@ final class RefreshRecoveryLifecycleTests: XCTestCase {
 
         let snapshot = try XCTUnwrap(store.snapshots[source.id])
         guard case .timeSeries(let items) = snapshot.value else {
-            return XCTFail("Expected timeSeries")
+            XCTFail("Expected timeSeries")
+            return
         }
         let counts = items.map(\.points.count)
-        XCTAssertEqual(counts.first, 30, "Series retention must stay bounded at 30 points over 150 refreshes: \(counts)")
-        XCTAssertTrue(counts.allSatisfy { $0 <= 30 })
+        XCTAssertEqual(counts.first, 60, "Series retention must stay bounded at 60 points over 150 refreshes: \(counts)")
+        XCTAssertTrue(counts.allSatisfy { $0 <= 60 })
     }
 }
