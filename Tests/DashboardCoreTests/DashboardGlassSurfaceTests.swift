@@ -4,6 +4,7 @@ import Testing
 
 struct DashboardGlassSurfaceTests {
     @Test("DashboardGlassSurfaceModifier preserves shape, interactivity, and rim options")
+    @MainActor
     func testGlassSurfaceModifierConfiguration() {
         let standard = DashboardGlassSurfaceModifier(in: Capsule())
         #expect(standard.isInteractive == false)
