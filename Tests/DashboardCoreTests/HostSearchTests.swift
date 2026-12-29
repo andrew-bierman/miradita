@@ -50,6 +50,13 @@ final class HostSearchTests: XCTestCase {
         XCTAssertEqual(names(hosts, query: "up"), ["Server", "Proxmox"])
     }
 
+    func testNameMatchesAnywhereInsideAWord() {
+        let hosts = [host("Server"), host("Workstation", status: "down")]
+        XCTAssertEqual(names(hosts, query: "erv"), ["Server"])
+        XCTAssertEqual(names(hosts, query: "station"), ["Workstation"])
+        XCTAssertEqual(names(hosts, query: "own"), [], "The state only matches from its start")
+    }
+
     func testNeedsAttentionKeepsEveryStateButUp() {
         let hosts = [
             host("a", status: "up"), host("b", status: "down"), host("c", status: "paused"),
