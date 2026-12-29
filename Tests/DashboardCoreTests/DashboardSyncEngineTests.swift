@@ -129,10 +129,12 @@ final class DashboardSyncEngineTests: XCTestCase {
 
     // MARK: Policy and opt-in
 
-    @MainActor func testReleasePolicyNeverTouchesICloudAndLocalEditingWorks() throws {
+    @MainActor func testDisabledSyncPolicyNeverTouchesICloudAndLocalEditingWorks() throws {
         defer { finish() }
+        XCTAssertTrue(CapabilityPolicy.release.allows(.iCloudSync))
+        let disabledPolicy = try CapabilityPolicy(enabled: [.homepage, .beszel, .healthyDemo])
         let cloud = RecordingSyncStore()
-        let tv = device(cloud, policy: .release)
+        let tv = device(cloud, policy: disabledPolicy)
         tv.engine.start()
         tv.engine.setEnabled(true)
         tv.add("Local")
@@ -244,9 +246,12 @@ final class DashboardSyncEngineTests: XCTestCase {
         XCTAssertEqual(try payload(phone.cloud).layouts.first { $0.name == "Home" }?.configuration.columns, 2)
     }
 
-    func testKeychainSyncIsDisabledInReleaseEvenWhenPreferenceIsSet() {
-        XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: .release, preferenceEnabled: true))
+    func testKeychainSyncFollowsCapabilityPolicyAndOptInPreference() throws {
+        let disabledPolicy = try CapabilityPolicy(enabled: [.homepage, .beszel, .healthyDemo])
+        XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: disabledPolicy, preferenceEnabled: true))
+        XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: disabledPolicy, preferenceEnabled: false))
         XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: .release, preferenceEnabled: false))
+        XCTAssertTrue(DashboardSyncPolicy.keychainSyncEnabled(policy: .release, preferenceEnabled: true))
         XCTAssertFalse(DashboardSyncPolicy.keychainSyncEnabled(policy: .development, preferenceEnabled: false))
         XCTAssertTrue(DashboardSyncPolicy.keychainSyncEnabled(policy: .development, preferenceEnabled: true))
     }

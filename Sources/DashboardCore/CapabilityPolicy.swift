@@ -44,7 +44,7 @@ public struct CapabilityPolicy: Equatable, Sendable {
             return capability
         }))
     }
-    public static let release = try! CapabilityPolicy(enabled: [.homepage, .beszel, .healthyDemo])
+    public static let release = try! CapabilityPolicy(enabled: [.homepage, .beszel, .healthyDemo, .iCloudSync])
     public static let development = try! CapabilityPolicy(enabled: Set(Capability.allCases))
     /// No environment, defaults or launch-argument overrides are consulted by a Release build.
     public static var current: Self {
