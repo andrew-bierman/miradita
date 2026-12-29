@@ -1,4 +1,3 @@
-import DashboardCore
 import SwiftUI
 #if os(iOS) || os(tvOS)
 import UIKit
@@ -36,10 +35,12 @@ struct KioskModeModifier: ViewModifier {
     private var tickInterval: TimeInterval {
         var interval: TimeInterval = 15
         if pageCount > 1 {
-            interval = min(interval, max(1, configuration.pageCycleInterval / 2))
+            let pageInterval = KioskModeConfiguration.clampPageCycleInterval(configuration.pageCycleInterval)
+            interval = min(interval, max(1, pageInterval / 2))
         }
         if configuration.pixelShiftEnabled {
-            interval = min(interval, max(1, configuration.pixelShiftInterval / 4))
+            let shiftInterval = KioskModeConfiguration.clampPixelShiftInterval(configuration.pixelShiftInterval)
+            interval = min(interval, max(1, shiftInterval / 4))
         }
         return max(1, interval)
     }
@@ -76,10 +77,14 @@ struct KioskModeModifier: ViewModifier {
             if active {
                 sessionStart = Date()
                 lastReportedPage = nil
+                wakeOverrideUntil = nil
+            } else {
+                wakeOverrideUntil = nil
             }
             idleLease.update(active: active)
         }
         .onDisappear {
+            wakeOverrideUntil = nil
             idleLease.update(active: false)
         }
     }
@@ -92,12 +97,11 @@ struct KioskModeModifier: ViewModifier {
             .offset(x: state.pixelOffset.x, y: state.pixelOffset.y)
             .animation(.easeInOut(duration: 0.6), value: state.pixelOffset)
             .overlay {
-                if dimOverlayOpacity > 0 {
-                    Color.black
-                        .opacity(dimOverlayOpacity)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                }
+                Color.black
+                    .opacity(dimOverlayOpacity)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             .animation(.easeInOut(duration: 0.4), value: state.isDimmed)
 
@@ -118,7 +122,8 @@ struct KioskModeModifier: ViewModifier {
 
     private func wakeTemporarily() {
         guard configuration.isEnabled else { return }
-        wakeOverrideUntil = Date().addingTimeInterval(max(1, wakeOverrideDuration))
+        let duration = wakeOverrideDuration.isFinite ? max(1, wakeOverrideDuration) : 30
+        wakeOverrideUntil = Date().addingTimeInterval(duration)
     }
 
     private func reportPageIfNeeded(_ page: Int) {

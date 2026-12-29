@@ -37,6 +37,25 @@ final class KioskModeTests: XCTestCase {
         XCTAssertEqual(highConfig.pageCycleInterval, KioskModeConfiguration.maxPageCycleInterval)
         XCTAssertEqual(highConfig.pixelShiftMaxOffset, 0)
         XCTAssertEqual(highConfig.pixelShiftInterval, KioskModeConfiguration.maxPixelShiftInterval)
+
+        // Post-init property mutations also clamp to safe bounds.
+        var mutable = KioskModeConfiguration.standard
+        mutable.pageCycleInterval = 0.1
+        mutable.pixelShiftMaxOffset = 999
+        mutable.pixelShiftInterval = .nan
+        mutable.dimSchedule.startHour = 42
+        mutable.dimSchedule.startMinute = -10
+        mutable.dimSchedule.endHour = -1
+        mutable.dimSchedule.endMinute = 99
+        mutable.dimSchedule.dimmedOpacity = -5
+        XCTAssertEqual(mutable.pageCycleInterval, KioskModeConfiguration.minPageCycleInterval)
+        XCTAssertEqual(mutable.pixelShiftMaxOffset, KioskModeConfiguration.maxAllowedPixelShiftOffset)
+        XCTAssertEqual(mutable.pixelShiftInterval, KioskModeConfiguration.defaultPixelShiftInterval)
+        XCTAssertEqual(mutable.dimSchedule.startHour, 23)
+        XCTAssertEqual(mutable.dimSchedule.startMinute, 0)
+        XCTAssertEqual(mutable.dimSchedule.endHour, 0)
+        XCTAssertEqual(mutable.dimSchedule.endMinute, 59)
+        XCTAssertEqual(mutable.dimSchedule.dimmedOpacity, KioskModeConfiguration.DimSchedule.minDimmedOpacity)
     }
 
     func testCodableRoundTripAndDecodeClamping() throws {
@@ -96,33 +115,54 @@ final class KioskModeTests: XCTestCase {
         XCTAssertEqual(KioskModeController.activePageIndex(at: 42, startedAt: 12, pageCount: 3, interval: 10), 0)
         XCTAssertEqual(KioskModeController.activePageIndex(at: 52, startedAt: 12, pageCount: 3, interval: 10), 1)
 
-        // Single or zero pages always stay at 0; negative elapsed clamps to 0.
+        // Single or zero pages always stay at 0; negative, non-finite, or huge timestamps never trap.
         XCTAssertEqual(KioskModeController.activePageIndex(at: 100, pageCount: 1, interval: 10), 0)
         XCTAssertEqual(KioskModeController.activePageIndex(at: 100, pageCount: 0, interval: 10), 0)
         XCTAssertEqual(KioskModeController.activePageIndex(at: 5, startedAt: 50, pageCount: 4, interval: 10), 0)
+        XCTAssertEqual(KioskModeController.activePageIndex(at: .nan, pageCount: 3, interval: 10), 0)
+        XCTAssertEqual(KioskModeController.activePageIndex(at: .infinity, pageCount: 3, interval: 10), 0)
+        let farFuturePage = KioskModeController.activePageIndex(at: 1e20, pageCount: 3, interval: 10)
+        XCTAssertTrue((0..<3).contains(farFuturePage))
 
         XCTAssertEqual(KioskModeController.nextPageIndex(after: 0, pageCount: 3), 1)
         XCTAssertEqual(KioskModeController.nextPageIndex(after: 2, pageCount: 3), 0)
         XCTAssertEqual(KioskModeController.nextPageIndex(after: 0, pageCount: 1), 0)
+        XCTAssertEqual(KioskModeController.nextPageIndex(after: -5, pageCount: 3), 1)
+        XCTAssertEqual(KioskModeController.nextPageIndex(after: Int.max, pageCount: 3), (Int.max % 3 + 1) % 3)
     }
 
-    func testPixelShiftOffsetRemainsBoundedAndDisablesCleanly() {
+    func testPixelShiftOffsetRemainsBoundedCoversAllQuadrantsAndDisablesCleanly() {
         let maxOffset = 8.0
         let interval = 60.0
 
-        for step in 0..<24 {
-            let t = Double(step) * 5.0
+        // Starts centered at (0, 0) with no initial jump when kiosk mode begins.
+        let t0 = KioskModeController.pixelShiftOffset(at: 0, maxOffset: maxOffset, interval: interval)
+        XCTAssertEqual(t0.x, 0, accuracy: 1e-9)
+        XCTAssertEqual(t0.y, 0, accuracy: 1e-9)
+
+        var sawPP = false
+        var sawNP = false
+        var sawPN = false
+        var sawNN = false
+
+        for step in 0..<48 {
+            let t = Double(step) * 2.5
             let offset = KioskModeController.pixelShiftOffset(
                 at: t,
                 maxOffset: maxOffset,
                 interval: interval,
                 enabled: true
             )
+            XCTAssertTrue(offset.x.isFinite && offset.y.isFinite)
             XCTAssertLessThanOrEqual(abs(offset.x), maxOffset + 1e-9)
             XCTAssertLessThanOrEqual(abs(offset.y), maxOffset + 1e-9)
+            if offset.x > 0.1 && offset.y > 0.1 { sawPP = true }
+            if offset.x < -0.1 && offset.y > 0.1 { sawNP = true }
+            if offset.x > 0.1 && offset.y < -0.1 { sawPN = true }
+            if offset.x < -0.1 && offset.y < -0.1 { sawNN = true }
         }
+        XCTAssertTrue(sawPP && sawNP && sawPN && sawNN, "pixel shift should distribute across all four quadrants")
 
-        let t0 = KioskModeController.pixelShiftOffset(at: 0, maxOffset: maxOffset, interval: interval)
         let tQuarter = KioskModeController.pixelShiftOffset(at: 15, maxOffset: maxOffset, interval: interval)
         XCTAssertNotEqual(t0, tQuarter)
 
@@ -132,6 +172,14 @@ final class KioskModeTests: XCTestCase {
         )
         XCTAssertEqual(
             KioskModeController.pixelShiftOffset(at: 15, maxOffset: 0, interval: interval, enabled: true),
+            .zero
+        )
+        XCTAssertEqual(
+            KioskModeController.pixelShiftOffset(at: .nan, maxOffset: maxOffset, interval: interval, enabled: true),
+            .zero
+        )
+        XCTAssertEqual(
+            KioskModeController.pixelShiftOffset(at: .infinity, maxOffset: maxOffset, interval: interval, enabled: true),
             .zero
         )
     }

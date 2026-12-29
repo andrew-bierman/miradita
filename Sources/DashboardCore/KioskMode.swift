@@ -19,11 +19,36 @@ public struct KioskModeConfiguration: Codable, Equatable, Sendable {
         public static let defaultDimmedOpacity: Double = 0.25
 
         public var isEnabled: Bool
-        public var startHour: Int
-        public var startMinute: Int
-        public var endHour: Int
-        public var endMinute: Int
-        public var dimmedOpacity: Double
+        public var startHour: Int {
+            didSet {
+                let clamped = Self.clampHour(startHour)
+                if startHour != clamped { startHour = clamped }
+            }
+        }
+        public var startMinute: Int {
+            didSet {
+                let clamped = Self.clampMinute(startMinute)
+                if startMinute != clamped { startMinute = clamped }
+            }
+        }
+        public var endHour: Int {
+            didSet {
+                let clamped = Self.clampHour(endHour)
+                if endHour != clamped { endHour = clamped }
+            }
+        }
+        public var endMinute: Int {
+            didSet {
+                let clamped = Self.clampMinute(endMinute)
+                if endMinute != clamped { endMinute = clamped }
+            }
+        }
+        public var dimmedOpacity: Double {
+            didSet {
+                let clamped = Self.clampOpacity(dimmedOpacity)
+                if dimmedOpacity != clamped { dimmedOpacity = clamped }
+            }
+        }
 
         public init(
             isEnabled: Bool = false,
@@ -70,17 +95,32 @@ public struct KioskModeConfiguration: Codable, Equatable, Sendable {
             min(max(value, 0), 59)
         }
 
-        private static func clampOpacity(_ value: Double) -> Double {
+        fileprivate static func clampOpacity(_ value: Double) -> Double {
             guard value.isFinite else { return defaultDimmedOpacity }
             return min(max(value, minDimmedOpacity), maxDimmedOpacity)
         }
     }
 
     public var isEnabled: Bool
-    public var pageCycleInterval: TimeInterval
+    public var pageCycleInterval: TimeInterval {
+        didSet {
+            let clamped = Self.clampPageCycleInterval(pageCycleInterval)
+            if pageCycleInterval != clamped { pageCycleInterval = clamped }
+        }
+    }
     public var pixelShiftEnabled: Bool
-    public var pixelShiftMaxOffset: Double
-    public var pixelShiftInterval: TimeInterval
+    public var pixelShiftMaxOffset: Double {
+        didSet {
+            let clamped = Self.clampPixelShiftOffset(pixelShiftMaxOffset)
+            if pixelShiftMaxOffset != clamped { pixelShiftMaxOffset = clamped }
+        }
+    }
+    public var pixelShiftInterval: TimeInterval {
+        didSet {
+            let clamped = Self.clampPixelShiftInterval(pixelShiftInterval)
+            if pixelShiftInterval != clamped { pixelShiftInterval = clamped }
+        }
+    }
     public var dimSchedule: DimSchedule
 
     public init(
@@ -190,21 +230,25 @@ public enum KioskModeController: Sendable {
         pageCount: Int,
         interval: TimeInterval
     ) -> Int {
-        guard pageCount > 1 else { return 0 }
+        guard pageCount > 1, timestamp.isFinite, startedAt.isFinite else { return 0 }
         let clampedInterval = KioskModeConfiguration.clampPageCycleInterval(interval)
         let elapsed = max(0, timestamp - startedAt)
-        let step = Int(floor(elapsed / clampedInterval))
-        return step % pageCount
+        let cycles = floor(elapsed / clampedInterval)
+        guard cycles.isFinite else { return 0 }
+        let index = Int(cycles.truncatingRemainder(dividingBy: Double(pageCount)))
+        return ((index % pageCount) + pageCount) % pageCount
     }
 
     /// Computes the next page index with wrap-around.
     public static func nextPageIndex(after current: Int, pageCount: Int) -> Int {
         guard pageCount > 1 else { return 0 }
-        let normalized = current >= 0 ? current : 0
+        let normalized = current >= 0 ? (current % pageCount) : 0
         return (normalized + 1) % pageCount
     }
 
     /// Computes a smooth, bounded burn-in protection offset in `[-maxOffset, +maxOffset]`.
+    /// Starts at `(0, 0)` when `timestamp == startedAt` and traces a figure-eight Lissajous
+    /// trajectory across all four quadrants over `2 * interval`.
     public static func pixelShiftOffset(
         at timestamp: TimeInterval,
         startedAt: TimeInterval = 0,
@@ -213,15 +257,16 @@ public enum KioskModeController: Sendable {
         enabled: Bool = true
     ) -> KioskPixelOffset {
         let clampedOffset = KioskModeConfiguration.clampPixelShiftOffset(maxOffset)
-        guard enabled, clampedOffset > 0 else { return .zero }
+        guard enabled, clampedOffset > 0, timestamp.isFinite, startedAt.isFinite else { return .zero }
 
         let clampedInterval = KioskModeConfiguration.clampPixelShiftInterval(interval)
         let elapsed = max(0, timestamp - startedAt)
-        let phase = (elapsed / clampedInterval) * 2.0 * .pi
+        let period = clampedInterval * 2.0
+        let wrappedElapsed = elapsed.truncatingRemainder(dividingBy: period)
+        let phase = (wrappedElapsed / clampedInterval) * 2.0 * .pi
 
-        // Lissajous curve distributes dwell time across all four quadrants without clipping.
         let x = sin(phase) * clampedOffset
-        let y = cos(phase * 0.5) * clampedOffset
+        let y = sin(phase * 0.5) * clampedOffset
         return KioskPixelOffset(x: x, y: y)
     }
 
@@ -233,12 +278,14 @@ public enum KioskModeController: Sendable {
     ) -> Bool {
         guard schedule.isEnabled else { return false }
 
-        let startMinutes = schedule.startHour * 60 + schedule.startMinute
-        let endMinutes = schedule.endHour * 60 + schedule.endMinute
+        let startMinutes = KioskModeConfiguration.DimSchedule.clampHour(schedule.startHour) * 60
+            + KioskModeConfiguration.DimSchedule.clampMinute(schedule.startMinute)
+        let endMinutes = KioskModeConfiguration.DimSchedule.clampHour(schedule.endHour) * 60
+            + KioskModeConfiguration.DimSchedule.clampMinute(schedule.endMinute)
         guard startMinutes != endMinutes else { return false }
 
-        let clampedHour = min(max(hour, 0), 23)
-        let clampedMinute = min(max(minute, 0), 59)
+        let clampedHour = KioskModeConfiguration.DimSchedule.clampHour(hour)
+        let clampedMinute = KioskModeConfiguration.DimSchedule.clampMinute(minute)
         let currentMinutes = clampedHour * 60 + clampedMinute
 
         if startMinutes < endMinutes {
@@ -289,7 +336,7 @@ public enum KioskModeController: Sendable {
         )
         let scheduledDim = isDimmed(at: date, schedule: configuration.dimSchedule, calendar: calendar)
         let dimmed = scheduledDim && !isWakeOverrideActive
-        let opacity = dimmed ? configuration.dimSchedule.dimmedOpacity : 1.0
+        let opacity = dimmed ? KioskModeConfiguration.DimSchedule.clampOpacity(configuration.dimSchedule.dimmedOpacity) : 1.0
 
         return KioskDisplayState(
             pageIndex: pageIndex,

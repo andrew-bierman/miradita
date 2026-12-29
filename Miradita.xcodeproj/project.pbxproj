@@ -992,7 +992,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					04283ADB101A5E8FB23AD540 = {
 						DevelopmentTeam = 666HGMV2LU;
@@ -1051,14 +1051,14 @@
 			projectRoot = "";
 			targets = (
 				A4C0E9F51C98C2B4B76D7759 /* Miradita */,
-				DBEB5D30EDB9CC9AA16B5F7A /* MiraditaMobile */,
 				16C8AE5CE6474B5D67BEA7D2 /* MiraditaMac */,
-				ED263C3ED10CFE5FC07608F1 /* MiraditaWatch */,
-				CF6C845E738FEDCA84033AB7 /* MiraditaVision */,
-				387FBEC0C6769D522201D9CA /* MiraditaWatchUITests */,
 				04283ADB101A5E8FB23AD540 /* MiraditaMacUITests */,
+				DBEB5D30EDB9CC9AA16B5F7A /* MiraditaMobile */,
 				414647910581C91C5640C544 /* MiraditaMobileUITests */,
 				D82BBD684DF1A04222B7E078 /* MiraditaUITests */,
+				CF6C845E738FEDCA84033AB7 /* MiraditaVision */,
+				ED263C3ED10CFE5FC07608F1 /* MiraditaWatch */,
+				387FBEC0C6769D522201D9CA /* MiraditaWatchUITests */,
 			);
 		};
 /* End PBXProject section */
