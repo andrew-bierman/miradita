@@ -21,7 +21,7 @@ ICONSETS = (
 def png_info(path: Path) -> tuple[int, int, int]:
     """Return (width, height, color_type) from a PNG IHDR chunk without external dependencies."""
     data = path.read_bytes()
-    if len(data) < 26 or data[:8] != PNG_SIGNATURE or data[12:16] != b"IHDR":
+    if len(data) < 26 or data[:8] != PNG_SIGNATURE or data[12:16] != b"IHDR" or struct.unpack(">I", data[8:12])[0] != 13:
         raise ValueError(f"Not a valid PNG file: {path}")
     width, height, _bit_depth, color_type = struct.unpack(">IIBB", data[16:26])
     return width, height, color_type
@@ -36,22 +36,39 @@ def validate_asc_submit(root: Path) -> list[str]:
         asc = json.loads(asc_path.read_text(encoding="utf-8"))
     except ValueError as err:
         return [f"Invalid JSON in .github/asc-submit.json: {err}"]
+    if not isinstance(asc, dict):
+        return [f".github/asc-submit.json: expected a JSON object, got {type(asc).__name__}"]
 
-    bundle_id = str(asc.get("bundle_id") or "").strip()
-    project_yml = root / "project.yml"
-    if not bundle_id:
+    raw_bundle_id = asc.get("bundle_id")
+    if not isinstance(raw_bundle_id, str) or not raw_bundle_id.strip():
         problems.append("asc-submit.json: missing bundle_id")
-    elif project_yml.is_file() and f"PRODUCT_BUNDLE_IDENTIFIER: {bundle_id}" not in project_yml.read_text(encoding="utf-8"):
+        bundle_id = ""
+    else:
+        bundle_id = raw_bundle_id.strip()
+    project_yml = root / "project.yml"
+    if bundle_id and project_yml.is_file() and f"PRODUCT_BUNDLE_IDENTIFIER: {bundle_id}" not in project_yml.read_text(encoding="utf-8"):
         problems.append(f"asc-submit.json: bundle_id {bundle_id!r} not found in project.yml")
 
-    metadata_doc = str(asc.get("metadata_doc") or "").strip()
-    if metadata_doc and not (root / metadata_doc).is_file():
-        problems.append(f"asc-submit.json: metadata_doc not found: {metadata_doc}")
+    raw_metadata_doc = asc.get("metadata_doc")
+    if raw_metadata_doc is not None:
+        if not isinstance(raw_metadata_doc, str) or not raw_metadata_doc.strip():
+            problems.append(f"asc-submit.json: metadata_doc must be a non-empty string, got {raw_metadata_doc!r}")
+        elif not (root / raw_metadata_doc.strip()).is_file():
+            problems.append(f"asc-submit.json: metadata_doc not found: {raw_metadata_doc.strip()}")
 
-    platforms = asc.get("platforms") or {}
-    for platform in ("ios", "macos", "tvos"):
-        if platform not in platforms:
-            problems.append(f"asc-submit.json: missing platform {platform!r}")
+    platforms = asc.get("platforms")
+    if platforms is None:
+        problems.append("asc-submit.json: missing platforms")
+    elif not isinstance(platforms, dict):
+        problems.append(f"asc-submit.json: 'platforms' must be an object, got {type(platforms).__name__}")
+    else:
+        for platform in ("ios", "macos", "tvos"):
+            if platform not in platforms:
+                problems.append(f"asc-submit.json: missing platform {platform!r}")
+            elif not isinstance(platforms[platform], dict):
+                problems.append(
+                    f"asc-submit.json: platform {platform!r} must be an object, got {type(platforms[platform]).__name__}"
+                )
 
     return problems
 
