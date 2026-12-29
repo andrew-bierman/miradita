@@ -40,27 +40,30 @@ struct DashboardIdlePolicy: ViewModifier {
     }
 }
 
-/// Only the passive dashboard is a focus target. Disabling focus with the
-/// identity-preserving `focusable(_:)` overload keeps scroll offset and the
-/// underlying dashboard content intact across View/Edit transitions.
+/// Only the passive dashboard is a focus target. Returning unmodified content
+/// in Edit keeps native card links in the focus system.
 struct PassiveDashboardInteraction: ViewModifier {
     let enabled: Bool
     var move: ((MoveCommandDirection) -> Bool)? = nil
     var pageStatus: String? = nil
     let activate: () -> Void
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            .focusable(enabled)
-            .accessibilityLabel(enabled ? "Dashboard" : "")
-            .accessibilityValue(enabled ? (pageStatus ?? "") : "")
-            .accessibilityIdentifier(enabled ? "dashboard-passive-surface" : "dashboard-scroll-content")
-            .accessibilityHint(enabled ? "Press Menu to edit widgets and open Settings" : "")
-            .onMoveCommand { direction in
-                guard enabled else { return }
-                if move?(direction) != true { activate() }
-            }
-            .onTapGesture { if enabled { activate() } }
+        if enabled {
+            content
+                .focusable()
+                .accessibilityLabel("Dashboard")
+                .accessibilityValue(pageStatus ?? "")
+                .accessibilityIdentifier("dashboard-passive-surface")
+                .accessibilityHint("Press Menu to edit widgets and open Settings")
+                .onMoveCommand { direction in
+                    if move?(direction) != true { activate() }
+                }
+                .onTapGesture(perform: activate)
+        } else {
+            content
+        }
     }
 }
 
