@@ -245,3 +245,36 @@ test('auth, body streaming, scenario, and pagination guardrails reject malformed
   assert.equal((await worker.fetch(request('/api/collections/systems/records?page=0', token), env)).status, 400);
   assert.equal((await worker.fetch(request('/api/collections/systems/records?perPage=0', token), env)).status, 400);
 });
+
+test('auth-refresh, proxy widget bindings, rate limiter, and read-only method guards', async () => {
+  const worker = createWorker(() => epoch);
+  const { token } = await (await login(worker)).json();
+
+  // auth-refresh: rejects query string, unauthenticated/auth-required, and refreshes valid tokens
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-refresh?extra=1', token, { method: 'POST' }), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-refresh', null, { method: 'POST' }), env)).status, 401);
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-refresh', token, { method: 'POST' }), { ...env, SCENARIO: 'auth-required' })).status, 401);
+  const refreshed = await worker.fetch(request('/api/collections/users/auth-refresh', token, { method: 'POST' }), env);
+  assert.equal(refreshed.status, 200);
+  const refreshedBody = await refreshed.json();
+  assert.equal(refreshedBody.synthetic, true);
+  assert.ok(refreshedBody.token);
+
+  // /api/services/proxy: DEMO systems & DEMO server succeed, invalid bindings fail with 400
+  for (const service of ['DEMO systems', 'DEMO server']) {
+    const res = await worker.fetch(request(`/api/services/proxy?group=Synthetic+systems&service=${encodeURIComponent(service)}&index=0&endpoint=systems`, token), env);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).items.length, 2);
+  }
+  assert.equal((await worker.fetch(request('/api/services/proxy?group=Synthetic+systems&service=DEMO+queue&index=0&endpoint=systems', token), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/services/proxy?group=Other&service=DEMO+queue&index=0', token), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/services/proxy?group=Synthetic+systems&service=DEMO+queue&index=1', token), env)).status, 400);
+
+  // POST to read-only endpoint -> 405, unknown GET route -> 404
+  assert.equal((await worker.fetch(request('/api/health', token, { method: 'POST' }), env)).status, 405);
+  assert.equal((await worker.fetch(request('/api/unknown', token), env)).status, 404);
+
+  // Rate limiter and public host gating
+  assert.equal((await worker.fetch(request('/api/health', token), { ...env, REQUEST_LIMITER: { limit: async () => ({ success: false }) } })).status, 429);
+  assert.equal((await worker.fetch(new Request('https://demo.example.invalid/api/health'), env)).status, 503);
+});
