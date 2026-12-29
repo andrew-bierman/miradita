@@ -31,6 +31,16 @@ def job_block(text, name):
     return match.group(1)
 
 
+def concurrency_settings(text, indent=0):
+    """Return the settings of the concurrency block at the given indentation, without comments."""
+    pad = " " * indent
+    match = re.search(rf"(?m)^{pad}concurrency:\n((?:{pad}  .*(?:\n|\Z))+)", text)
+    if not match:
+        raise AssertionError(f"missing concurrency block at indent {indent}")
+    lines = [line.strip() for line in match.group(1).splitlines()]
+    return dict(line.split(": ", 1) for line in lines if not line.startswith("#"))
+
+
 class E2EWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.e2e = E2E_WORKFLOW.read_text()
@@ -78,6 +88,33 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertIn("test \"$(xcodebuild -version | sed -n '1p')\" = 'Xcode 26.5'", macos)
         self.assertIn("if [ \"${{ runner.environment }}\" != \"self-hosted\" ]; then", macos)
         self.assertIn("run: python3 scripts/e2e --platform macOS", macos)
+
+    def test_native_checks_finish_on_main_and_cancel_superseded_pull_request_runs(self):
+        self.assertEqual(
+            concurrency_settings(self.ci),
+            {
+                "group": "${{ github.workflow }}-${{ github.ref }}",
+                "cancel-in-progress": "${{ github.ref != 'refs/heads/main' }}",
+            },
+        )
+
+    def test_e2e_main_runs_do_not_share_a_workflow_group_but_pull_requests_do(self):
+        self.assertEqual(
+            concurrency_settings(self.e2e),
+            {
+                "group": "${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",
+                "cancel-in-progress": "true",
+            },
+        )
+
+    def test_e2e_hosted_platforms_finish_on_main_while_newer_runs_replace_ios(self):
+        self.assertEqual(
+            concurrency_settings(job_block(self.e2e, "e2e"), indent=4),
+            {
+                "group": "e2e-${{ matrix.platform }}-${{ github.ref }}",
+                "cancel-in-progress": "${{ github.ref != 'refs/heads/main' || matrix.platform == 'iOS' }}",
+            },
+        )
 
     def test_portable_job_runs_workflow_contract_test(self):
         portable = job_block(self.ci, "portable")
