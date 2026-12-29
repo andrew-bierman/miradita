@@ -1,0 +1,37 @@
+name: Web Kiosk
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'targets/web-kiosk/**'
+      - '.github/workflows/web-kiosk.yml'
+  pull_request:
+    paths:
+      - 'targets/web-kiosk/**'
+      - '.github/workflows/web-kiosk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-kiosk-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check ESM modules
+        run: |
+          node --check targets/web-kiosk/src/contracts.mjs
+          node --check targets/web-kiosk/src/kiosk-engine.mjs
+          node --check targets/web-kiosk/src/app.mjs
+      - name: Run web kiosk unit tests
+        run: node --test targets/web-kiosk/test/*.test.mjs
