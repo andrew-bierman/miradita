@@ -123,22 +123,16 @@ public actor OperationalClient: OperationalProviding {
         try await authorization.check(revision: revision)
         request.setValue(header, forHTTPHeaderField: "Authorization")
         do {
-            let (bytes, response) = try await session.bytes(for: request)
-            guard let response = response as? HTTPURLResponse else { throw DashboardError.invalidResponse }
+            let (buffer, response) = try await BoundedHTTPDataReader.fetch(request, using: session, maximumBytes: 262_144)
             if response.statusCode == 401 || response.statusCode == 403 {
                 if reference != nil { throw SourceAuthorizationError.credentialsRejected }
                 throw DashboardError.authentication
             }
             guard (200..<300).contains(response.statusCode) else { throw DashboardError.http(response.statusCode) }
-            guard response.expectedContentLength <= 262_144 else { throw DashboardError.invalidResponse }
-            var buffer = Data()
-            for try await byte in bytes {
-                try Task.checkCancellation()
-                guard buffer.count < 262_144 else { throw DashboardError.invalidResponse }
-                buffer.append(byte)
-            }
             try await authorization.check(revision: revision)
             return buffer
+        } catch BoundedHTTPReadError.invalidResponse, BoundedHTTPReadError.payloadTooLarge {
+            throw DashboardError.invalidResponse
         } catch is CancellationError { throw CancellationError() }
         catch let error as URLError where error.code == .cancelled { throw CancellationError() }
         catch let error as DashboardError { throw error }
