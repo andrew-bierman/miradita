@@ -190,7 +190,7 @@ struct MetricUtilizationBar: View, Equatable {
     var height: CGFloat = 5
     @Environment(\.colorScheme) private var colorScheme
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.percent == rhs.percent && lhs.height == rhs.height
     }
 
@@ -228,7 +228,7 @@ struct StatusBadgePill: View, Equatable {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.text == rhs.text && lhs.systemImage == rhs.systemImage && lhs.tint == rhs.tint
     }
 
