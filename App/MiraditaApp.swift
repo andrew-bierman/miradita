@@ -517,7 +517,7 @@ struct DashboardView: View {
         .overlay(alignment: .bottomTrailing) {
             if restoringSession || (store.hosts.isEmpty && store.loading) {
                 ProgressView(restoringSession ? "Restoring saved sign-in…" : "Refreshing…")
-                    .font(.caption).padding(12).background(.regularMaterial, in: Capsule())
+                    .font(.caption).padding(12).dashboardGlassSurface(in: Capsule())
                     .padding(DashboardStyle.pagePadding)
                     .allowsHitTesting(false).accessibilityIdentifier("dashboard-refresh-status")
             }
