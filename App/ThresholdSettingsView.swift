@@ -1,4 +1,3 @@
-import DashboardCore
 import SwiftUI
 
 /// Cross-platform settings view for inspecting, adjusting, and resetting alert thresholds.
@@ -106,7 +105,7 @@ struct ThresholdSettingsView: View {
     ) -> some View {
         #if os(tvOS)
         Picker(title, selection: value) {
-            ForEach(steppedValues(in: range, step: step), id: \.self) { candidate in
+            ForEach(steppedValues(in: range, step: step, including: value.wrappedValue), id: \.self) { candidate in
                 Text("\(formatted(candidate))\(unit)").tag(candidate)
             }
         }
@@ -127,13 +126,19 @@ struct ThresholdSettingsView: View {
         #endif
     }
 
-    private func steppedValues(in range: ClosedRange<Double>, step: Double) -> [Double] {
+    private func steppedValues(in range: ClosedRange<Double>, step: Double, including currentValue: Double) -> [Double] {
         guard step > 0 else { return [range.lowerBound, range.upperBound] }
         var values: [Double] = []
         var current = range.lowerBound
         while current <= range.upperBound + 0.0001 {
             values.append(current)
             current += step
+        }
+        if currentValue.isFinite,
+           range.contains(currentValue),
+           !values.contains(where: { abs($0 - currentValue) < 0.0001 }) {
+            values.append(currentValue)
+            values.sort()
         }
         return values
     }

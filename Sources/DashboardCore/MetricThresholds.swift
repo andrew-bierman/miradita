@@ -79,12 +79,13 @@ public struct MetricThresholdRule: Codable, Equatable, Hashable, Sendable {
     }
 
     /// Evaluates a single measured value against this rule.
-    /// Non-finite or missing values return `.unknown` rather than `.healthy` or `.critical`.
+    /// Non-finite or missing values (or non-finite bounds) return `.unknown` rather than `.healthy` or `.critical`.
     public func evaluate(_ value: Double?) -> HealthState {
-        guard let value, value.isFinite else { return .unknown }
-        let normalized = clamped(to: (-Double.greatestFiniteMagnitude)...Double.greatestFiniteMagnitude)
-        if value >= normalized.critical { return .critical }
-        if value >= normalized.warning { return .warning }
+        guard let value, value.isFinite, warning.isFinite, critical.isFinite else { return .unknown }
+        let lower = min(warning, critical)
+        let upper = max(warning, critical)
+        if value >= upper { return .critical }
+        if value >= lower { return .warning }
         return .healthy
     }
 
@@ -193,7 +194,7 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
     }
 
     public func evaluate(_ value: Double?, for kind: MetricKind) -> HealthState {
-        rule(for: kind).evaluate(value)
+        rule(for: kind).evaluate(Self.sanitizedValue(value, for: kind))
     }
 
     public func evaluate(
@@ -203,10 +204,10 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
         temperatureCelsius: Double? = nil
     ) -> MetricThresholdEvaluation {
         let inputs: [(MetricKind, Double?)] = [
-            (.cpu, Self.sanitizedMetricValue(cpuPercent)),
-            (.ram, Self.sanitizedMetricValue(ramPercent)),
-            (.disk, Self.sanitizedMetricValue(diskPercent)),
-            (.temperature, Self.sanitizedTemperature(temperatureCelsius)),
+            (.cpu, Self.sanitizedValue(cpuPercent, for: .cpu)),
+            (.ram, Self.sanitizedValue(ramPercent, for: .ram)),
+            (.disk, Self.sanitizedValue(diskPercent, for: .disk)),
+            (.temperature, Self.sanitizedValue(temperatureCelsius, for: .temperature)),
         ]
 
         let readings = inputs.map { kind, value in
@@ -244,9 +245,9 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
 
     public func evaluate(_ snapshot: HostSnapshot) -> MetricThresholdEvaluation {
         let metrics = snapshot.metrics
-        let resolvedCPU = snapshot.cpu ?? metrics.flatMap { Self.resolveCPUPercent($0, explicitCPU: nil) }
-        let resolvedRAM = snapshot.memory ?? metrics.flatMap { Self.resolveRAMPercent($0) }
-        let resolvedDisk = snapshot.disk ?? metrics.flatMap { Self.resolveDiskPercent($0) }
+        let resolvedCPU = Self.sanitizedMetricValue(snapshot.cpu) ?? metrics.flatMap { Self.resolveCPUPercent($0, explicitCPU: nil) }
+        let resolvedRAM = Self.sanitizedMetricValue(snapshot.memory) ?? metrics.flatMap { Self.resolveRAMPercent($0) }
+        let resolvedDisk = Self.sanitizedMetricValue(snapshot.disk) ?? metrics.flatMap { Self.resolveDiskPercent($0) }
         let resolvedTemp = metrics.flatMap { Self.resolvePeakTemperature($0) }
 
         return evaluate(
@@ -255,6 +256,15 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
             diskPercent: resolvedDisk,
             temperatureCelsius: resolvedTemp
         )
+    }
+
+    private static func sanitizedValue(_ value: Double?, for kind: MetricKind) -> Double? {
+        switch kind {
+        case .cpu, .ram, .disk:
+            return sanitizedMetricValue(value)
+        case .temperature:
+            return sanitizedTemperature(value)
+        }
     }
 
     private static func sanitizedMetricValue(_ value: Double?) -> Double? {
@@ -316,7 +326,9 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
     }
 
     private static func makeSummary(overall: HealthState, readings: [MetricReadingEvaluation]) -> String {
-        let alerts = readings.filter { $0.state == .critical || $0.state == .warning }
+        let criticals = readings.filter { $0.state == .critical }
+        let warnings = readings.filter { $0.state == .warning }
+        let alerts = criticals + warnings
         if !alerts.isEmpty {
             return alerts.map(\.summary).joined(separator: " · ")
         }

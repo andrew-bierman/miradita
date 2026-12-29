@@ -128,4 +128,62 @@ final class MetricThresholdsTests: XCTestCase {
         XCTAssertEqual(sanitized.disk, MetricKind.disk.defaultRule)
         XCTAssertEqual(sanitized.temperature, MetricKind.temperature.defaultRule)
     }
+
+    func testNegativePercentagesReturnUnknownWhileNegativeTemperatureIsHealthy() {
+        let thresholds = MetricThresholds.defaults
+
+        XCTAssertEqual(thresholds.evaluate(-5, for: .cpu), .unknown)
+        XCTAssertEqual(thresholds.evaluate(-1, for: .ram), .unknown)
+        XCTAssertEqual(thresholds.evaluate(-0.1, for: .disk), .unknown)
+        XCTAssertEqual(thresholds.evaluate(-10, for: .temperature), .healthy)
+
+        let eval = thresholds.evaluate(cpuPercent: -5, temperatureCelsius: -10)
+        XCTAssertEqual(eval.reading(for: .cpu)?.state, .unknown)
+        XCTAssertEqual(eval.reading(for: .temperature)?.state, .healthy)
+        XCTAssertEqual(eval.overallState, .healthy)
+    }
+
+    func testSummaryOrdersCriticalAlertsBeforeWarnings() {
+        let thresholds = MetricThresholds.defaults
+        let eval = thresholds.evaluate(cpuPercent: 78, ramPercent: 96, diskPercent: 50, temperatureCelsius: 72)
+
+        XCTAssertEqual(eval.overallState, .critical)
+        XCTAssertTrue(eval.summary.hasPrefix("RAM 96%"))
+        XCTAssertTrue(eval.summary.contains("CPU 78%"))
+        XCTAssertTrue(eval.summary.contains("Temperature 72°C"))
+    }
+
+    func testHostMetricsCPUFallbacksAndMutatedRuleSafety() {
+        let thresholds = MetricThresholds.defaults
+
+        var breakdownMetrics = HostMetrics()
+        breakdownMetrics.cpuBreakdown = CPUBreakdown(
+            userPercent: 60,
+            systemPercent: 20,
+            ioWaitPercent: 0,
+            stealPercent: 0,
+            idlePercent: 20
+        )
+        XCTAssertEqual(thresholds.evaluate(breakdownMetrics).reading(for: .cpu)?.state, .warning)
+
+        var coreMetrics = HostMetrics()
+        coreMetrics.cpuCoreUsagePercent = [90, 94, nil]
+        XCTAssertEqual(thresholds.evaluate(coreMetrics).reading(for: .cpu)?.state, .critical)
+
+        var maxMetrics = HostMetrics()
+        maxMetrics.maxCPUPercent = 50
+        XCTAssertEqual(thresholds.evaluate(maxMetrics).reading(for: .cpu)?.state, .healthy)
+
+        XCTAssertEqual(thresholds.evaluate(nil as HostMetrics?, cpuPercent: 80).overallState, .warning)
+
+        var mutated = MetricThresholdRule(warning: 70, critical: 90)
+        mutated.warning = Double.nan
+        XCTAssertEqual(mutated.evaluate(50), .unknown)
+
+        var swapped = MetricThresholdRule(warning: 70, critical: 90)
+        swapped.warning = 95
+        swapped.critical = 60
+        XCTAssertEqual(swapped.evaluate(65), .warning)
+        XCTAssertEqual(swapped.evaluate(95), .critical)
+    }
 }
