@@ -1,0 +1,53 @@
+name: Embedded checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'targets/esp32-eink/**'
+      - 'services/miradita-worker/**'
+      - '.github/workflows/embedded.yml'
+  pull_request:
+    paths:
+      - 'targets/esp32-eink/**'
+      - 'services/miradita-worker/**'
+      - '.github/workflows/embedded.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  esp32-eink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run miradita-worker contract tests
+        run: node --test --test-concurrency=2 services/miradita-worker/test/*.test.mjs
+
+      - name: Build and run esp32-eink native C++17 unit tests
+        run: |
+          mkdir -p .build
+          g++ -std=c++17 -Wall -Wextra -Werror -DUNIT_TEST \
+            -I targets/esp32-eink/src \
+            targets/esp32-eink/src/snapshot_parser.cpp \
+            targets/esp32-eink/src/display_layout.cpp \
+            targets/esp32-eink/test/test_eink_companion.cpp \
+            -o .build/eink_test
+          ./.build/eink_test
+
+      - name: Build the ESP32 firmware
+        run: |
+          python3 -m venv .build/pio
+          .build/pio/bin/pip install 'platformio>=6.1,<7'
+          .build/pio/bin/pio run -d targets/esp32-eink -e esp32dev
