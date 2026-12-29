@@ -179,7 +179,7 @@ final class RefreshLifecycleTests: XCTestCase {
 
         let first = Task { await store.refresh() }
         for _ in 0..<1_000 {
-            if await provider.waitingCount > 0 { break }
+            if await provider.waitingCount > 0 && store.hosts.count == 2 { break }
             await Task.yield()
         }
         let waitingForAlerts = await provider.waitingCount > 0
@@ -216,7 +216,7 @@ final class RefreshLifecycleTests: XCTestCase {
 
         let refreshing = Task { await store.refresh() }
         for _ in 0..<1_000 {
-            if await provider.waitingCount > 0 { break }
+            if await provider.waitingCount > 0 && store.hosts.count == 2 { break }
             await Task.yield()
         }
         let waitingForAlerts = await provider.waitingCount > 0

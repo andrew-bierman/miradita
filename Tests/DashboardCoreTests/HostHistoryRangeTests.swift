@@ -164,12 +164,12 @@ final class HostHistoryRangeTests: XCTestCase {
             do { _ = try await client.history(of: "host1", range: .day); XCTFail("Expected failure") }
             catch { XCTAssertEqual(error as? DashboardError, .http(500)) }
         }
-        XCTAssertEqual(recorder.all.count, 2)
+        XCTAssertEqual(recorder.all.count, 4)
         for identifier in ["host' || true", ""] {
             do { _ = try await client.history(of: identifier, range: .day); XCTFail("Expected rejection") }
             catch { XCTAssertEqual(error as? DashboardError, .invalidResponse) }
         }
-        XCTAssertEqual(recorder.all.count, 2)
+        XCTAssertEqual(recorder.all.count, 4)
     }
     func testPollingReadsOnlyOneMinuteRecordsAndOffersTheArchive() async throws {
         let recorder = Recorder(), client = try await client(recorder)
