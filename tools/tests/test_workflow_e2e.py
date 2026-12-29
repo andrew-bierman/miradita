@@ -78,7 +78,8 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertNotIn("python3.14", native)
 
     def test_macos_journeys_run_only_in_the_e2e_matrix(self):
-        self.assertNotIn("scripts/e2e --platform macOS", self.ci)
+        # Any call to the journey runner, not only `--platform macOS`: with no platform it runs them all.
+        self.assertNotIn("scripts/e2e", self.ci)
         self.assertNotIn("\n  macos-ui-e2e:\n", self.ci)
         journeys = job_block(self.e2e, "e2e")
         platforms = re.search(r"(?m)^        platform: \[(.*)\]$", journeys)
