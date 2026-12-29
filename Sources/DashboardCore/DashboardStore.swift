@@ -87,7 +87,7 @@ import Observation
         }
     }
     /// A failed read keeps the earlier alerts and never fails the refresh.
-    private func applyAlerts(from alertsTask: Task<[AlertRecord]?, Never>, generation requested: Int, sequence: Int) async {
+    private func applyAlerts(from alertsTask: Task<[HubAlert]?, Never>, generation requested: Int, sequence: Int) async {
         let loaded = await withTaskCancellationHandler {
             await alertsTask.value
         } onCancel: {
