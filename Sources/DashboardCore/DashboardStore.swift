@@ -55,6 +55,7 @@ import Observation
         let sequence = refreshSequence
         let activeProvider = provider
         let task = Task { try await activeProvider.fetch() }
+        let alertsTask = Task { try? await activeProvider.alerts() }
         activeRefresh = task
         loading = true
         defer {
@@ -68,21 +69,30 @@ import Observation
                 try await task.value
             } onCancel: {
                 task.cancel()
+                alertsTask.cancel()
             }
-            guard generation == requestGeneration, refreshSequence == sequence, !Task.isCancelled else { return }
+            guard generation == requestGeneration, refreshSequence == sequence, !Task.isCancelled else {
+                alertsTask.cancel()
+                return
+            }
             hosts = snapshot
             lastSuccess = Date()
             error = nil
-            await refreshAlerts(from: activeProvider, generation: requestGeneration, sequence: sequence)
+            await applyAlerts(from: alertsTask, generation: requestGeneration, sequence: sequence)
         } catch {
+            alertsTask.cancel()
             guard generation == requestGeneration, refreshSequence == sequence, !Task.isCancelled else { return }
             if error as? DashboardError == .authentication { needsSignIn = true }
             self.error = (error as? DashboardError)?.localizedDescription ?? "Refresh failed. Retrying automatically."
         }
     }
     /// A failed read keeps the earlier alerts and never fails the refresh.
-    private func refreshAlerts(from provider: any DashboardProvider, generation requested: Int, sequence: Int) async {
-        let loaded = try? await provider.alerts()
+    private func applyAlerts(from alertsTask: Task<[AlertRecord]?, Never>, generation requested: Int, sequence: Int) async {
+        let loaded = await withTaskCancellationHandler {
+            await alertsTask.value
+        } onCancel: {
+            alertsTask.cancel()
+        }
         guard generation == requested, refreshSequence == sequence, !Task.isCancelled else { return }
         if let loaded { alerts = loaded; alertsLoaded = true }
         alertsUnavailable = loaded == nil
