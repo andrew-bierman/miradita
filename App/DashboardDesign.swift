@@ -94,6 +94,107 @@ extension View {
     func dashboardCardSurface(cornerRadius: CGFloat = DashboardDesign.cardCornerRadius) -> some View {
         modifier(DashboardCardSurfaceModifier(cornerRadius: cornerRadius))
     }
+
+    /// Applies native Liquid Glass on iOS 26 / macOS 26+ when Reduce Transparency is off,
+    /// falling back to a crisp semantic surface on earlier OSes, tvOS, visionOS, and Reduce Transparency.
+    func dashboardGlassSurface<S: InsettableShape>(
+        in shape: S,
+        tint: Color? = nil,
+        interactive: Bool = false
+    ) -> some View {
+        modifier(DashboardGlassSurfaceModifier(shape: shape, tint: tint, interactive: interactive))
+    }
+}
+
+/// Applies native Liquid Glass on iOS 26 / macOS 26+ with Reduce Transparency and cross-platform fallbacks.
+struct DashboardGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let tint: Color?
+    let interactive: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        #if (os(iOS) || os(macOS)) && compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *), !reduceTransparency {
+            if let tint {
+                let tinted = tint.opacity(colorScheme == .dark ? 0.24 : 0.14)
+                content.glassEffect(
+                    interactive ? .regular.tint(tinted).interactive() : .regular.tint(tinted),
+                    in: shape
+                )
+            } else {
+                content.glassEffect(
+                    interactive ? .regular.interactive() : .regular,
+                    in: shape
+                )
+            }
+        } else {
+            fallbackSurface(content)
+        }
+        #else
+        fallbackSurface(content)
+        #endif
+    }
+
+    @ViewBuilder
+    private func fallbackSurface(_ content: Content) -> some View {
+        let fillTint = tint.map { $0.opacity(colorScheme == .dark ? 0.20 : 0.12) }
+        #if os(macOS)
+        content
+            .background(Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay {
+                if let fillTint { shape.fill(fillTint) }
+            }
+            .overlay {
+                shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5)
+            }
+        #elseif os(tvOS)
+        content
+            .background(.regularMaterial, in: shape)
+            .overlay {
+                if let fillTint { shape.fill(fillTint) }
+            }
+        #else
+        content
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+            .overlay {
+                if let fillTint { shape.fill(fillTint) }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    Color(uiColor: .separator).opacity(colorScheme == .dark ? 0.45 : 0.3),
+                    lineWidth: 0.5
+                )
+            }
+        #endif
+    }
+}
+
+/// Groups sibling Liquid Glass controls into a shared `GlassEffectContainer` on iOS 26 / macOS 26+.
+struct DashboardGlassContainer<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    init(spacing: CGFloat = 10, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        #if (os(iOS) || os(macOS)) && compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *), !reduceTransparency {
+            GlassEffectContainer(spacing: spacing) {
+                content
+            }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
 }
 
 /// Clean semantic backdrop for dashboard surfaces.
@@ -108,10 +209,14 @@ struct DashboardCanvasBackdrop: View {
 }
 
 /// Thin utilization capsule beneath CPU / RAM / Disk percentages; honours `height` on every platform.
-struct MetricUtilizationBar: View {
+struct MetricUtilizationBar: View, Equatable {
     let percent: Double?
     var height: CGFloat = 5
     @Environment(\.colorScheme) private var colorScheme
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.percent == rhs.percent && lhs.height == rhs.height
+    }
 
     private var clampedFraction: Double {
         guard let percent, percent.isFinite else { return 0 }
@@ -140,14 +245,19 @@ struct MetricUtilizationBar: View {
 }
 
 /// Compact Apple-style tinted status pill (UP / DOWN / STALE / DEMO).
-struct StatusBadgePill: View {
+struct StatusBadgePill: View, Equatable {
     let text: String
     var systemImage: String? = nil
     let tint: Color
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.text == rhs.text && lhs.systemImage == rhs.systemImage && lhs.tint == rhs.tint
+    }
 
     var body: some View {
-        HStack(spacing: 4) {
+        let label = HStack(spacing: 4) {
             if let systemImage {
                 Image(systemName: systemImage)
                     .imageScale(.small)
@@ -160,7 +270,16 @@ struct StatusBadgePill: View {
         .foregroundStyle(foregroundTint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
+
+        #if (os(iOS) || os(macOS)) && compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *), !reduceTransparency {
+            label.glassEffect(.regular.tint(tint.opacity(colorScheme == .dark ? 0.28 : 0.16)), in: Capsule())
+        } else {
+            label.background(tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
+        }
+        #else
+        label.background(tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
+        #endif
     }
 
     /// System green/orange/red on a light tinted pill fall below WCAG AA; darken them in light mode.

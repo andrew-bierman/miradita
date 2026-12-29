@@ -59,6 +59,9 @@ struct MetricFormattingTests {
         #expect(germanValue.contains("Tag"))
         #expect(germanValue.contains("Stunden"))
         #expect(MetricFormatting.uptime(0, locale: english) != "Not reported")
+        // Verify repeated cached calls across alternating locales stay properly localized
+        #expect(MetricFormatting.uptime(93_600, locale: english) == englishValue)
+        #expect(MetricFormatting.uptime(93_600, locale: german) == germanValue)
     }
 
     @Test func timestampsUseRequestedLocaleAndTimeZone() {
