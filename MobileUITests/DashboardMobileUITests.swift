@@ -65,6 +65,29 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["No hosts visible"].exists)
     }
 
+    @MainActor func testComputersSearchNarrowsTheListAndClears() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        app.tabBars.buttons["Computers"].tap()
+        let server = app.descendants(matching: .any).matching(identifier: "computer-fixture-0").firstMatch
+        let workstation = app.descendants(matching: .any).matching(identifier: "computer-fixture-1").firstMatch
+        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCTAssertTrue(workstation.exists)
+        XCTAssertTrue(app.buttons["computers-filter"].exists)
+        let search = app.searchFields.firstMatch
+        // Some iOS versions keep the field above the list until it is pulled down.
+        if !(search.waitForExistence(timeout: 5) && search.isHittable) { app.collectionViews.firstMatch.swipeDown() }
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        waitUntilHittable(search)
+        enterText("work", into: search)
+        XCTAssertTrue(server.wait(for: \.exists, toEqual: false, timeout: 5), "Server does not match the search")
+        XCTAssertTrue(workstation.exists)
+        capture("mobile-computers-search")
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        XCTAssertTrue(server.waitForExistence(timeout: 5), "Clearing the search must bring every computer back")
+        XCTAssertTrue(workstation.exists)
+    }
+
     @MainActor func testExampleConfigurationPersistsAndResetPersists() {
         continueAfterFailure = false
         let app = launchStandardBoard()
