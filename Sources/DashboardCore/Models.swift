@@ -139,6 +139,7 @@ struct RecordPage<T: Decodable>: Decodable {
     let items: [T]
     let totalPages: Int
 }
+extension RecordPage: Sendable where T: Sendable {}
 struct SystemRecord: Decodable {
     let id: String
     let name: String

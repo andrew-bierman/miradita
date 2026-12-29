@@ -45,6 +45,9 @@ final class ClientTests: XCTestCase {
                 filters.append(query.first { $0.name == "filter" }!.value!)
                 return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
             }
+            if request.url!.path.contains("container_stats") {
+                return (200, Data(#"{"totalPages":0,"items":[]}"#.utf8))
+            }
             let page = query.first { $0.name == "page" }!.value!
             requestedPages.append(page)
             XCTAssertEqual(query.first { $0.name == "perPage" }?.value, "100")

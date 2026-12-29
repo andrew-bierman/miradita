@@ -140,7 +140,7 @@ final class AttentionTests: XCTestCase {
         }
         store.use(provider, demo: false)
         let first = Task { await store.refresh() }
-        while !(await provider.isWaiting) { await Task.yield() }
+        while true { if store.hosts.count == 2, await provider.isWaiting { break }; await Task.yield() }
         XCTAssertEqual(store.hosts.count, 2)
         XCTAssertFalse(report().isAllClear, "The alerts have not been read yet")
         XCTAssertEqual(report().gaps.map(\.cause), [.notLoaded])
