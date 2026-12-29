@@ -137,7 +137,7 @@ func diskIOMetrics(_ values: [Double]?) -> DiskIOMetrics? {
 
 /// Wire keys from Beszel v0.21.0 system.Stats. Legacy rates are MiB/s;
 /// native b and dio pairs take precedence, including an explicit zero.
-struct BeszelStats: Decodable {
+struct BeszelStats: Decodable, Sendable {
     let cpu: Double?, mp: Double?
     let m: Double?, mu: Double?, mb: Double?, s: Double?, su: Double?
     let d: Double?, du: Double?, dp: Double?
@@ -152,16 +152,16 @@ struct BeszelStats: Decodable {
     let mz: Double?, cpum: Double?, mm: Double?, drm: Double?, dwm: Double?, nsm: Double?, nrm: Double?
     let bm: [Double]?, diom: [Double]?, diosm: [Double]?, z: [String: ZFSPool]?
 
-    struct Filesystem: Decodable {
+    struct Filesystem: Decodable, Sendable {
         let d: Double?, du: Double?, r: Double?, w: Double?, rb: Double?, wb: Double?
         let tr: Double?, tw: Double?, rm: Double?, wm: Double?, rbm: Double?, wbm: Double?
         let dios: [Double]?, diosm: [Double]?
     }
-    struct GPU: Decodable {
+    struct GPU: Decodable, Sendable {
         let n: String?, u: Double?, mu: Double?, mt: Double?, p: Double?
         let e: [String: Double]?, pp: Double?
     }
-    struct ZFSPool: Decodable {
+    struct ZFSPool: Decodable, Sendable {
         let n: String?, hu: Bool?, hi: Bool?, raw: Bool?
         let d: Double?, du: Double?, rb: Double?, wb: Double?, h: String?
     }
@@ -245,11 +245,11 @@ struct BeszelStats: Decodable {
         return result
     }
 }
-struct ContainerStatsRecord: Decodable {
+struct ContainerStatsRecord: Decodable, Sendable {
     let created: String?
     let stats: [BeszelContainerStats]?
 }
-struct BeszelContainerStats: Decodable {
+struct BeszelContainerStats: Decodable, Sendable {
     let n: String?, c: Double?, m: Double?, ns: Double?, nr: Double?, b: [Double]?
     var metrics: ContainerMetrics? {
         guard let name = n?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }

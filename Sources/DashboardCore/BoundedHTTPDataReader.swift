@@ -15,7 +15,7 @@ final class BoundedHTTPDataReader: NSObject, URLSessionDataDelegate, @unchecked 
     private var response: HTTPURLResponse?
     private var buffer = Data()
     private var continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>?
-    private var finished = false
+    private var result: Result<(Data, HTTPURLResponse), any Error>?
 
     private init(maximumBytes: Int, forwardingDelegate: (any URLSessionTaskDelegate)?) {
         self.maximumBytes = maximumBytes
@@ -36,35 +36,50 @@ final class BoundedHTTPDataReader: NSObject, URLSessionDataDelegate, @unchecked 
         let task = delegateSession.dataTask(with: request)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                reader.attach(continuation, for: task)
-                task.resume()
+                reader.attach(continuation, for: task, session: delegateSession)
             }
         } onCancel: {
             task.cancel()
             delegateSession.invalidateAndCancel()
+            reader.finish(with: .failure(CancellationError()))
         }
     }
 
-    private func attach(_ continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>, for task: URLSessionDataTask) {
+    private func attach(
+        _ continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>,
+        for task: URLSessionDataTask,
+        session: URLSession
+    ) {
         lock.lock()
+        if let completed = result {
+            lock.unlock()
+            continuation.resume(with: completed)
+            return
+        }
+        if Task.isCancelled {
+            result = .failure(CancellationError())
+            lock.unlock()
+            task.cancel()
+            session.invalidateAndCancel()
+            continuation.resume(throwing: CancellationError())
+            return
+        }
         self.continuation = continuation
         lock.unlock()
-        if Task.isCancelled {
-            task.cancel()
-        }
+        task.resume()
     }
 
-    private func finish(with result: Result<(Data, HTTPURLResponse), any Error>) {
+    private func finish(with outcome: Result<(Data, HTTPURLResponse), any Error>) {
         lock.lock()
-        guard !finished else {
+        guard result == nil else {
             lock.unlock()
             return
         }
-        finished = true
+        result = outcome
         let cont = continuation
         continuation = nil
         lock.unlock()
-        cont?.resume(with: result)
+        cont?.resume(with: outcome)
     }
 
     func urlSession(
@@ -125,7 +140,7 @@ final class BoundedHTTPDataReader: NSObject, URLSessionDataDelegate, @unchecked 
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         lock.lock()
-        guard !finished else {
+        guard result == nil else {
             lock.unlock()
             return
         }

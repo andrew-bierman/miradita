@@ -199,13 +199,12 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
         !id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
     private func samples(filter: String, limit: Int) async throws -> [MetricPoint] {
-        async let systemTask: RecordPage<StatsRecord> = get("system_stats", query: [
+        let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
             URLQueryItem(name: "filter", value: filter),
             URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "\(limit)")
         ])
-        async let containersTask = containerSamples(filter: filter, limit: limit)
-        let (result, containers) = try await (systemTask, containersTask)
         guard !result.items.isEmpty else { return [] }
+        let containers = try await containerSamples(filter: filter, limit: limit)
         let sortedContainerDates = containers.keys.sorted()
         return result.items.compactMap { row -> MetricPoint? in
             guard let date = PBDate.parse(row.created) else { return nil }

@@ -441,6 +441,11 @@
 		189AABA66E28D516207B1DAF /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
 		1D4F0CF627DE1B3B911989F5 /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
 		1FD4A650BF3A1EE087B7D05A /* DashboardViewEditPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86B9A9B4847CC882AA034A /* DashboardViewEditPolicy.swift */; };
+		9035707B66410ADEF0903254 /* BoundedHTTPDataReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */; };
+		A045EC978DEF66333B81207A /* BoundedHTTPDataReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */; };
+		AB5E365F9F17354DFC87F377 /* BoundedHTTPDataReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */; };
+		1B5828168D15303F4307B33C /* BoundedHTTPDataReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */; };
+		A31A4C0628D307D00DD5C9E4 /* BoundedHTTPDataReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -597,6 +602,7 @@
 		F84E1209B9F93EDA1DB9A9BD /* DashboardImportConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardImportConfirmation.swift; sourceTree = "<group>"; };
 		FCDD53A5E9857C9580978FC7 /* HomarrBoardImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomarrBoardImporter.swift; sourceTree = "<group>"; };
 		FE12DC3907754EED57FDA6E9 /* DashboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardStore.swift; sourceTree = "<group>"; };
+		AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoundedHTTPDataReader.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -736,6 +742,7 @@
 				311EB593D7210DDA8EE9A6DE /* BeszelSession.swift */,
 				1EC99C97040A923E0DCB7C27 /* BoardImportEvidence.swift */,
 				65DB8F3BB0972688A90DAE6C /* BoardImportReport.swift */,
+				AC5FC8B26E2FD45BF9057B73 /* BoundedHTTPDataReader.swift */,
 				CB092987D387C6673AEB0C2C /* CapabilityPolicy.swift */,
 				0F48E1D35AA23A7CD71D68AF /* CardFieldSelection.swift */,
 				B1AD57DA3FA9ADB857D36A3D /* DashboardAppearance.swift */,
@@ -1081,6 +1088,7 @@
 				7DB4894DB3E0B7DEFD773B7F /* BeszelSession.swift in Sources */,
 				42AC8747EFD6473BCB4CBEF2 /* BoardImportEvidence.swift in Sources */,
 				AC149E276A3671B9C5799EE7 /* BoardImportReport.swift in Sources */,
+				9035707B66410ADEF0903254 /* BoundedHTTPDataReader.swift in Sources */,
 				9BC8BCADEAFC2FFEF45440B3 /* CapabilityEnvironment.swift in Sources */,
 				37191768DD0A214563D91617 /* CapabilityPolicy.swift in Sources */,
 				98CBA54ACD0E83B0889176B7 /* CardFieldLabelEditor.swift in Sources */,
@@ -1182,6 +1190,7 @@
 				544F7D5264114680B93431DD /* BeszelSession.swift in Sources */,
 				8616FDD6ED28EE72D5650D46 /* BoardImportEvidence.swift in Sources */,
 				3655A7CA88A292F2064B9908 /* BoardImportReport.swift in Sources */,
+				A045EC978DEF66333B81207A /* BoundedHTTPDataReader.swift in Sources */,
 				823F3FF66FE6E1C6F92104FA /* CapabilityEnvironment.swift in Sources */,
 				C1F2D611EE0C3B9C085CB28E /* CapabilityPolicy.swift in Sources */,
 				5F429D7B43771542585280ED /* CardFieldLabelEditor.swift in Sources */,
@@ -1291,6 +1300,7 @@
 				C8D6B9C7D068D51541E03EB4 /* BeszelSession.swift in Sources */,
 				B6BA7F46D20710DD69D1885A /* BoardImportEvidence.swift in Sources */,
 				D0013EAF740DBC5B300541B6 /* BoardImportReport.swift in Sources */,
+				AB5E365F9F17354DFC87F377 /* BoundedHTTPDataReader.swift in Sources */,
 				F8F6C79BB059CBCE2BA89EC8 /* CapabilityPolicy.swift in Sources */,
 				ABAAA480BC33E2816A6FA245 /* CardFieldSelection.swift in Sources */,
 				366333861753F57985E74472 /* DashboardAppearance.swift in Sources */,
@@ -1362,6 +1372,7 @@
 				A0547D2EEAD43E73C2007086 /* BeszelSession.swift in Sources */,
 				01E1AFEE99BF85BA4DA6AA99 /* BoardImportEvidence.swift in Sources */,
 				15B63BADC7A357B055D6E355 /* BoardImportReport.swift in Sources */,
+				1B5828168D15303F4307B33C /* BoundedHTTPDataReader.swift in Sources */,
 				4E35ECA165EA4B4EA7E1FC47 /* CapabilityPolicy.swift in Sources */,
 				13F2CE72BBEA4B04093F8E54 /* CardFieldSelection.swift in Sources */,
 				6E0B63D6AAA178921B9873BF /* DashboardAppearance.swift in Sources */,
@@ -1463,6 +1474,7 @@
 				D73FD45EB27D8459DD3047D1 /* BeszelSession.swift in Sources */,
 				A5A3A089204FE1472AB97FA8 /* BoardImportEvidence.swift in Sources */,
 				467B41A9AD0E25F0510AD58E /* BoardImportReport.swift in Sources */,
+				A31A4C0628D307D00DD5C9E4 /* BoundedHTTPDataReader.swift in Sources */,
 				CE7CB4C062E1828D91881499 /* CapabilityEnvironment.swift in Sources */,
 				B23F90F1DC93217E241EC56F /* CapabilityPolicy.swift in Sources */,
 				B980EE51182BB8931BDA7366 /* CardFieldLabelEditor.swift in Sources */,

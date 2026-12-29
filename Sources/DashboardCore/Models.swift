@@ -139,14 +139,15 @@ struct RecordPage<T: Decodable>: Decodable {
     let items: [T]
     let totalPages: Int
 }
-struct SystemRecord: Decodable {
+extension RecordPage: Sendable where T: Sendable {}
+struct SystemRecord: Decodable, Sendable {
     let id: String
     let name: String
     let status: String?
     let updated: String?
     let info: SystemInfo?
 }
-struct SystemInfo: Decodable {
+struct SystemInfo: Decodable, Sendable {
     let cpu: Double?
     let mp: Double?
     let dp: Double?
@@ -163,7 +164,7 @@ struct SystemInfo: Decodable {
     let pu: [Int]?
     let bat: [Double]?
     let wf: [String: WiFi]?
-    struct WiFi: Decodable { let s: String?, r: Double? }
+    struct WiFi: Decodable, Sendable { let s: String?, r: Double? }
     var summary: HostInfoSummary {
         var result = HostInfoSummary()
         result.gpuPercent = nonnegative(g)
@@ -219,7 +220,7 @@ public struct HostWiFiSummary: Sendable, Equatable {
     public var ssid: String?
     public var signalDBm: Double?
 }
-struct AlertRecord: Decodable {
+struct AlertRecord: Decodable, Sendable {
     let id: String
     let system: String?
     let name: String?
@@ -227,7 +228,7 @@ struct AlertRecord: Decodable {
     let created: String?
     let resolved: String?
 }
-struct StatsRecord: Decodable {
+struct StatsRecord: Decodable, Sendable {
     let created: String
     let stats: BeszelStats
 }
