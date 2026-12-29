@@ -7,9 +7,9 @@ final class DashboardSyncMergeTests: XCTestCase {
         name: String,
         title: String? = nil,
         columns: Int = 2,
-        visualDensity: DashboardVisualDensity? = .comfortable,
+        visualDensity: DashboardConfiguration.VisualDensity? = .comfortable,
         screenPaging: Bool? = nil,
-        cards: [DashboardCardConfiguration] = [.init(id: "hosts", type: "hosts", binding: .init(source: "beszel"))]
+        cards: [DashboardConfiguration.Card] = [.init(id: "hosts", type: "hosts", binding: .init(source: "beszel"))]
     ) -> NamedDashboardLayout {
         NamedDashboardLayout(
             id: id,
@@ -91,9 +91,9 @@ final class DashboardSyncMergeTests: XCTestCase {
 
         let firstMerge = try DashboardSyncMerge(
             localLayouts: [localHome],
-            localDeployment: DeploymentConfiguration(),
+            localDeployment: DeploymentConfiguration.empty,
             remoteLayouts: [remoteHome],
-            remoteDeployment: DeploymentConfiguration(),
+            remoteDeployment: DeploymentConfiguration.empty,
             base: .empty
         )
         XCTAssertEqual(firstMerge.renamedLayoutIDs, ["local-home": "remote-home"])
@@ -106,9 +106,9 @@ final class DashboardSyncMergeTests: XCTestCase {
 
         let defaultMerge = try DashboardSyncMerge(
             localLayouts: [untouchedLocal],
-            localDeployment: DeploymentConfiguration(),
+            localDeployment: DeploymentConfiguration.empty,
             remoteLayouts: [customRemote],
-            remoteDeployment: DeploymentConfiguration(),
+            remoteDeployment: DeploymentConfiguration.empty,
             base: .empty
         )
         XCTAssertEqual(defaultMerge.localLayouts.map(\.id), ["remote-custom"])
@@ -158,7 +158,7 @@ final class DashboardSyncMergeTests: XCTestCase {
             localLayouts: [baseLayout],
             localDeployment: baseDeployment,
             remoteLayouts: [makeLayout(id: "other", name: "Other")],
-            remoteDeployment: DeploymentConfiguration(),
+            remoteDeployment: DeploymentConfiguration.empty,
             base: baseWithTwo
         )
         XCTAssertTrue(removalMerge.displacesLocalContent)
