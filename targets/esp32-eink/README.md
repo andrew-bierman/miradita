@@ -20,16 +20,19 @@ c++ -std=c++17 -Wall -Wextra -Werror -I targets/esp32-eink/src \
   -o .build/eink_test && ./.build/eink_test
 ```
 
-Or with PlatformIO:
+## Data source
 
-```sh
-pio test -d targets/esp32-eink -e native
-```
+The only server that implements `/v1/eink-snapshot` today is the synthetic `services/miradita-worker`, so the panel shows demo data marked `[SYNTH]`. No live host data is served yet.
 
 ## Flashing ESP32 Hardware
 
-Configure build flags (`-DMIRADITA_WIFI_SSID=...`, `-DMIRADITA_WIFI_PASSWORD=...`, `-DMIRADITA_EINK_URL=...`, `-DMIRADITA_AUTH_HEADER=...`) in `platformio.ini` and run:
+Pass configuration through the `MIRADITA_BUILD_FLAGS` environment variable so credentials stay out of the repository:
 
 ```sh
+export MIRADITA_BUILD_FLAGS='-DMIRADITA_WIFI_SSID=\"ssid\" -DMIRADITA_WIFI_PASSWORD=\"password\" -DMIRADITA_EINK_URL=\"https://host/v1/eink-snapshot\" -DMIRADITA_AUTH_HEADER=\"Basic\ BASE64\"'
 pio run -d targets/esp32-eink -e esp32dev -t upload
 ```
+
+- `https` needs the server's root CA as `MIRADITA_CA_CERT` (a PEM string). `-DMIRADITA_TLS_INSECURE` skips verification and exposes the credential to interception.
+- `http` sends the credential in clear text.
+- Use `Basic` authorization. Bearer session tokens expire after 24 hours and the client does not refresh them.

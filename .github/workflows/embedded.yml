@@ -46,8 +46,8 @@ jobs:
             -o .build/eink_test
           ./.build/eink_test
 
-      - name: Verify PlatformIO configuration structure
+      - name: Build the ESP32 firmware
         run: |
-          test -f targets/esp32-eink/platformio.ini
-          grep -q '\[env:esp32dev\]' targets/esp32-eink/platformio.ini
-          grep -q '\[env:native\]' targets/esp32-eink/platformio.ini
+          python3 -m venv .build/pio
+          .build/pio/bin/pip install 'platformio>=6.1,<7'
+          .build/pio/bin/pio run -d targets/esp32-eink -e esp32dev

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -21,10 +22,10 @@ struct HostMetric {
   std::array<char, 32> name{};
   std::array<char, 32> updated{};
   bool up = false;
-  float cpu = 0.0F;
-  float mem = 0.0F;
-  float disk = 0.0F;
-  float temp = 0.0F;
+  float cpu = NAN;  // NAN means unavailable, never zero
+  float mem = NAN;  // NAN means unavailable, never zero
+  float disk = NAN;  // NAN means unavailable, never zero
+  float temp = NAN;  // NAN means unavailable, never zero
 };
 
 struct EinkSnapshot {

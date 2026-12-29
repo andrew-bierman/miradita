@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -65,6 +66,14 @@ void drawBar(DisplayBuffer& canvas, int x, int y, int w, int h, float percent) {
   int innerW = static_cast<int>(((w - 2) * clamped) / 100.0F);
   if (innerW > 0) {
     canvas.fillRect(x + 1, y + 1, innerW, h - 2, true);
+  }
+}
+
+void formatMetric(float value, char* out, std::size_t outSize) {
+  if (std::isfinite(value)) {
+    std::snprintf(out, outSize, "%3.0f", value);
+  } else {
+    std::snprintf(out, outSize, " --");
   }
 }
 
@@ -150,9 +159,14 @@ std::size_t DisplayBuffer::countBlackPixels() const {
 
 void formatHostLine(const HostMetric& host, char* out, std::size_t outSize) {
   if (out == nullptr || outSize == 0) return;
-  std::snprintf(out, outSize, "%-14.14s %s C:%2.0f%% M:%2.0f%% D:%2.0f%% %2.0fC",
-                host.name.data(), host.up ? "UP" : "DN",
-                host.cpu, host.mem, host.disk, host.temp);
+  char cpu[8], mem[8], disk[8], temp[8];
+  formatMetric(host.cpu, cpu, sizeof(cpu));
+  formatMetric(host.mem, mem, sizeof(mem));
+  formatMetric(host.disk, disk, sizeof(disk));
+  formatMetric(host.temp, temp, sizeof(temp));
+  // Worst case is 34 characters; the 296 px panel fits 36 at 8 px each.
+  std::snprintf(out, outSize, "%-11.11s %s C%s M%s D%s %sC",
+                host.name.data(), host.up ? "UP" : "DN", cpu, mem, disk, temp);
 }
 
 void formatFreshnessBanner(const EinkSnapshot& snapshot, char* out, std::size_t outSize) {
@@ -191,7 +205,9 @@ void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot) {
       char line[64];
       formatHostLine(snapshot.hosts[i], line, sizeof(line));
       canvas.drawText(4, y, line, true);
-      drawBar(canvas, 4, y + 12, static_cast<int>(DisplayBuffer::kWidth) - 8, 6, snapshot.hosts[i].cpu);
+      const float cpu = snapshot.hosts[i].cpu;
+      drawBar(canvas, 4, y + 12, static_cast<int>(DisplayBuffer::kWidth) - 8, 6,
+              std::isfinite(cpu) ? cpu : 0.0F);
     }
   }
 
@@ -199,6 +215,14 @@ void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot) {
   canvas.drawRect(0, static_cast<int>(DisplayBuffer::kHeight) - 16, static_cast<int>(DisplayBuffer::kWidth), 16, true);
   canvas.drawText(4, static_cast<int>(DisplayBuffer::kHeight) - 12,
                   snapshot.timestamp[0] != '\0' ? snapshot.timestamp.data() : "TS UNKNOWN", true);
+  // Only four rows fit; say so rather than silently dropping hosts.
+  if (snapshot.totalHostsSeen > 4) {
+    char more[16];
+    std::snprintf(more, sizeof(more), "%u MORE",
+                  static_cast<unsigned>(snapshot.totalHostsSeen - 4));
+    canvas.drawText(static_cast<int>(DisplayBuffer::kWidth) - 68,
+                    static_cast<int>(DisplayBuffer::kHeight) - 12, more, true);
+  }
 }
 
 void renderErrorState(DisplayBuffer& canvas, const char* errorTitle, const char* detail, const EinkSnapshot* cached) {

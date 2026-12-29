@@ -60,6 +60,25 @@ void testRejectInvalidPayloads() {
   assert(parseEinkSnapshot(oversized, sizeof(oversized), snapshot) == ParseStatus::kTooLarge);
 }
 
+void testUnavailableMetricsAndRequiredFlags() {
+  const char* json =
+      R"({"v":1,"provenance":"live","synthetic":false,"stale":false,"hosts":[{"name":"h","status":"up","cpu":null}]})";
+  EinkSnapshot snapshot{};
+  assert(parseEinkSnapshot(json, std::strlen(json), snapshot) == ParseStatus::kOk);
+  assert(std::isnan(snapshot.hosts[0].cpu));
+  assert(std::isnan(snapshot.hosts[0].mem));
+  char line[64]{};
+  formatHostLine(snapshot.hosts[0], line, sizeof(line));
+  assert(std::strstr(line, "C --") != nullptr);
+  assert(std::strstr(line, "M --") != nullptr);
+
+  // Without these a synthetic or stale payload would be labelled live and fresh.
+  const char* noSynthetic = R"({"v":1,"provenance":"synthetic","stale":false,"hosts":[]})";
+  assert(parseEinkSnapshot(noSynthetic, std::strlen(noSynthetic), snapshot) == ParseStatus::kInvalidSchema);
+  const char* noStale = R"({"v":1,"provenance":"synthetic","synthetic":true,"hosts":[]})";
+  assert(parseEinkSnapshot(noStale, std::strlen(noStale), snapshot) == ParseStatus::kInvalidSchema);
+}
+
 void testFormattingAndSleepBackoff() {
   HostMetric host{};
   std::snprintf(host.name.data(), host.name.size(), "DEMO Server");
@@ -73,12 +92,20 @@ void testFormattingAndSleepBackoff() {
   formatHostLine(host, line, sizeof(line));
   assert(std::strstr(line, "DEMO Server") != nullptr);
   assert(std::strstr(line, "UP") != nullptr);
-  assert(std::strstr(line, "C:34%") != nullptr);
+  assert(std::strstr(line, "C 34") != nullptr);
 
   EinkSnapshot snap{};
   snap.synthetic = true;
   snap.stale = true;
   std::snprintf(snap.timestamp.data(), snap.timestamp.size(), "2026-10-16T19:00:00Z");
+  // The widest possible line must fit the panel: x=4, 8 px per character.
+  HostMetric wide = host;
+  std::snprintf(wide.name.data(), wide.name.size(), "a-very-long-host-name");
+  wide.cpu = wide.mem = wide.disk = wide.temp = 100.0F;
+  formatHostLine(wide, line, sizeof(line));
+  assert(4 + std::strlen(line) * 8 <= DisplayBuffer::kWidth);
+  assert(std::strstr(line, "100C") != nullptr);
+
   char banner[96]{};
   formatFreshnessBanner(snap, banner, sizeof(banner));
   assert(std::strstr(banner, "SYNTHETIC") != nullptr);
@@ -119,8 +146,9 @@ int main() {
   testParseHealthySnapshot();
   testParseStaleAndEmptyScenarios();
   testRejectInvalidPayloads();
+  testUnavailableMetricsAndRequiredFlags();
   testFormattingAndSleepBackoff();
   testDisplayBufferRendering();
-  std::printf("esp32-eink native unit tests: 5/5 passed\n");
+  std::printf("esp32-eink native unit tests: 6/6 passed\n");
   return 0;
 }

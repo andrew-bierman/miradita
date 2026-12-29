@@ -79,6 +79,23 @@ class Cursor {
     return false;
   }
 
+  bool consumeNull() {
+    skipWhitespace();
+    if (pos_ + 4 <= len_ && std::strncmp(data_ + pos_, "null", 4) == 0) {
+      pos_ += 4;
+      return true;
+    }
+    return false;
+  }
+
+  bool readMetric(float& out) {
+    if (consumeNull()) return true;
+    double value = 0.0;
+    if (!readNumber(value)) return false;
+    out = static_cast<float>(value);
+    return true;
+  }
+
   bool readNumber(double& out) {
     skipWhitespace();
     if (pos_ >= len_) return false;
@@ -176,21 +193,13 @@ bool parseHostObject(Cursor& cursor, HostMetric& host, bool& hasStatus) {
         return false;
       }
     } else if (std::strcmp(key.data(), "cpu") == 0) {
-      double v = 0.0;
-      if (!cursor.readNumber(v)) return false;
-      host.cpu = static_cast<float>(v);
+      if (!cursor.readMetric(host.cpu)) return false;
     } else if (std::strcmp(key.data(), "mem") == 0) {
-      double v = 0.0;
-      if (!cursor.readNumber(v)) return false;
-      host.mem = static_cast<float>(v);
+      if (!cursor.readMetric(host.mem)) return false;
     } else if (std::strcmp(key.data(), "disk") == 0) {
-      double v = 0.0;
-      if (!cursor.readNumber(v)) return false;
-      host.disk = static_cast<float>(v);
+      if (!cursor.readMetric(host.disk)) return false;
     } else if (std::strcmp(key.data(), "temp") == 0) {
-      double v = 0.0;
-      if (!cursor.readNumber(v)) return false;
-      host.temp = static_cast<float>(v);
+      if (!cursor.readMetric(host.temp)) return false;
     } else {
       if (!cursor.skipValue()) return false;
     }
@@ -213,6 +222,8 @@ ParseStatus parseEinkSnapshot(const char* json, std::size_t length, EinkSnapshot
   bool hasVersion = false;
   bool hasHosts = false;
   bool hasProvenance = false;
+  bool hasSynthetic = false;
+  bool hasStale = false;
 
   if (!cursor.consume('}')) {
     while (true) {
@@ -235,8 +246,10 @@ ParseStatus parseEinkSnapshot(const char* json, std::size_t length, EinkSnapshot
         if (!cursor.readString(out.timestamp)) return ParseStatus::kMalformedJson;
       } else if (std::strcmp(key.data(), "synthetic") == 0) {
         if (!cursor.readBool(out.synthetic)) return ParseStatus::kMalformedJson;
+        hasSynthetic = true;
       } else if (std::strcmp(key.data(), "stale") == 0) {
         if (!cursor.readBool(out.stale)) return ParseStatus::kMalformedJson;
+        hasStale = true;
       } else if (std::strcmp(key.data(), "hosts") == 0) {
         if (!cursor.consume('[')) return ParseStatus::kMalformedJson;
         hasHosts = true;
@@ -269,7 +282,8 @@ ParseStatus parseEinkSnapshot(const char* json, std::size_t length, EinkSnapshot
 
   cursor.skipWhitespace();
   if (!cursor.atEnd()) return ParseStatus::kMalformedJson;
-  if (!hasVersion || out.version != 1 || !hasHosts || !hasProvenance) {
+  if (!hasVersion || out.version != 1 || !hasHosts || !hasProvenance ||
+      !hasSynthetic || !hasStale) {
     return ParseStatus::kInvalidSchema;
   }
   return ParseStatus::kOk;

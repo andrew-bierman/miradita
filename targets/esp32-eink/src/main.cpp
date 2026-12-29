@@ -37,6 +37,12 @@ miradita::eink::PollConfig loadConfig() {
 #ifdef MIRADITA_AUTH_HEADER
   cfg.authHeader = MIRADITA_AUTH_HEADER;
 #endif
+#ifdef MIRADITA_CA_CERT
+  cfg.caCertPem = MIRADITA_CA_CERT;
+#endif
+#ifdef MIRADITA_TLS_INSECURE
+  cfg.useTlsInsecure = true;
+#endif
   return cfg;
 }
 
@@ -68,13 +74,21 @@ bool connectWifi(const miradita::eink::PollConfig& cfg) {
 bool fetchSnapshot(const miradita::eink::PollConfig& cfg,
                    miradita::eink::EinkSnapshot& out,
                    const char*& errorTitle) {
-  HTTPClient http;
+  // The clients are declared first so they outlive http, which holds a reference.
   WiFiClient plainClient;
   WiFiClientSecure tlsClient;
+  HTTPClient http;
 
   bool started = false;
   if (std::strncmp(cfg.endpointUrl, "https://", 8) == 0) {
-    if (cfg.useTlsInsecure) tlsClient.setInsecure();
+    if (cfg.useTlsInsecure) {
+      tlsClient.setInsecure();
+    } else if (cfg.caCertPem[0] != '\0') {
+      tlsClient.setCACert(cfg.caCertPem);
+    } else {
+      errorTitle = "NO CA CERT";
+      return false;
+    }
     started = http.begin(tlsClient, cfg.endpointUrl);
   } else {
     started = http.begin(plainClient, cfg.endpointUrl);
@@ -139,7 +153,9 @@ void setup() {
 
   flushCanvasToEink(canvas);
 
-  const std::uint32_t sleepSec = miradita::eink::computeSleepSeconds(cfg, ok, gConsecutiveErrors);
+  // The first failure waits errorBackoffSeconds; each further one doubles it.
+  const std::uint32_t sleepSec = miradita::eink::computeSleepSeconds(
+      cfg, ok, gConsecutiveErrors > 0 ? gConsecutiveErrors - 1 : 0);
   esp_sleep_enable_timer_wakeup(static_cast<std::uint64_t>(sleepSec) * 1000000ULL);
   esp_deep_sleep_start();
 }

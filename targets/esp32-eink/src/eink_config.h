@@ -24,6 +24,7 @@ struct PollConfig {
   std::uint32_t errorBackoffSeconds = 60;
   std::uint32_t maxErrorBackoffSeconds = 900;
   std::uint32_t httpTimeoutMs = 8000;
+  const char* caCertPem = "";  // PEM root CA; required for https unless useTlsInsecure
   bool useTlsInsecure = false;
 };
 
