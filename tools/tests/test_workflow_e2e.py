@@ -61,7 +61,7 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertGreaterEqual(int(timeout.group(1)), 75)
         self.assertIn("run: python3 scripts/e2e", job)
 
-    def test_ci_workflow_skips_macos_jobs_on_prs_with_private_gating(self):
+    def test_ci_workflow_skips_native_job_on_prs_with_private_gating(self):
         self.assertRegex(
             self.ci,
             r"(?m)^on:\n  push:\n    branches: \[main\]\n    paths-ignore:\n      - '\*\*/\*\.md'\n      - 'docs/\*\*'\n      - '!docs/branding/\*\*'\n      - '!docs/release/\*\*'\n      - '\.github/ISSUE_TEMPLATE/\*\*'\n  pull_request:",
@@ -77,17 +77,14 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertIn("if: ${{ runner.environment != 'self-hosted' }}", native)
         self.assertNotIn("python3.14", native)
 
-        macos = job_block(self.ci, "macos-ui-e2e")
-        self.assertIn(f"if: ${{{{ !cancelled() && github.event_name != 'pull_request' && {PRIVATE_MANUAL_GATE} && {changes_gate('apple')} }}}}", macos)
-        self.assertIn("runs-on: macos-latest", macos)
-        self.assertIn("DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer", macos)
-        self.assertIn("DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer", macos)
-        timeout = re.search(r"timeout-minutes: (\d+)", macos)
-        self.assertIsNotNone(timeout)
-        self.assertGreaterEqual(int(timeout.group(1)), 30)
-        self.assertIn("test \"$(xcodebuild -version | sed -n '1p')\" = 'Xcode 26.5'", macos)
-        self.assertIn("if [ \"${{ runner.environment }}\" != \"self-hosted\" ]; then", macos)
-        self.assertIn("run: python3 scripts/e2e --platform macOS", macos)
+    def test_macos_journeys_run_only_in_the_e2e_matrix(self):
+        self.assertNotIn("scripts/e2e --platform macOS", self.ci)
+        self.assertNotIn("\n  macos-ui-e2e:\n", self.ci)
+        journeys = job_block(self.e2e, "e2e")
+        platforms = re.search(r"(?m)^        platform: \[(.*)\]$", journeys)
+        self.assertIsNotNone(platforms)
+        self.assertIn("macOS", platforms.group(1).split(", "))
+        self.assertIn("run: python3 scripts/e2e --platform ${{ matrix.platform }}", journeys)
 
     def test_native_checks_finish_on_main_and_cancel_superseded_pull_request_runs(self):
         self.assertEqual(
