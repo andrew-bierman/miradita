@@ -9,6 +9,7 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
     private let baseURL: URL
     private let session: URLSession
     private let now: @Sendable () -> Date
+    private let decoder = JSONDecoder()
     private var token: String?
     private var identity: SessionIdentity?
     /// When the hub last issued this session's token. Nil until the hub has confirmed a restored one.
@@ -198,16 +199,18 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
         !id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
     private func samples(filter: String, limit: Int) async throws -> [MetricPoint] {
-        let result: RecordPage<StatsRecord> = try await get("system_stats", query: [
+        async let systemTask: RecordPage<StatsRecord> = get("system_stats", query: [
             URLQueryItem(name: "filter", value: filter),
             URLQueryItem(name: "sort", value: "-created"), URLQueryItem(name: "perPage", value: "\(limit)")
         ])
+        async let containersTask = containerSamples(filter: filter, limit: limit)
+        let (result, containers) = try await (systemTask, containersTask)
         guard !result.items.isEmpty else { return [] }
-        let containers = try await containerSamples(filter: filter, limit: limit)
+        let sortedContainerDates = containers.keys.sorted()
         return result.items.compactMap { row -> MetricPoint? in
             guard let date = PBDate.parse(row.created) else { return nil }
             var metrics = row.stats.metrics
-            if let reported = containers[date] ?? nearestContainers(to: date, in: containers) {
+            if let reported = containers[date] ?? nearestContainers(to: date, sortedDates: sortedContainerDates, containers: containers) {
                 metrics.containers = reported
             }
             return MetricPoint(date: date, cpu: nonnegative(row.stats.cpu), memory: nonnegative(row.stats.mp), metrics: metrics)
@@ -235,10 +238,34 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
             return [:]
         }
     }
-    private func nearestContainers(to date: Date, in containers: [Date: [ContainerMetrics]]) -> [ContainerMetrics]? {
-        let match = containers.min { abs($0.key.timeIntervalSince(date)) < abs($1.key.timeIntervalSince(date)) }
-        guard let match, abs(match.key.timeIntervalSince(date)) <= 5 else { return nil }
-        return match.value
+    private func nearestContainers(
+        to date: Date,
+        sortedDates: [Date],
+        containers: [Date: [ContainerMetrics]]
+    ) -> [ContainerMetrics]? {
+        guard !sortedDates.isEmpty else { return nil }
+        var low = 0
+        var high = sortedDates.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if sortedDates[mid] < date {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        var bestDate: Date?
+        var bestDelta = Double.greatestFiniteMagnitude
+        for idx in [low - 1, low] where idx >= 0 && idx < sortedDates.count {
+            let candidate = sortedDates[idx]
+            let delta = abs(candidate.timeIntervalSince(date))
+            if delta < bestDelta {
+                bestDelta = delta
+                bestDate = candidate
+            }
+        }
+        guard let bestDate, bestDelta <= 5 else { return nil }
+        return containers[bestDate]
     }
     private func systems() async throws -> [SystemRecord] {
         var records: [SystemRecord] = []
@@ -284,7 +311,7 @@ public actor BeszelClient: DashboardProvider, HostHistoryArchive {
         catch { throw DashboardError.unavailable }
         guard let http = response as? HTTPURLResponse else { throw DashboardError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw DashboardError.http(http.statusCode) }
-        do { return try JSONDecoder().decode(T.self, from: data) }
+        do { return try decoder.decode(T.self, from: data) }
         catch { throw DashboardError.invalidResponse }
     }
 }
