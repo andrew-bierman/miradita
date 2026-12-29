@@ -27,10 +27,10 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.miradita.companion.contract.VisualDensity
-import com.miradita.companion.security.SourceAuthorizationService
 import com.miradita.companion.ui.components.WidgetCardBody
 import com.miradita.companion.ui.components.WidgetCardHeader
 import com.miradita.companion.ui.state.DashboardUiState
+import com.miradita.companion.ui.state.SAMPLE_DATA_NOTICE
 import com.miradita.companion.ui.state.ResolvedCardState
 
 /**
@@ -48,7 +48,6 @@ fun TvDashboardScreen(
     onCloseSettings: () -> Unit,
     onSetColumns: (Int) -> Unit,
     onSetVisualDensity: (VisualDensity) -> Unit,
-    onForgetCredential: () -> Unit,
 ) {
     BackHandler(enabled = state.policy.handlesRootExitCommand) {
         onToggleEdit()
@@ -84,6 +83,12 @@ fun TvDashboardScreen(
                 )
             }
 
+            Text(
+                text = SAMPLE_DATA_NOTICE,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             LazyVerticalGrid(
                 columns = GridCells.Fixed(state.configuration.columns.coerceIn(1, 4)),
                 contentPadding = PaddingValues(vertical = 8.dp),
@@ -105,7 +110,6 @@ fun TvDashboardScreen(
                     items(section.cards, key = { it.card.id }) { cardState ->
                         TvWidgetCard(
                             cardState = cardState,
-                            interactive = state.policy.cardsInteractive,
                             showConfigurationNotices = state.policy.showsConfigurationNotices,
                             onClick = {
                                 if (state.policy.cardsInteractive) {
@@ -119,11 +123,7 @@ fun TvDashboardScreen(
         }
 
         if (state.settingsVisible) {
-            TvSettingsOverlay(
-                state = state,
-                onForgetCredential = onForgetCredential,
-                onClose = onCloseSettings,
-            )
+            TvSettingsOverlay(onClose = onCloseSettings)
         }
     }
 }
@@ -184,7 +184,6 @@ private fun TvToolbar(
 @Composable
 private fun TvWidgetCard(
     cardState: ResolvedCardState,
-    interactive: Boolean,
     showConfigurationNotices: Boolean,
     onClick: () -> Unit,
 ) {
@@ -215,20 +214,13 @@ private fun TvWidgetCard(
                     )
                 }
             }
-            if (!interactive) {
-                // Passive View keeps focus traversal predictable on D-pad without edit chrome.
-            }
         }
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun TvSettingsOverlay(
-    state: DashboardUiState,
-    onForgetCredential: () -> Unit,
-    onClose: () -> Unit,
-) {
+private fun TvSettingsOverlay(onClose: () -> Unit) {
     BackHandler(onBack = onClose)
 
     Box(
@@ -247,27 +239,16 @@ private fun TvSettingsOverlay(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    text = "Settings · Origin Credentials",
+                    text = "Settings",
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(
-                    text = "Credentials are stored device-locally in Android Keystore and scoped to a single HTTP/HTTPS origin.",
+                    text = "Source connections are not implemented yet. This build does not connect to any server or ask for credentials.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "Active origin: ${state.configuredOrigin ?: "None"} (${state.credentialState.name})",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (state.credentialState != SourceAuthorizationService.State.MISSING) {
-                        OutlinedButton(onClick = onForgetCredential) {
-                            Text("Forget credentials")
-                        }
-                    }
-                    Button(onClick = onClose) {
-                        Text("Close")
-                    }
+                Button(onClick = onClose) {
+                    Text("Close")
                 }
             }
         }

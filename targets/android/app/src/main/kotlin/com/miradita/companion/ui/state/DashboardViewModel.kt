@@ -1,7 +1,6 @@
 package com.miradita.companion.ui.state
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.miradita.companion.contract.DashboardAppearance
 import com.miradita.companion.contract.DashboardConfiguration
 import com.miradita.companion.contract.VisualDensity
@@ -9,17 +8,10 @@ import com.miradita.companion.contract.WidgetConfig
 import com.miradita.companion.contract.WidgetFixtures
 import com.miradita.companion.contract.WidgetSnapshot
 import com.miradita.companion.contract.WidgetValue
-import com.miradita.companion.security.AuthMethod
-import com.miradita.companion.security.InMemoryOriginCredentialStore
-import com.miradita.companion.security.OriginCredentialStore
-import com.miradita.companion.security.SourceAuthorizationReference
-import com.miradita.companion.security.SourceAuthorizationService
-import com.miradita.companion.security.SourceCredential
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class ResolvedCardState(
     val card: DashboardConfiguration.Card,
@@ -39,19 +31,13 @@ data class DashboardUiState(
     val sections: List<ResolvedSectionState>,
     val policy: DashboardViewEditPolicy,
     val settingsVisible: Boolean = false,
-    val credentialState: SourceAuthorizationService.State = SourceAuthorizationService.State.MISSING,
-    val configuredOrigin: String? = null,
     val statusMessage: String? = null,
     val lastEvaluatedMillis: Long = 0L,
 )
 
 class DashboardViewModel(
-    credentialStore: OriginCredentialStore = InMemoryOriginCredentialStore(),
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
-
-    private val authService = SourceAuthorizationService(credentialStore)
-    private var activeReference: SourceAuthorizationReference? = null
 
     private val initialNow = clockMillis()
     private val initialConfig = DashboardConfiguration.SHOWCASE
@@ -124,8 +110,6 @@ class DashboardViewModel(
                     policy = state.policy,
                     nowMillis = now,
                     settingsVisible = state.settingsVisible,
-                    credentialState = state.credentialState,
-                    configuredOrigin = state.configuredOrigin,
                     statusMessage = "Loaded dashboard \"${decoded.title}\".",
                 )
             }
@@ -144,65 +128,8 @@ class DashboardViewModel(
                 policy = state.policy,
                 nowMillis = now,
                 settingsVisible = state.settingsVisible,
-                credentialState = state.credentialState,
-                configuredOrigin = state.configuredOrigin,
                 statusMessage = state.statusMessage,
             )
-        }
-    }
-
-    fun saveOriginCredential(
-        rawOrigin: String,
-        method: AuthMethod,
-        username: String,
-        secret: String,
-        remember: Boolean,
-    ) {
-        viewModelScope.launch {
-            try {
-                val reference = SourceAuthorizationReference.create(rawOrigin.trim(), method)
-                val credential = SourceCredential(method = method, username = username.trim(), secret = secret)
-                authService.save(credential, reference, remember = remember)
-                activeReference = reference
-                val authState = authService.state(reference)
-                _uiState.update {
-                    it.copy(
-                        credentialState = authState,
-                        configuredOrigin = reference.origin,
-                        statusMessage = if (remember) {
-                            "Saved origin credentials to Android Keystore."
-                        } else {
-                            "Stored session-only credentials in memory."
-                        },
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(statusMessage = e.message ?: "Could not save credentials.")
-                }
-            }
-        }
-    }
-
-    fun forgetOriginCredential() {
-        val reference = activeReference ?: return
-        viewModelScope.launch {
-            try {
-                authService.forget(reference)
-                val authState = authService.state(reference)
-                _uiState.update {
-                    it.copy(
-                        credentialState = authState,
-                        configuredOrigin = null,
-                        statusMessage = "Forgot credentials for ${reference.origin}.",
-                    )
-                }
-                activeReference = null
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(statusMessage = e.message ?: "Could not forget credentials.")
-                }
-            }
         }
     }
 
@@ -216,8 +143,6 @@ class DashboardViewModel(
                 policy = state.policy,
                 nowMillis = now,
                 settingsVisible = state.settingsVisible,
-                credentialState = state.credentialState,
-                configuredOrigin = state.configuredOrigin,
                 statusMessage = state.statusMessage,
             )
         }
@@ -230,8 +155,6 @@ class DashboardViewModel(
             policy: DashboardViewEditPolicy,
             nowMillis: Long,
             settingsVisible: Boolean = false,
-            credentialState: SourceAuthorizationService.State = SourceAuthorizationService.State.MISSING,
-            configuredOrigin: String? = null,
             statusMessage: String? = null,
         ): DashboardUiState {
             val snapshotsById = snapshots.associateBy { it.id }
@@ -264,8 +187,6 @@ class DashboardViewModel(
                 sections = resolvedSections,
                 policy = policy,
                 settingsVisible = settingsVisible,
-                credentialState = credentialState,
-                configuredOrigin = configuredOrigin,
                 statusMessage = statusMessage,
                 lastEvaluatedMillis = nowMillis,
             )

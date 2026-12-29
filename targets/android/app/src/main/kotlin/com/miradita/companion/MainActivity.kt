@@ -10,11 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.miradita.companion.security.AndroidKeystoreOriginCredentialStore
 import com.miradita.companion.ui.mobile.DashboardScreen
 import com.miradita.companion.ui.state.DashboardViewModel
 import com.miradita.companion.ui.theme.MiraditaTheme
@@ -26,16 +23,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val isTv = isTelevisionDevice()
-        val credentialStore = AndroidKeystoreOriginCredentialStore(applicationContext)
 
         setContent {
-            val vm: DashboardViewModel = viewModel(
-                factory = object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                        DashboardViewModel(credentialStore = credentialStore) as T
-                },
-            )
+            val vm: DashboardViewModel = viewModel()
             val uiState by vm.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(uiState.policy.preventsIdleSleep) {
@@ -56,7 +46,6 @@ class MainActivity : ComponentActivity() {
                         onCloseSettings = vm::closeSettings,
                         onSetColumns = vm::setColumns,
                         onSetVisualDensity = vm::setVisualDensity,
-                        onForgetCredential = vm::forgetOriginCredential,
                     )
                 } else {
                     DashboardScreen(
@@ -68,8 +57,6 @@ class MainActivity : ComponentActivity() {
                         onSetColumns = vm::setColumns,
                         onSetVisualDensity = vm::setVisualDensity,
                         onSetAppearance = vm::setAppearance,
-                        onSaveCredential = vm::saveOriginCredential,
-                        onForgetCredential = vm::forgetOriginCredential,
                     )
                 }
             }

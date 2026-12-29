@@ -1,5 +1,8 @@
 package com.miradita.companion.ui.state
 
+/** Shown on every dashboard while the app has no live data source. */
+const val SAMPLE_DATA_NOTICE = "Synthetic example data. Not connected to any server."
+
 enum class DashboardViewMode {
     VIEW,
     EDIT,

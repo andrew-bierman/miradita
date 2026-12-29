@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -25,27 +24,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.miradita.companion.contract.DashboardAppearance
 import com.miradita.companion.contract.VisualDensity
-import com.miradita.companion.security.AuthMethod
-import com.miradita.companion.security.SourceAuthorizationService
 import com.miradita.companion.ui.components.MiraditaWidgetCard
 import com.miradita.companion.ui.state.DashboardUiState
+import com.miradita.companion.ui.state.SAMPLE_DATA_NOTICE
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,8 +50,6 @@ fun DashboardScreen(
     onSetColumns: (Int) -> Unit,
     onSetVisualDensity: (VisualDensity) -> Unit,
     onSetAppearance: (DashboardAppearance) -> Unit,
-    onSaveCredential: (String, AuthMethod, String, String, Boolean) -> Unit,
-    onForgetCredential: () -> Unit,
 ) {
     val spacing = when (state.configuration.resolvedVisualDensity) {
         VisualDensity.COMPACT -> 8.dp
@@ -100,6 +90,12 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            Text(
+                text = SAMPLE_DATA_NOTICE,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             if (state.policy.exposesLayoutControls) {
                 EditLayoutBar(
                     columns = state.configuration.columns,
@@ -141,12 +137,7 @@ fun DashboardScreen(
 
     if (state.settingsVisible) {
         ModalBottomSheet(onDismissRequest = onCloseSettings) {
-            SettingsSheetContent(
-                state = state,
-                onSaveCredential = onSaveCredential,
-                onForgetCredential = onForgetCredential,
-                onClose = onCloseSettings,
-            )
+            SettingsSheetContent(onClose = onCloseSettings)
         }
     }
 }
@@ -198,114 +189,19 @@ private fun EditLayoutBar(
 }
 
 @Composable
-private fun SettingsSheetContent(
-    state: DashboardUiState,
-    onSaveCredential: (String, AuthMethod, String, String, Boolean) -> Unit,
-    onForgetCredential: () -> Unit,
-    onClose: () -> Unit,
-) {
-    var origin by remember { mutableStateOf(state.configuredOrigin ?: "https://") }
-    var username by remember { mutableStateOf("") }
-    var secret by remember { mutableStateOf("") }
-    var method by remember { mutableStateOf(AuthMethod.BEARER) }
-    var rememberInKeystore by remember { mutableStateOf(true) }
-
+private fun SettingsSheetContent(onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Source connection & security", style = MaterialTheme.typography.titleLarge)
+        Text("Settings", style = MaterialTheme.typography.titleLarge)
         Text(
-            text = "Credentials are scoped to an exact HTTP/HTTPS origin and stored device-locally in Android Keystore when Remember is enabled. Tokens are never exported.",
-            style = MaterialTheme.typography.bodySmall,
+            text = "Source connections are not implemented yet. This build does not connect to any server or ask for credentials.",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AuthMethod.entries.forEach { candidate ->
-                FilterChip(
-                    selected = method == candidate,
-                    onClick = { method = candidate },
-                    label = { Text(candidate.name) },
-                )
-            }
-        }
-
-        OutlinedTextField(
-            value = origin,
-            onValueChange = { origin = it },
-            label = { Text("Server origin (https://host)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        if (method == AuthMethod.BASIC) {
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { Text("Username") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        OutlinedTextField(
-            value = secret,
-            onValueChange = { secret = it },
-            label = { Text(if (method == AuthMethod.BEARER) "Bearer token" else "Password") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Remember in Android Keystore", style = MaterialTheme.typography.bodyMedium)
-            Switch(
-                checked = rememberInKeystore,
-                onCheckedChange = { rememberInKeystore = it },
-            )
-        }
-
-        Text(
-            text = "Credential state: ${state.credentialState.name}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        state.statusMessage?.let { message ->
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Button(
-                onClick = { onSaveCredential(origin, method, username, secret, rememberInKeystore) },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Save")
-            }
-            if (state.credentialState != SourceAuthorizationService.State.MISSING) {
-                OutlinedButton(
-                    onClick = onForgetCredential,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Forget")
-                }
-            }
-        }
-
         OutlinedButton(
             onClick = onClose,
             modifier = Modifier.fillMaxWidth(),
