@@ -188,3 +188,60 @@ test('compact reviewer attachment matches public deployment and protected routes
     }
   }
 });
+
+test('auth, body streaming, scenario, and pagination guardrails reject malformed inputs', async () => {
+  const worker = createWorker(() => epoch);
+  const { token } = await (await login(worker)).json();
+
+  // Oversized Basic header, invalid UTF-8, empty identity, wrong identity
+  const badUtf8Basic = 'Basic ' + Buffer.from([0xff, 0xfe, 0x3a, 0x78]).toString('base64');
+  const emptyUserBasic = 'Basic ' + Buffer.from(':' + env.SYNTHETIC_PASSWORD, 'utf8').toString('base64');
+  const wrongUserBasic = 'Basic ' + Buffer.from('other@example.invalid:' + env.SYNTHETIC_PASSWORD, 'utf8').toString('base64');
+  const hugeBasic = 'Basic ' + 'A'.repeat(16400);
+  for (const auth of [badUtf8Basic, emptyUserBasic, wrongUserBasic, hugeBasic]) {
+    assert.equal((await worker.fetch(request('/api/services', auth), env)).status, 401);
+  }
+
+  // Bearer token length > 1024, missing dot, and exp beyond 24h window
+  assert.equal((await worker.fetch(request('/api/health', 'Bearer ' + 'a'.repeat(1025)), env)).status, 401);
+  assert.equal((await worker.fetch(request('/api/health', 'Bearer nodot'), env)).status, 401);
+  assert.equal((await createWorker(() => epoch - 1000).fetch(request('/api/health', token), env)).status, 401);
+
+  // Login / refresh query and body validation (including chunked stream > 4096 without content-length)
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-with-password?extra=1', null, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ identity: 'synthetic@example.invalid', password: env.SYNTHETIC_PASSWORD })
+  }), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-refresh?extra=1', token, { method: 'POST' }), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-with-password', null, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({ identity: 'synthetic@example.invalid', password: env.SYNTHETIC_PASSWORD })
+  }), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/collections/users/auth-with-password', null, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ identity: 123, password: env.SYNTHETIC_PASSWORD })
+  }), env)).status, 400);
+
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(2500).fill(120));
+      controller.enqueue(new Uint8Array(2500).fill(120));
+      controller.close();
+    }
+  });
+  assert.equal((await worker.fetch(new Request('http://127.0.0.1:8787/api/collections/users/auth-with-password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: stream,
+    duplex: 'half'
+  }), env)).status, 400);
+
+  // Unsupported method, unknown scenario, and zero/invalid pagination
+  assert.equal((await worker.fetch(request('/api/health', token, { method: 'PUT' }), env)).status, 405);
+  assert.equal((await worker.fetch(request('/api/health', token), { ...env, SCENARIO: 'bogus' })).status, 503);
+  assert.equal((await worker.fetch(request('/api/collections/systems/records?page=0', token), env)).status, 400);
+  assert.equal((await worker.fetch(request('/api/collections/systems/records?perPage=0', token), env)).status, 400);
+});
