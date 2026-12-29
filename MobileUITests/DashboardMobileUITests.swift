@@ -73,7 +73,8 @@ final class DashboardMobileUITests: XCTestCase {
         let workstation = app.descendants(matching: .any).matching(identifier: "computer-fixture-1").firstMatch
         XCTAssertTrue(server.waitForExistence(timeout: 10))
         XCTAssertTrue(workstation.exists)
-        XCTAssertTrue(app.buttons["computers-filter"].exists)
+        // A toolbar Menu is not reported as the same element type on every iOS version.
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "computers-filter").firstMatch.waitForExistence(timeout: 5))
         let search = app.searchFields.firstMatch
         // Some iOS versions keep the field above the list until it is pulled down.
         if !(search.waitForExistence(timeout: 5) && search.isHittable) { app.collectionViews.firstMatch.swipeDown() }
