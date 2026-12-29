@@ -123,7 +123,9 @@ public struct DeploymentConfiguration: Codable, Equatable, Sendable {
         do { return try JSONDecoder().decode(Self.self, from: data).validated() } catch { throw ConfigurationError.invalid }
     }
     public func encoded() throws -> Data {
-        let data = try JSONEncoder().encode(validated())
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(validated())
         guard data.count <= 262_144 else { throw ConfigurationError.invalid }
         return data
     }
