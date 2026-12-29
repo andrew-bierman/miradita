@@ -492,17 +492,18 @@ public enum ConfigurationError: LocalizedError {
         loading = true; error = nil
         defer { loading = false }
         do {
-            let (bytes, response) = try await session.bytes(from: url)
-            guard let response = response as? HTTPURLResponse, response.statusCode == 200 else { throw ConfigurationError.download }
-            guard response.expectedContentLength <= DashboardConfiguration.maximumBytes else { throw ConfigurationError.tooLarge }
-            var data = Data()
-            for try await byte in bytes {
-                try Task.checkCancellation()
-                guard data.count < DashboardConfiguration.maximumBytes else { throw ConfigurationError.tooLarge }
-                data.append(byte)
-            }
+            let (data, response) = try await BoundedHTTPDataReader.fetch(
+                URLRequest(url: url),
+                using: session,
+                maximumBytes: DashboardConfiguration.maximumBytes
+            )
+            guard response.statusCode == 200 else { throw ConfigurationError.download }
             try Task.checkCancellation()
             return try Self.preview(data, policy: policy)
+        } catch BoundedHTTPReadError.payloadTooLarge {
+            self.error = ConfigurationError.tooLarge.localizedDescription
+        } catch BoundedHTTPReadError.invalidResponse {
+            self.error = ConfigurationError.download.localizedDescription
         } catch is CancellationError { }
         catch let error as URLError where error.code == .cancelled { }
         catch { self.error = (error as? ConfigurationError ?? .download).localizedDescription }
