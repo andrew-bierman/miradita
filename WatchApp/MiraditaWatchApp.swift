@@ -49,7 +49,7 @@ private struct WatchDashboard: View {
             }
             .navigationTitle(AppIdentity.displayName)
             .task(id: scenePhase) { if scenePhase == .active { await reload() } }
-            .onChange(of: scenario) { _, _ in Task { await reload() } }
+            .task(id: scenario) { await reload() }
         }
     }
     private func reload() async {
@@ -91,7 +91,7 @@ private struct WatchHostDetail: View {
                     }
                 }
             } else {
-                Text("Host no longer in this demo scene. Go back to choose another host.")
+                ContentUnavailableView("Host unavailable", systemImage: "desktopcomputer", description: Text("Go back to choose another host."))
             }
         }.navigationTitle(store.hosts.first(where: { $0.id == hostID })?.name ?? "Host")
     }
