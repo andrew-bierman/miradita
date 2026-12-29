@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en" data-theme="oled" data-accent="system" data-visual-density="standard">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'">
+  <title>Miradita Wall Kiosk</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+
+  <div id="kiosk-app" class="kiosk-shell" data-dimmed="false">
+    <div id="pixel-shift-stage" class="pixel-shift-stage">
+      <header class="kiosk-header" role="banner">
+        <div class="header-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" focusable="false">
+              <rect x="2" y="2" width="9" height="9" rx="2" fill="currentColor"></rect>
+              <rect x="13" y="2" width="9" height="5" rx="1.5" fill="currentColor" opacity="0.65"></rect>
+              <rect x="13" y="9" width="9" height="13" rx="2" fill="currentColor" opacity="0.85"></rect>
+              <rect x="2" y="13" width="9" height="9" rx="2" fill="currentColor" opacity="0.5"></rect>
+            </svg>
+          </div>
+          <div class="brand-titles">
+            <h1 id="board-title" class="board-title">Miradita Wall Kiosk</h1>
+            <p id="section-subtitle" class="section-subtitle">Loading dashboard…</p>
+          </div>
+        </div>
+
+        <div class="header-meta">
+          <div id="freshness-badge" class="status-pill status-pill--demo" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="freshness-label" class="status-pill-text">DEMO MODE</span>
+          </div>
+
+          <div class="clock-block" aria-label="Local clock">
+            <time id="kiosk-clock" class="kiosk-clock">--:--</time>
+            <span id="kiosk-date" class="kiosk-date">---</span>
+          </div>
+
+          <nav class="kiosk-controls" aria-label="Kiosk controls">
+            <button id="btn-prev-page" type="button" class="ctrl-btn" title="Previous page (Left / Channel Down)" aria-label="Previous page">&#8249;</button>
+            <span id="page-indicator" class="page-indicator" aria-live="polite">1 / 1</span>
+            <button id="btn-next-page" type="button" class="ctrl-btn" title="Next page (Right / Channel Up)" aria-label="Next page">&#8250;</button>
+            <button id="btn-pause" type="button" class="ctrl-btn" title="Pause or resume auto-cycle (P)" aria-pressed="false">Pause</button>
+            <button id="btn-refresh" type="button" class="ctrl-btn" title="Refresh now (R)">Refresh</button>
+            <button id="btn-theme" type="button" class="ctrl-btn" title="Switch theme (T)">OLED</button>
+            <button id="btn-fullscreen" type="button" class="ctrl-btn" title="Toggle fullscreen (F)">Full</button>
+            <button id="btn-settings" type="button" class="ctrl-btn" title="Kiosk settings (S)">Settings</button>
+          </nav>
+        </div>
+
+        <div class="cycle-progress-track" aria-hidden="true">
+          <div id="cycle-progress-bar" class="cycle-progress-bar"></div>
+        </div>
+      </header>
+
+      <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden>
+        <strong id="banner-heading" class="banner-heading"></strong>
+        <span id="banner-detail" class="banner-detail"></span>
+      </div>
+
+      <main id="main" class="kiosk-main" tabindex="-1">
+        <section id="dashboard-grid" class="dashboard-grid" aria-label="Dashboard widgets"></section>
+      </main>
+
+      <footer class="kiosk-footer" role="contentinfo">
+        <div id="page-dots" class="page-dots" role="tablist" aria-label="Dashboard pages"></div>
+        <p id="footer-status" class="footer-status"></p>
+        <p class="footer-hints">
+          <kbd>&#8592;</kbd><kbd>&#8594;</kbd> Pages &middot;
+          <kbd>&#8593;</kbd><kbd>&#8595;</kbd><kbd>Enter</kbd> Focus &middot;
+          <kbd>P</kbd> Pause &middot;
+          <kbd>R</kbd> Refresh &middot;
+          <kbd>T</kbd> Theme &middot;
+          <kbd>F</kbd> Fullscreen &middot;
+          <kbd>S</kbd> Settings
+        </p>
+      </footer>
+    </div>
+  </div>
+
+  <div id="settings-backdrop" class="settings-backdrop" hidden>
+    <section id="settings-dialog" class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-header">
+        <h2 id="settings-title">Kiosk Display Settings</h2>
+        <button id="btn-settings-close" type="button" class="ctrl-btn" aria-label="Close settings">Close</button>
+      </div>
+
+      <form id="settings-form" class="settings-form" novalidate>
+        <fieldset class="settings-group">
+          <legend>Data Source</legend>
+          <label class="field">
+            <span class="field-label">Miradita Endpoint URL (e-ink snapshot, dashboard JSON, or worker systems)</span>
+            <input id="input-endpoint" name="endpointUrl" type="url" placeholder="https://example.invalid/v1/eink-snapshot" autocomplete="off" spellcheck="false">
+            <span class="field-hint">HTTPS required for remote hosts; HTTP allowed for localhost, .local, or private LAN. Leave empty for Demo Mode.</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Session Bearer Token (memory only — never saved to localStorage)</span>
+            <input id="input-token" name="sessionToken" type="password" placeholder="Optional ephemeral bearer token" autocomplete="off">
+          </label>
+          <p id="settings-error" class="form-error" role="alert" hidden></p>
+        </fieldset>
+
+        <fieldset class="settings-group settings-grid-2">
+          <legend>Display &amp; Paging</legend>
+          <label class="field">
+            <span class="field-label">Theme</span>
+            <select id="input-theme" name="theme">
+              <option value="oled">OLED Pure Black</option>
+              <option value="dark">Dark Slate</option>
+              <option value="light">Light Paper</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Poll Interval (seconds)</span>
+            <input id="input-poll" name="pollIntervalSeconds" type="number" min="5" max="3600" step="5">
+          </label>
+          <label class="field field--checkbox">
+            <input id="input-autocycle" name="autoCycle" type="checkbox">
+            <span class="field-label">Auto-cycle pages</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Page Cycle Interval (seconds)</span>
+            <input id="input-cycle" name="pageCycleIntervalSeconds" type="number" min="5" max="3600" step="1">
+          </label>
+        </fieldset>
+
+        <fieldset class="settings-group settings-grid-2">
+          <legend>OLED Protection &amp; Night Dim</legend>
+          <label class="field field--checkbox">
+            <input id="input-shift-enabled" name="pixelShiftEnabled" type="checkbox">
+            <span class="field-label">Enable OLED burn-in pixel shift</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Max Pixel Shift (0–24 px)</span>
+            <input id="input-shift-px" name="pixelShiftMaxOffsetPx" type="number" min="0" max="24" step="1">
+          </label>
+          <label class="field field--checkbox">
+            <input id="input-dim-enabled" name="dimEnabled" type="checkbox">
+            <span class="field-label">Enable scheduled night dim</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Dimmed Opacity (0.15–1.0)</span>
+            <input id="input-dim-opacity" name="dimmedOpacity" type="number" min="0.15" max="1" step="0.05">
+          </label>
+          <label class="field">
+            <span class="field-label">Dim Start (HH:MM)</span>
+            <input id="input-dim-start" name="dimStart" type="time" value="23:00">
+          </label>
+          <label class="field">
+            <span class="field-label">Dim End (HH:MM)</span>
+            <input id="input-dim-end" name="dimEnd" type="time" value="06:00">
+          </label>
+        </fieldset>
+
+        <div class="settings-actions">
+          <button type="submit" class="action-btn action-btn--primary">Save &amp; Apply</button>
+          <button id="btn-demo-mode" type="button" class="action-btn">Switch to Demo Mode</button>
+          <button id="btn-clear-cache" type="button" class="action-btn">Clear Offline Cache</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script type="module" src="./src/app.mjs"></script>
+</body>
+</html>
