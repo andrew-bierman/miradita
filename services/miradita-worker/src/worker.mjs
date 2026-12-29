@@ -102,6 +102,25 @@ function systems(now, scenario) {
       info: { cpu: s.cpu, mp: s.mp, dp: s.dp, bb: s.b[0] + s.b[1], u: 345600, v: 'synthetic-contract-1', la: s.la } };
   });
 }
+const round1 = value => Math.round(value * 10) / 10;
+function einkSnapshot(now, scenario) {
+  const stale = scenario === 'stale';
+  const time = Math.floor(now / 60) * 60 - (stale ? 900 : 0);
+  const hosts = scenario === 'empty' ? [] : hostIDs.map((id, index) => {
+    const s = stats(index, time);
+    return {
+      id,
+      name: `DEMO ${index ? 'Workstation' : 'Server'}`,
+      status: 'up',
+      cpu: round1(s.cpu),
+      mem: round1(s.mp),
+      disk: round1(s.dp),
+      temp: round1(s.t.synthetic_cpu),
+      updated: stamp(time)
+    };
+  });
+  return { v: 1, provenance: 'synthetic', synthetic: true, scenario, ts: stamp(time), stale, hosts };
+}
 const page = (items, pageNumber, perPage) => ({ page: pageNumber, perPage, totalPages: Math.ceil(items.length / perPage), totalItems: items.length, items: items.slice((pageNumber - 1) * perPage, pageNumber * perPage), synthetic: true });
 function board() {
   return [{ name: 'Synthetic systems', groups: [], services: [
@@ -148,13 +167,17 @@ export function createWorker(clock = () => Date.now()) {
       }
       if (request.method !== 'GET') return failure(405, 'Read-only synthetic capability.');
       // Operational sources support explicit Basic or bearer access; direct Beszel remains token-only.
-      const operational = ['/api/services', '/api/services/proxy', '/synthetic/deployment'].includes(url.pathname);
+      const operational = ['/api/services', '/api/services/proxy', '/synthetic/deployment', '/v1/eink-snapshot'].includes(url.pathname);
       const accepted = await authorized(request, env.SESSION_SIGNING_KEY, now)
         || (operational && await operationalBasicAuthorized(request, env));
       if (scenario === 'auth-required' || !accepted) return failure(401, 'Source credentials or session are invalid.');
       if (url.pathname === '/api/services' && !url.search) return json(board());
       if (url.pathname === '/synthetic/deployment' && !url.search) return json(deployment(url.origin));
       if (url.pathname === '/api/health' && !url.search) return json({ code: 200, message: provenance, data: {} });
+      if (url.pathname === '/v1/eink-snapshot') {
+        if (url.search) return failure(400, 'Unexpected query.');
+        return json(einkSnapshot(now, scenario));
+      }
       if (url.pathname === '/api/services/proxy') {
         if (!query(url, ['group', 'service', 'index', 'endpoint']) || url.searchParams.get('group') !== 'Synthetic systems' || url.searchParams.get('index') !== '0') return failure(400, 'Unknown widget binding.');
         const service = url.searchParams.get('service');
