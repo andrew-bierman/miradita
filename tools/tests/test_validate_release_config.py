@@ -50,6 +50,44 @@ class ValidateReleaseConfigTests(unittest.TestCase):
     def test_repo_passes_validation(self) -> None:
         self.assertEqual(validator.validate_all(ROOT), [])
 
+    def test_malformed_asc_submit_shapes_caught_without_tracebacks(self) -> None:
+        cases = [
+            ([1, 2], "expected a JSON object"),
+            ("not-an-object", "expected a JSON object"),
+            (42, "expected a JSON object"),
+            ({"platforms": "ios"}, "'platforms' must be an object"),
+            ({"platforms": ["ios", "macos", "tvos"]}, "'platforms' must be an object"),
+            ({"platforms": None}, "missing platforms"),
+            ({"platforms": {"ios": {}, "macos": {}, "tvos": {}}}, "missing bundle_id"),
+            ({"bundle_id": 123, "platforms": {"ios": {}, "macos": {}, "tvos": {}}}, "missing bundle_id"),
+            ({"bundle_id": "  ", "platforms": {"ios": {}, "macos": {}, "tvos": {}}}, "missing bundle_id"),
+            (
+                {"bundle_id": "com.example.app", "metadata_doc": 123, "platforms": {"ios": {}, "macos": {}, "tvos": {}}},
+                "metadata_doc must be a non-empty string",
+            ),
+            (
+                {"bundle_id": "com.example.app", "platforms": {"ios": "yes", "macos": {}, "tvos": {}}},
+                "platform 'ios' must be an object",
+            ),
+        ]
+        for payload, expected in cases:
+            with self.subTest(payload=payload):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    (root / ".github").mkdir()
+                    (root / ".github/asc-submit.json").write_text(json.dumps(payload), encoding="utf-8")
+                    problems = validator.validate_asc_submit(root)
+                    self.assertTrue(any(expected in p for p in problems), problems)
+
+    def test_png_info_rejects_wrong_ihdr_length(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.png"
+            path.write_bytes(
+                b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 99) + b"IHDR" + struct.pack(">IIBBBBB", 10, 10, 8, 2, 0, 0, 0)
+            )
+            with self.assertRaises(ValueError):
+                validator.png_info(path)
+
     def test_bundle_id_mismatch_and_missing_doc_caught(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

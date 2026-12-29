@@ -119,10 +119,16 @@ private struct SignedOutProvider: DashboardProvider {
         phase = .loading
         do {
             let loaded = try await archive.history(of: hostID, range: range)
-            guard current == sequence, !Task.isCancelled else { return }
+            guard current == sequence, !Task.isCancelled else {
+                if current == sequence, phase == .loading { phase = .ready }
+                return
+            }
             samples = loaded; shown = range; phase = .ready
         } catch {
-            guard current == sequence, !Task.isCancelled else { return }
+            guard current == sequence, !Task.isCancelled, !(error is CancellationError) else {
+                if current == sequence, phase == .loading { phase = .ready }
+                return
+            }
             phase = .failed((error as? DashboardError)?.localizedDescription ?? String(localized: "This range could not be loaded."))
         }
     }

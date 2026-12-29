@@ -238,6 +238,29 @@ final class HostHistoryRangeTests: XCTestCase {
         XCTAssertEqual(loader.phase, .ready)
         XCTAssertEqual(loader.shown, .hour)
     }
+    @MainActor func testCancellationResetsLoadingPhaseWithoutError() async {
+        let archive = GatedArchive(), loader = HostHistoryLoader()
+        let first = Task { await loader.load(.day, of: "host1", from: archive) }
+        while !(await archive.isWaiting(for: .day)) { await Task.yield() }
+        XCTAssertEqual(loader.phase, .loading)
+        first.cancel()
+        await archive.answer(.day); await first.value
+        XCTAssertEqual(loader.phase, .ready)
+        XCTAssertEqual(loader.shown, .hour)
+        XCTAssertTrue(loader.samples.isEmpty)
+
+        // Cancelling a superseded load must not clear the newer load's loading phase.
+        let superseded = Task { await loader.load(.day, of: "host1", from: archive) }
+        while !(await archive.isWaiting(for: .day)) { await Task.yield() }
+        let current = Task { await loader.load(.week, of: "host1", from: archive) }
+        while !(await archive.isWaiting(for: .week)) { await Task.yield() }
+        superseded.cancel()
+        await archive.answer(.day); await superseded.value
+        XCTAssertEqual(loader.phase, .loading)
+        await archive.answer(.week); await current.value
+        XCTAssertEqual(loader.phase, .ready)
+        XCTAssertEqual(loader.shown, .week)
+    }
     func testEveryStatusHasItsOwnWordAndSymbol() {
         XCTAssertEqual(HostState("paused"), .paused)
         XCTAssertEqual(HostState("something new"), .unknown)

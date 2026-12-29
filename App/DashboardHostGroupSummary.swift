@@ -21,8 +21,7 @@ struct DashboardHostGroupSummary: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .dashboardGlassSurface(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
     private func summary(limit: Int, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 10) {

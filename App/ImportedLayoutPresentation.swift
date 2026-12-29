@@ -10,7 +10,7 @@ struct ImportedLayoutPresentation: View {
             Text("Your native customization is saved. Review a source import in Settings to rebind or remove this card.")
                 .font(.caption).foregroundStyle(.secondary)
         }.frame(maxWidth: .infinity, alignment: .leading).padding()
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .dashboardGlassSurface(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("missing-source-\(card.id)")
     }

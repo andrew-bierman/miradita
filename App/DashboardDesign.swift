@@ -56,19 +56,7 @@ struct DashboardCardSurfaceModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         #if os(tvOS)
         content
-            .background(.regularMaterial, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: colorScheme == .dark
-                            ? [Color.white.opacity(0.20), Color.white.opacity(0.05)]
-                            : [Color.black.opacity(0.10), Color.black.opacity(0.03)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-            }
+            .dashboardGlassSurface(in: shape, includeLegacyRim: true, darkRim: colorScheme == .dark)
         #elseif os(macOS)
         content
             .background(Color(nsColor: .controlBackgroundColor), in: shape)
