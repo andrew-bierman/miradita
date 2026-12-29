@@ -20,7 +20,7 @@ final class ViewEditModeBoundaryTests: XCTestCase {
     }
 
     func testIdleAndEditChromeNeverExposeRefreshDisconnectPrivacySetupOrSourceCopy() {
-        let requiredTitles = ["Refresh", "Disconnect", "Privacy policy", "Setup instructions", "Sources configured"]
+        let requiredTitles = ["Refresh", "Disconnect", "Privacy policy", "Setup instructions", "Sources", "Sources configured"]
         let titles = DashboardSettingsOwnedControl.allCases.map(\.title)
         XCTAssertEqual(Set(titles), Set(requiredTitles))
 
