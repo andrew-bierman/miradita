@@ -55,8 +55,22 @@ struct DashboardCardSurfaceModifier: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         #if os(tvOS)
+        // tvOS cards rely on .regularMaterial + .dashboardCardStyle() rather than .glassEffect,
+        // which alters tvOS focus routing and accessibility frames inside card buttons.
         content
-            .dashboardGlassSurface(in: shape, includeLegacyRim: true, darkRim: colorScheme == .dark)
+            .background(.regularMaterial, in: shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [Color.white.opacity(0.20), Color.white.opacity(0.05)]
+                            : [Color.black.opacity(0.10), Color.black.opacity(0.03)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+            }
         #elseif os(macOS)
         content
             .background(Color(nsColor: .controlBackgroundColor), in: shape)
