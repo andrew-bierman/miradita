@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.Miradita" parent="android:Theme.Material.NoActionBar" />
+</resources>
