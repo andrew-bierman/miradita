@@ -60,6 +60,9 @@ struct HostMetricsDetail: View {
     @State private var range = HostHistoryRange.hour
     @State private var retries = 0
     @State private var loader = HostHistoryLoader()
+    #if !os(tvOS)
+    @State private var scrubbedDate: Date?
+    #endif
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -86,6 +89,9 @@ struct HostMetricsDetail: View {
                     Text("Detailed sample: \(MetricFormatting.timestamp(date, includeDate: true, locale: locale))").font(.caption).foregroundStyle(.secondary)
                 } else { Text("Detailed sample time unavailable").font(.caption).foregroundStyle(.secondary) }
                 if host.historyUnavailable, loader.shown == .hour { HistoryUnavailableNotice(hasSamples: !host.history.isEmpty) }
+                #if !os(tvOS)
+                liveKPIStrip
+                #endif
                 history
                 if sections.isEmpty { Text("Detailed sections are hidden. Choose visible metrics in Settings → Visible computer metrics.").foregroundStyle(.secondary) }
                 #if os(tvOS)
@@ -124,7 +130,78 @@ struct HostMetricsDetail: View {
         .onChange(of: series.map(\.id)) { _, ids in
             if !ids.contains(selectedSeries) { selectedSeries = ids.first ?? "cpu" }
         }
+        #if !os(tvOS)
+        .onChange(of: selectedSeries) { _, _ in scrubbedDate = nil }
+        .onChange(of: range) { _, _ in scrubbedDate = nil }
+        #endif
     }
+
+    #if !os(tvOS)
+    private var liveKPIStrip: some View {
+        let minTileWidth: CGFloat = typeSize.isAccessibilitySize ? 220 : 148
+        let columns = [GridItem(.adaptive(minimum: minTileWidth, maximum: 280), spacing: 12)]
+        return DashboardGlassContainer(spacing: 12) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                kpiTile(
+                    title: String(localized: "CPU", locale: locale),
+                    systemImage: "cpu",
+                    valueText: MetricFormatting.percent(host.cpu, locale: locale),
+                    percent: host.cpu
+                )
+                kpiTile(
+                    title: String(localized: "Memory", locale: locale),
+                    systemImage: "memorychip",
+                    valueText: MetricFormatting.percent(host.memory, locale: locale),
+                    percent: host.memory
+                )
+                kpiTile(
+                    title: String(localized: "Disk", locale: locale),
+                    systemImage: "internaldrive",
+                    valueText: MetricFormatting.percent(host.disk, locale: locale),
+                    percent: host.disk
+                )
+                kpiTile(
+                    title: String(localized: "Network", locale: locale),
+                    systemImage: "network",
+                    valueText: MetricFormatting.network(host.bytesPerSecond, locale: locale),
+                    percent: nil
+                )
+            }
+        }
+        .accessibilityIdentifier("detail-kpi-strip")
+    }
+
+    private func kpiTile(
+        title: String,
+        systemImage: String,
+        valueText: String,
+        percent: Double?
+    ) -> some View {
+        let accent = percent.map { DashboardDesign.utilizationColor(for: $0) }
+        return VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(valueText)
+                .font(.title3.weight(.semibold).monospacedDigit())
+                .foregroundStyle(accent ?? .primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if percent != nil {
+                MetricUtilizationBar(percent: percent, height: 4)
+                    .equatable()
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dashboardGlassSurface(
+            in: RoundedRectangle(cornerRadius: DashboardDesign.cardCornerRadius, style: .continuous),
+            tint: accent
+        )
+        .accessibilityElement(children: .combine)
+    }
+    #endif
     private func metricSectionCard(_ section: HostMetricSection) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(section.localizedTitle(locale: locale), systemImage: section.systemImage)
@@ -208,19 +285,52 @@ struct HostMetricsDetail: View {
             if points.isEmpty {
                 ContentUnavailableView("No reported history", systemImage: "chart.xyaxis.line", description: Text("The agent has not reported \(metric.title) in the loaded samples."))
                     .accessibilityIdentifier("detail-chart-empty")
-            } else {
-                if let peak = MetricSeries.peak(of: points) {
-                    Text("Peak \(number(peak.value, unit: metric.unit)) at \(peakTime(peak.date))")
-                        .font(.headline).accessibilityIdentifier("detail-chart-peak")
+            } else if let summary = MetricSeries.summary(of: points) {
+                #if !os(tvOS)
+                let scrubbedPoint = scrubbedDate.flatMap { MetricSeries.nearest(to: $0, in: points) }
+                #endif
+                Text("Peak \(number(summary.peak.value, unit: metric.unit)) at \(peakTime(summary.peak.date))")
+                    .font(.headline).accessibilityIdentifier("detail-chart-peak")
+                #if !os(tvOS)
+                if let scrubbedPoint {
+                    HStack(spacing: 8) {
+                        Image(systemName: "scope")
+                            .imageScale(.small)
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                        Text("\(number(scrubbedPoint.value, unit: metric.unit)) · \(peakTime(scrubbedPoint.date))")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                        Spacer(minLength: 4)
+                        Text("Avg \(number(summary.average, unit: metric.unit))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .dashboardGlassSurface(in: Capsule(), tint: .accentColor)
+                    .accessibilityIdentifier("detail-chart-scrubbed")
                 }
-                Chart(points) { point in
-                    AreaMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
-                        .interpolationMethod(.catmullRom)
-                        .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.24), Color.accentColor.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                    LineMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
-                        .interpolationMethod(.catmullRom)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(.tint)
+                #endif
+                let chart = Chart {
+                    ForEach(points) { point in
+                        AreaMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
+                            .interpolationMethod(.catmullRom)
+                            .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.24), Color.accentColor.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                        LineMark(x: .value("Time", point.date), y: .value(metric.unit, point.value), series: .value("Continuous samples", point.segment))
+                            .interpolationMethod(.catmullRom)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(.tint)
+                    }
+                    #if !os(tvOS)
+                    if let scrubbedPoint {
+                        RuleMark(x: .value("Selected", scrubbedPoint.date))
+                            .foregroundStyle(Color.secondary.opacity(0.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        PointMark(x: .value("Selected", scrubbedPoint.date), y: .value(metric.unit, scrubbedPoint.value))
+                            .symbolSize(64)
+                            .foregroundStyle(.tint)
+                    }
+                    #endif
                 }
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 5)) {
@@ -230,20 +340,21 @@ struct HostMetricsDetail: View {
                     }
                 }
                 .chartYAxisLabel(metric.unit)
-                .chartYScale(domain: chartDomain(metric, points: points))
+                .chartYScale(domain: chartDomain(metric, summary: summary))
                 .chartLegend(.hidden)
                 .frame(height: 280)
                 .opacity(loader.phase == .loading ? 0.4 : 1)
                 .overlay { if loader.phase == .loading { ProgressView() } }
-                .accessibilityLabel("\(metric.title) history in \(metric.unit), \(points.count) reported samples")
-                if let last = points.last {
-                    Text("Latest reported: \(number(last.value, unit: metric.unit)) at \(MetricFormatting.timestamp(last.date, includeDate: true, locale: locale))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if let minimum = points.map(\.value).min(), let maximum = points.map(\.value).max() {
-                    Text("Reported range: \(number(minimum, unit: metric.unit)) to \(number(maximum, unit: metric.unit)), across \(points.count) samples.")
-                        .font(.callout).accessibilityIdentifier("detail-chart-summary")
-                }
+                .accessibilityLabel("\(metric.title) history in \(metric.unit), \(summary.count) reported samples")
+                #if !os(tvOS)
+                chart.chartXSelection(value: $scrubbedDate)
+                #else
+                chart
+                #endif
+                Text("Latest reported: \(number(summary.latest.value, unit: metric.unit)) at \(MetricFormatting.timestamp(summary.latest.date, includeDate: true, locale: locale))")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Reported range: \(number(summary.minimum, unit: metric.unit)) to \(number(summary.maximum, unit: metric.unit)), across \(summary.count) samples.")
+                    .font(.callout).accessibilityIdentifier("detail-chart-summary")
                 Text(!loader.shown.isAveraged ? "Gaps mean the value was not reported. History covers the latest loaded one-minute samples."
                      : "Gaps mean the value was not reported. Each point is an average that Beszel keeps for older samples.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -541,10 +652,10 @@ struct HostMetricsDetail: View {
             }
         }
     }
-    private func chartDomain(_ metric: Series, points: [MetricSeriesPoint]) -> ClosedRange<Double> {
+    private func chartDomain(_ metric: Series, summary: MetricSeriesSummary) -> ClosedRange<Double> {
         if metric.unit == "%", metric.boundedPercentage { return 0...100 }
-        let minimum = min(0, points.map(\.value).min() ?? 0)
-        let maximum = max(1, points.map(\.value).max() ?? 1)
+        let minimum = min(0, summary.minimum)
+        let maximum = max(1, summary.maximum)
         let padded = maximum + max(abs(minimum), maximum) * 0.1
         return minimum...(padded.isFinite ? padded : maximum)
     }

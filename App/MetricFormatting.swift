@@ -7,11 +7,43 @@ enum MetricFormatting {
         case number, percent, gibibytes, mebibytesPerSecond, celsius, watts
     }
 
+    private final class UptimeFormatterCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var formatters: [String: DateComponentsFormatter] = [:]
+        private let limit = 16
+
+        func format(_ seconds: Double, locale: Locale) -> String? {
+            let key = locale.identifier
+            lock.lock()
+            defer { lock.unlock() }
+            let formatter: DateComponentsFormatter
+            if let cached = formatters[key] {
+                formatter = cached
+            } else {
+                if formatters.count >= limit {
+                    formatters.removeAll(keepingCapacity: true)
+                }
+                let created = DateComponentsFormatter()
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.locale = locale
+                created.calendar = calendar
+                created.allowedUnits = [.day, .hour]
+                created.unitsStyle = .full
+                created.maximumUnitCount = 2
+                formatters[key] = created
+                formatter = created
+            }
+            return formatter.string(from: seconds)
+        }
+    }
+
+    private static let uptimeCache = UptimeFormatterCache()
+
     static func value(_ value: Double?, unit: Unit, locale: Locale = .autoupdatingCurrent) -> String {
         guard let value, value.isFinite else { return String(localized: "Not reported", locale: locale) }
-        let number = value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
         switch unit {
-        case .number: return number
+        case .number:
+            return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
         case .percent:
             return (value / 100).formatted(.percent.precision(.fractionLength(0...2)).locale(locale))
         case .gibibytes:
@@ -41,14 +73,7 @@ enum MetricFormatting {
         guard let seconds, seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else {
             return String(localized: "Not reported", locale: locale)
         }
-        let formatter = DateComponentsFormatter()
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = locale
-        formatter.calendar = calendar
-        formatter.allowedUnits = [.day, .hour]
-        formatter.unitsStyle = .full
-        formatter.maximumUnitCount = 2
-        return formatter.string(from: seconds) ?? String(localized: "Not reported", locale: locale)
+        return uptimeCache.format(seconds, locale: locale) ?? String(localized: "Not reported", locale: locale)
     }
 
     static func timestamp(_ date: Date, includeDate: Bool = false, locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent) -> String {
