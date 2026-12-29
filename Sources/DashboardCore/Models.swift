@@ -26,6 +26,28 @@ public struct HostSnapshot: Identifiable, Sendable {
         return now.timeIntervalSince(sampledAt) > 180
     }
 }
+public extension HostSnapshot {
+    /// True when every word of the query is found in the computer's name or starts its state, such as "paused".
+    /// Ignores case, accents and extra spaces. An empty query matches every computer.
+    func matches(searchQuery: String, locale: Locale = .current) -> Bool {
+        let words = Self.searchText(searchQuery).split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let name = Self.searchText(self.name)
+        // Only the start of the state counts, so "p" does not find every computer that is Up.
+        let state = Self.searchText(self.state.title(locale: locale))
+        return words.allSatisfy { name.contains($0) || state.hasPrefix($0) }
+    }
+    /// Folds without a locale: Turkish casing rules would otherwise stop "mini" from finding "MINI".
+    private static func searchText(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+}
+public extension Sequence where Element == HostSnapshot {
+    /// The computers to list, still in hub order. `needsAttentionOnly` keeps those the hub does not report as up.
+    func filtered(searchQuery: String, needsAttentionOnly: Bool = false, locale: Locale = .current) -> [HostSnapshot] {
+        filter { (!needsAttentionOnly || $0.state != .up) && $0.matches(searchQuery: searchQuery, locale: locale) }
+    }
+}
 /// What the hub says about a computer. Each state has its own word and symbol, so color is never the only sign.
 public enum HostState: String, CaseIterable, Sendable {
     case up, down, paused, pending, unknown
