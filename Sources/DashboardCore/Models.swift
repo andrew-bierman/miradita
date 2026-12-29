@@ -232,18 +232,38 @@ struct StatsRecord: Decodable {
     let stats: BeszelStats
 }
 public enum PBDate {
+    private static let fractionalFormatterKey = "DashboardCore.PBDate.fractional"
+    private static let wholeSecondFormatterKey = "DashboardCore.PBDate.wholeSecond"
+
+    private static func threadFormatter(key: String, options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
+        if let existing = Thread.current.threadDictionary[key] as? ISO8601DateFormatter {
+            return existing
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = options
+        Thread.current.threadDictionary[key] = formatter
+        return formatter
+    }
+
     public static func parse(_ string: String) -> Date? {
         let normalized = string.replacingOccurrences(of: " ", with: "T")
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: normalized) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: normalized)
+        if let date = threadFormatter(
+            key: fractionalFormatterKey,
+            options: [.withInternetDateTime, .withFractionalSeconds]
+        ).date(from: normalized) {
+            return date
+        }
+        return threadFormatter(
+            key: wholeSecondFormatterKey,
+            options: [.withInternetDateTime]
+        ).date(from: normalized)
     }
+
     /// The format PocketBase stores, so dates in a filter compare as text.
     static func string(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date).replacingOccurrences(of: "T", with: " ")
+        threadFormatter(
+            key: fractionalFormatterKey,
+            options: [.withInternetDateTime, .withFractionalSeconds]
+        ).string(from: date).replacingOccurrences(of: "T", with: " ")
     }
 }

@@ -2,10 +2,21 @@ import Foundation
 
 /// Presentation of sanitized observations, never inferred agent execution.
 public enum AgentActivitySnapshots {
+    private static let isoFormatterKey = "DashboardCore.AgentActivitySnapshots.isoFormatter"
+
+    private static func threadFormatter() -> ISO8601DateFormatter {
+        if let existing = Thread.current.threadDictionary[isoFormatterKey] as? ISO8601DateFormatter {
+            return existing
+        }
+        let formatter = ISO8601DateFormatter()
+        Thread.current.threadDictionary[isoFormatterKey] = formatter
+        return formatter
+    }
+
     public static func project(_ feed: AgentActivityFeed, source: OperationalSource, now: Date) -> WidgetSnapshot {
         let coverage = feed.summary?.coverage == .complete ? "Complete coverage" : "Partial coverage"
         let identity = "\(feed.host) · \(feed.provider.rawValue)"
-        let formatter = ISO8601DateFormatter()
+        let formatter = threadFormatter()
         var items = feed.sessions.map { session in
             StatusItem(id: session.id, title: session.id,
                 detail: "\(identity) · Last observed \(formatter.string(from: session.observedAt))",
