@@ -1037,6 +1037,12 @@ private struct MobileComputersSplitView: View {
     @Environment(\.locale) private var locale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedHostID: String?
+    @State private var searchText = ""
+    @State private var needsAttentionOnly = false
+
+    private var visibleHosts: [HostSnapshot] {
+        store.hosts.filtered(searchQuery: searchText, needsAttentionOnly: needsAttentionOnly, locale: locale)
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -1049,7 +1055,7 @@ private struct MobileComputersSplitView: View {
                     )
                 } else {
                     List(selection: $selectedHostID) {
-                        ForEach(store.hosts) { host in
+                        ForEach(visibleHosts) { host in
                             HStack(spacing: 12) {
                                 DashboardIconBadge(
                                     systemImage: host.name.contains("Mini") ? "macmini" : "desktopcomputer",
@@ -1069,10 +1075,21 @@ private struct MobileComputersSplitView: View {
                                 )
                             }
                             .padding(.vertical, 2)
+                            .accessibilityIdentifier("computer-\(host.id)")
                             .tag(host.id)
                         }
                     }
                     .refreshable { await refresh() }
+                    // An overlay keeps the list, its search field and pull to refresh in place when nothing matches.
+                    .overlay {
+                        if visibleHosts.isEmpty { noMatches }
+                    }
+                    .searchable(text: $searchText, prompt: Text("Search computers"))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) { filterMenu }
+                    }
                 }
             }
             .navigationTitle("Computers")
@@ -1088,7 +1105,11 @@ private struct MobileComputersSplitView: View {
             }
         }
         .onAppear { selectFirstHostIfNeeded() }
+        // Watches which computers exist, not their states: a computer that recovers while its
+        // history is open leaves the filtered list without closing that history.
         .onChange(of: store.hosts.map(\.id)) { _, _ in selectFirstHostIfNeeded() }
+        .onChange(of: searchText) { _, _ in selectFirstHostIfNeeded() }
+        .onChange(of: needsAttentionOnly) { _, _ in selectFirstHostIfNeeded() }
         .onChange(of: horizontalSizeClass) { _, sizeClass in
             // A regular-only selection must not strand compact iPhone on the detail column;
             // refill it when expanding so regular width never opens to an empty detail.
@@ -1100,10 +1121,34 @@ private struct MobileComputersSplitView: View {
         }
     }
 
+    private var filterMenu: some View {
+        Menu {
+            Picker("Filter computers", selection: $needsAttentionOnly) {
+                Label("All computers", systemImage: "desktopcomputer").tag(false)
+                Label("Needs attention", systemImage: "exclamationmark.triangle").tag(true)
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label("Filter computers", systemImage: needsAttentionOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .accessibilityValue(needsAttentionOnly ? Text("Needs attention") : Text("All computers"))
+        .accessibilityIdentifier("computers-filter")
+    }
+
+    @ViewBuilder private var noMatches: some View {
+        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // "Last reported" stays true while the hub is unreachable.
+            ContentUnavailableView("No matching computers", systemImage: "desktopcomputer", description: Text("Every computer last reported Up."))
+        } else {
+            ContentUnavailableView.search(text: searchText)
+        }
+    }
+
     private func selectFirstHostIfNeeded() {
-        if let current = selectedHostID, store.hosts.contains(where: { $0.id == current }) { return }
+        let visible = visibleHosts
+        if let current = selectedHostID, visible.contains(where: { $0.id == current }) { return }
         // Compact width must never keep a vanished host selected: that strands the detail column on a placeholder.
-        selectedHostID = horizontalSizeClass == .compact ? nil : store.hosts.first?.id
+        selectedHostID = horizontalSizeClass == .compact ? nil : visible.first?.id
     }
 }
 #endif
