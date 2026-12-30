@@ -1,4 +1,4 @@
-"""Text guard for native SwiftUI navigation and scrolling chrome."""
+"""Text guards for native SwiftUI chrome and for type names shared by single-module app targets."""
 from pathlib import Path
 import re
 import unittest
@@ -35,6 +35,22 @@ RULES = {
     ),
 }
 
+# Swift sources that project.yml compiles into one module per app target. SwiftPM builds
+# DashboardCore as its own module, so `swift test` cannot see a name declared on both sides.
+APP_MODULES = {
+    "Miradita, MiraditaMobile, MiraditaMac": ("App", "Sources/DashboardCore"),
+    "MiraditaWatch": ("WatchApp", "Sources/DashboardCore", "App/MetricFormatting.swift"),
+    "MiraditaVision": ("VisionApp", "Sources/DashboardCore", "App/DashboardDesign.swift",
+                       "App/HostMetricsDetail.swift", "App/MetricFormatting.swift"),
+}
+
+# File-scope declarations start at column 0 here; nested ones are indented.
+TYPE_DECLARATION = re.compile(
+    r"^(?P<modifiers>(?:@?\w+(?:\([^()\n]*\))?[ \t]+)*)"
+    r"(?:struct|class|enum|actor|protocol|typealias)[ \t]+(?P<name>\w+)", re.M)
+# File-private names cannot clash across files, and `import struct Module.Name` declares nothing.
+IGNORED_MODIFIERS = {"private", "fileprivate", "import"}
+
 TOKEN = re.compile(r'"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*', re.S)
 BLOCK_EDGE = re.compile(r"/\*|\*/")
 
@@ -69,6 +85,20 @@ def violations(rule, path, source):
             for match in pattern.finditer(code)]
 
 
+def duplicate_types(sources):
+    """Report type names declared at file scope in more than one of `sources` ({path: text})."""
+    declared = {}
+    for path, source in sources.items():
+        code = strip_comments(source)
+        for match in TYPE_DECLARATION.finditer(code):
+            if IGNORED_MODIFIERS.isdisjoint(match["modifiers"].split()):
+                line = code.count("\n", 0, match.start()) + 1
+                # One file may declare a name once per `#if` branch.
+                declared.setdefault(match["name"], {}).setdefault(path, line)
+    return [f"{name}: " + ", ".join(f"{path}:{line}" for path, line in places.items())
+            for name, places in sorted(declared.items()) if len(places) > 1]
+
+
 class NativeSwiftUISourceTests(unittest.TestCase):
     def test_sources_use_native_chrome(self):
         for directory in SOURCE_DIRS:
@@ -80,6 +110,38 @@ class NativeSwiftUISourceTests(unittest.TestCase):
                     found = [item for path, source in sources.items() for item in violations(rule, path, source)]
                     if found:
                         self.fail("\n" + "\n".join(found))
+
+
+class AppModuleTests(unittest.TestCase):
+    def test_app_targets_declare_each_type_once(self):
+        for targets, paths in APP_MODULES.items():
+            with self.subTest(targets=targets):
+                sources = {}
+                for path in paths:
+                    location = ROOT / path
+                    files = [location] if location.is_file() else sorted(location.rglob("*.swift"))
+                    self.assertTrue(files, f"no Swift sources found in {path}")
+                    for file in files:
+                        sources[file.relative_to(ROOT).as_posix()] = file.read_text(encoding="utf-8")
+                found = duplicate_types(sources)
+                if found:
+                    self.fail("\ntypes declared twice in one app module; rename or delete one:\n" + "\n".join(found))
+
+
+class ProjectReferenceTests(unittest.TestCase):
+    def test_every_app_source_is_in_the_committed_project(self):
+        # App targets build from Miradita.xcodeproj, so a file it lacks passes `swift test` and
+        # breaks (or silently drops out of) the app. Regenerate with `xcodegen generate`.
+        project = (ROOT / "Miradita.xcodeproj/project.pbxproj").read_text()
+        directories = ("App", "WatchApp", "VisionApp", "Sources/DashboardCore",
+                       "UITests", "MacUITests", "MobileUITests", "WatchUITests")
+        excluded = set(re.findall(r'"([^"*]+\.swift)"', " ".join(
+            re.findall(r"excludes: \[(.*)\]", (ROOT / "project.yml").read_text()))))
+        missing = [str(path.relative_to(ROOT))
+                   for directory in directories
+                   for path in sorted((ROOT / directory).rglob("*.swift"))
+                   if path.name not in excluded and f"/* {path.name} */" not in project]
+        self.assertEqual(missing, [])
 
 
 class CheckerTests(unittest.TestCase):
@@ -136,6 +198,42 @@ class CheckerTests(unittest.TestCase):
             'Text("NavigationView")',
             '"""\nNavigationView\n"""',
         ])
+
+    def test_duplicate_types_are_detected(self):
+        core = "import SwiftUI\n\npublic struct Card<S: Shape>: View {}\n"
+        for declaration in [
+            "struct Card: View {}",
+            "struct Card<Content: View>: View {}",
+            "@MainActor @Observable final class Card {}",
+            "@available(iOS 17, *) public enum Card {}",
+            "@MainActor\nactor Card {}",
+            "protocol Card {}",
+            "typealias Card = Int",
+            "#if os(iOS)\nstruct Card {}\n#else\nstruct Card {}\n#endif",
+        ]:
+            with self.subTest(declaration=declaration):
+                found = duplicate_types({"Core/Card.swift": core, "App/Card.swift": declaration})
+                self.assertEqual(len(found), 1)
+                self.assertRegex(found[0], r"^Card: Core/Card\.swift:3, App/Card\.swift:[12]$")
+
+    def test_duplicate_types_ignore_names_that_cannot_clash(self):
+        core = "public struct Card {}\n"
+        for declaration in [
+            "private struct Card {}",
+            "fileprivate final class Card {}",
+            "@MainActor private struct Card {}",
+            "enum Example {\n    struct Card {}\n}",
+            "extension Card {}",
+            "import struct Card.Suit",
+            "struct CardView {}",
+            "// struct Card {}",
+            "/*\nstruct Card {}\n*/",
+            'let example = """\nstruct Card {}\n"""',
+        ]:
+            with self.subTest(declaration=declaration):
+                self.assertEqual(duplicate_types({"Core/Card.swift": core, "App/Card.swift": declaration}), [])
+        branches = "#if os(iOS)\nstruct Card {}\n#else\nstruct Card {}\n#endif"
+        self.assertEqual(duplicate_types({"App/Card.swift": branches}), [])
 
 
 if __name__ == "__main__":
