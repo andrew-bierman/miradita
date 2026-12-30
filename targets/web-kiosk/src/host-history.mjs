@@ -83,7 +83,7 @@ const round1 = (/** @type {number | null} */ value) => (value === null ? null : 
  * A compact snapshot is one fleet split over several cards, so its hosts keep their history when
  * the fleet grows and they move to another card.
  */
-function identifiedHosts(/** @type {any} */ document) {
+export function identifiedHosts(/** @type {any} */ document) {
   const found = [];
   const counts = new Map();
   for (const snapshot of document.snapshots) {

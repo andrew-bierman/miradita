@@ -719,6 +719,7 @@ export function resolveNavigationAction(state, event) {
  *   settings?: Record<string, unknown>,
  *   cache?: KioskCacheStore | null,
  *   history?: import('./host-history.mjs').HostHistoryRecorder | null,
+ *   outages?: import('./host-incidents.mjs').HostOutageLog | null,
  *   nowMs?: number,
  *   isOnline?: boolean,
  *   endpointUrl?: string,
@@ -729,6 +730,7 @@ export function createKioskController(options = {}) {
   const initialNow = options.nowMs ?? Date.now();
   const cache = options.cache ?? null;
   const history = options.history ?? null;
+  const outages = options.outages ?? null;
   let settings = normalizeKioskSettings(options.settings ?? {});
   let endpointUrl = options.endpointUrl ?? '';
   // Demo data only when no source is configured.
@@ -920,7 +922,9 @@ export function createKioskController(options = {}) {
       loading = false;
       if (meta.sourceUrl) endpointUrl = meta.sourceUrl;
       if (!isDemo) {
-        history?.record(parsed, { source: endpointUrl, nowMs, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+        const context = { source: endpointUrl, nowMs, pollIntervalMs: settings.pollIntervalSeconds * 1000 };
+        history?.record(parsed, context);
+        outages?.record(parsed, context);
       }
       if (cache && !isDemo) {
         const saved = cache.saveSnapshot({ rawPayload, sourceUrl: endpointUrl, cachedAtMs: nowMs });
@@ -963,15 +967,18 @@ export function createKioskController(options = {}) {
       cachedAtMs = loaded.cachedAtMs;
       if (loaded.sourceUrl && !endpointUrl) endpointUrl = loaded.sourceUrl;
       history?.attach(document, { source: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+      outages?.attach(document, { source: endpointUrl });
       return { restored: true, state: emit() };
     },
 
-    /** Forgets recorded host trends, including those on screen. */
+    /** Forgets recorded host trends and outages, including those on screen. */
     clearHistory() {
       history?.clear();
+      outages?.clear();
       // A new document identity makes the renderer rebuild its cards.
       document = { ...document };
       history?.attach(document, { source: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+      outages?.attach(document, { source: endpointUrl });
       return emit();
     },
 

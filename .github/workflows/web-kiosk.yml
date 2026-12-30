@@ -33,6 +33,7 @@ jobs:
           node --check targets/web-kiosk/src/contracts.mjs
           node --check targets/web-kiosk/src/kiosk-engine.mjs
           node --check targets/web-kiosk/src/host-history.mjs
+          node --check targets/web-kiosk/src/host-incidents.mjs
           node --check targets/web-kiosk/src/sync-engine.mjs
           node --check targets/web-kiosk/src/app.mjs
       - name: Run web kiosk unit tests

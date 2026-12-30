@@ -384,6 +384,11 @@ select:focus-visible {
   background: var(--status-critical-bg);
 }
 
+.status-banner[data-severity="healthy"] {
+  border-color: var(--status-healthy);
+  background: var(--status-healthy-bg);
+}
+
 .status-banner[data-severity="demo"] {
   border-color: var(--status-demo);
   background: var(--status-demo-bg);

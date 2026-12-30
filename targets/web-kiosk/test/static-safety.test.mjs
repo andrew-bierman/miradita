@@ -18,7 +18,7 @@ import {
 import { readBoundedResponseText } from '../src/sync-engine.mjs';
 
 const kioskRoot = fileURLToPath(new URL('../', import.meta.url));
-const sourceFiles = ['src/contracts.mjs', 'src/kiosk-engine.mjs', 'src/host-history.mjs', 'src/sync-engine.mjs', 'src/app.mjs'];
+const sourceFiles = ['src/contracts.mjs', 'src/kiosk-engine.mjs', 'src/host-history.mjs', 'src/host-incidents.mjs', 'src/sync-engine.mjs', 'src/app.mjs'];
 
 describe('Static XSS, CSP, zero-dependency, and accessibility safety checks', () => {
   test('zero innerHTML, outerHTML, insertAdjacentHTML, document.write, eval, or dynamic Function in source', () => {
