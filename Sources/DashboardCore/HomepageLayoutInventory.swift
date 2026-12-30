@@ -26,6 +26,19 @@ public struct HomepageLayoutInventory: Sendable {
         var sections: [DashboardConfiguration.Section] = []
         var seen = Set<String>()
         var groupOrdinal = 0
+        struct HomepageBindingKey: Hashable {
+            let group: String
+            let service: String
+            let index: String
+        }
+        var sourcesByBinding: [HomepageBindingKey: OperationalSource] = Dictionary(minimumCapacity: deployment.sources.count)
+        for source in deployment.sources {
+            guard let binding = source.homepage else { continue }
+            let key = HomepageBindingKey(group: binding.group, service: binding.service, index: String(binding.index))
+            if sourcesByBinding[key] == nil {
+                sourcesByBinding[key] = source
+            }
+        }
         func appendUnsupported(title: String, reason: String) throws {
             cards.append(.init(id: "homepage-unsupported-\(cards.count + 1)", type: "unsupported", title: title,
                 binding: .init(source: "homepage:unsupported"), notice: reason + " " + normalization))
@@ -58,14 +71,12 @@ public struct HomepageLayoutInventory: Sendable {
                             try appendUnsupported(title: name, reason: "Malformed widget: expected an object.")
                             continue
                         }
-                        guard let widgetType = widget["type"] as? String, ["customapi", "beszel"].contains(widgetType) else {
+                        guard let widgetType = widget["type"] as? String, widgetType == "customapi" || widgetType == "beszel" else {
                             try appendUnsupported(title: name, reason: "Unsupported widget type: only explicitly bound customapi and Beszel widgets are imported.")
                             continue
                         }
-                        let source = deployment.sources.first {
-                            $0.homepage?.service == name && $0.homepage?.group == groupName
-                                && $0.homepage.map { String($0.index) } == (widget["index"] as? NSNumber)?.stringValue
-                        }
+                        let widgetIndex = (widget["index"] as? NSNumber)?.stringValue
+                        let source = widgetIndex.flatMap { sourcesByBinding[.init(group: groupName, service: name, index: $0)] }
                         guard let source else {
                             try appendUnsupported(title: name, reason: "No configured source binding matches this group, service and widget index.")
                             continue
@@ -91,8 +102,8 @@ public struct HomepageLayoutInventory: Sendable {
                             try appendUnsupported(title: name, reason: "This customapi widget is bound to a Beszel provider. Correct the source type before importing.")
                             continue
                         }
-                        let allowed = source.fields.map(\.key)
-                        var keys: [String] = [], labels: [String: String] = [:]
+                        let allowed = Set(source.fields.map(\.key))
+                        var keys: [String] = [], seenKeys = Set<String>(), labels: [String: String] = [:]
                         var translated = 0, unsupported = 0
                         let hasMappings = widget.keys.contains("mappings")
                         let mappings = widget["mappings"] as? [Any]
@@ -101,11 +112,11 @@ public struct HomepageLayoutInventory: Sendable {
                                 unsupported += 1; continue
                             }
                             if allowed.contains(field) {
-                                guard !keys.contains(field) else { throw ConfigurationError.invalid }
+                                guard seenKeys.insert(field).inserted else { throw ConfigurationError.invalid }
                                 keys.append(field)
                                 if let label = mapping["label"] as? String { labels[field] = label }
                             } else if let freshness = source.freshness,
-                                      [freshness.stateKey, freshness.ageKey, freshness.timestampKey].compactMap({ $0 }).contains(field) {
+                                      field == freshness.stateKey || field == freshness.ageKey || field == freshness.timestampKey {
                                 translated += 1
                             } else { unsupported += 1 }
                         }
@@ -161,16 +172,33 @@ public struct HomepageLayoutInventory: Sendable {
             sections: [.init(id: "beszel-computers", title: "Computers", cardIDs: ["computers"])] + sections).validated()
     }
 
+    private static let hexLookup: [UInt8] = Array("0123456789abcdef".utf8)
+
+    private static func hexDigest(_ digest: SHA256.Digest) -> String {
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(64)
+        for byte in digest {
+            bytes.append(hexLookup[Int(byte >> 4)])
+            bytes.append(hexLookup[Int(byte & 0x0F)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
     public func baseline(deployment: DeploymentConfiguration) throws -> SourceLayoutBaseline {
         _ = try deployment.validated()
         guard let url = deployment.boardURL else { throw DashboardOwnershipError.unavailableSource }
         let connection = try SourceLayoutConnection(provider: "homepage", boardURL: url, authorization: deployment.boardAuthorization)
+        var sourcesByID: [String: OperationalSource] = Dictionary(minimumCapacity: deployment.sources.count)
+        for source in deployment.sources where sourcesByID[source.id] == nil {
+            sourcesByID[source.id] = source
+        }
+        let encoder = JSONEncoder()
         let entities = try cards.map { card -> SourceLayoutBaseline.Card in
             var identity: SourceLayoutMatchKey?
-            if let source = deployment.source(id: card.binding.source), let binding = source.homepage {
+            if let source = sourcesByID[card.binding.source], let binding = source.homepage {
                 let transport = try SourceLayoutConnection(provider: "homepage-widget", boardURL: source.endpoint, authorization: source.authorization)
-                let material = try JSONEncoder().encode([transport.fingerprint, binding.group, binding.service, String(binding.index), source.homepageBeszel?.systemID ?? ""])
-                identity = .binding(SHA256.hash(data: material).map { String(format: "%02x", $0) }.joined())
+                let material = try encoder.encode([transport.fingerprint, binding.group, binding.service, String(binding.index), source.homepageBeszel?.systemID ?? ""])
+                identity = .binding(Self.hexDigest(SHA256.hash(data: material)))
             }
             return .init(id: card.id, identity: identity, card: card)
         }
