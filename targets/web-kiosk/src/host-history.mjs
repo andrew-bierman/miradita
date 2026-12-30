@@ -17,7 +17,8 @@ import { FUTURE_CLOCK_SKEW_SECONDS, MAX_HISTORY_POINTS, MAX_ID_LENGTH, utf8ByteL
 
 export const HISTORY_STORAGE_KEY = 'miradita.webkiosk.history.v1';
 export const HISTORY_BUCKET_MS = 60_000;
-export const MAX_RECORDED_HOSTS = 32;
+/** Full histories for this many hosts still fit `MAX_HISTORY_BYTES`. */
+export const MAX_RECORDED_HOSTS = 64;
 export const MAX_HISTORY_BYTES = 262_144;
 const SAVE_INTERVAL_MS = 60_000;
 
@@ -77,18 +78,24 @@ export function trendPoints(trend, metric) {
 const isReading = (value) => value === null || (typeof value === 'number' && Number.isFinite(value));
 const round1 = (/** @type {number | null} */ value) => (value === null ? null : Math.round(value * 10) / 10);
 
-/** Hosts of a document with their storage key; hosts sharing an id are left out rather than mixed. */
+/**
+ * Hosts of a document with their storage key; hosts sharing a key are left out rather than mixed.
+ * A compact snapshot is one fleet split over several cards, so its hosts keep their history when
+ * the fleet grows and they move to another card.
+ */
 function identifiedHosts(/** @type {any} */ document) {
   const found = [];
+  const counts = new Map();
   for (const snapshot of document.snapshots) {
     if (snapshot.value.family !== 'metrics') continue;
-    const counts = new Map();
-    for (const host of snapshot.value.items) counts.set(host.id, (counts.get(host.id) ?? 0) + 1);
+    const scope = document.payloadType === 'eink-snapshot' ? 'eink-hosts' : snapshot.id;
     for (const host of snapshot.value.items) {
-      if (counts.get(host.id) === 1) found.push({ key: JSON.stringify([snapshot.id, host.id]), host, snapshot });
+      const key = JSON.stringify([scope, host.id]);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      found.push({ key, host, snapshot });
     }
   }
-  return found;
+  return found.filter(({ key }) => counts.get(key) === 1);
 }
 
 export class HostHistoryRecorder {

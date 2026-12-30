@@ -8,6 +8,8 @@ Zero-dependency HTML5, CSS, and native ES Module wall-display target for Miradit
   - `DashboardConfiguration` as exported by the apps (`version: 1`, 1–4 columns, ≤ 32 cards, section partitioning, `visualDensity`, `appearance`, `size`, `density`, `hostChart` validation, `256 KiB` size budget)
   - `WidgetSnapshot` (all 7 families: `metrics`, `statistics`, `list`, `health`, `gauges`, `timeSeries`, `unsupported`, family mismatch enforcement, `StatisticValue` zero/boolean/missing fidelity, `GaugeItem` fraction clamping, `isStale(at:)` `-60s` clock-skew and `staleAfter` parity)
   - Compact `/v1/eink-snapshot` payloads (#166) and Miradita Worker `RecordPage<SystemRecord>` responses
+  - Record pages hold up to 500 systems (512 KiB). Beszel returns only 30 unless the endpoint sets `?perPage=500`; when more exist than were sent, Fleet Summary says so
+  - Past 4 hosts the board splits into pages: first the hosts that need attention, worst first, then every host in source order. The compact format stays limited to 32 hosts and 16 KiB
   - Combined kiosk bundles `{ configuration, snapshots }`. This is a kiosk format: no Miradita app or service publishes it, so you must generate it yourself
 - **Always-on wall display protection** (`src/kiosk-engine.mjs`):
   - **Auto-page cycling** across dashboard sections (with automatic card chunking, wrap-around, progress bar, and manual pause/resume)
@@ -24,7 +26,7 @@ Zero-dependency HTML5, CSS, and native ES Module wall-display target for Miradit
   - Stops polling while the page is hidden, and catches up when it is shown or the network returns
 - **Host trends** (`src/host-history.mjs`):
   - `/v1/eink-snapshot` and system records carry only the current sample, so the kiosk keeps the ones it receives and draws CPU per host, plus memory when the card is expanded
-  - One sample per minute at the source's measurement time, for up to 120 samples (two hours at the default poll) and 32 hosts. Samples without a timestamp are not recorded
+  - One sample per minute at the source's measurement time, for up to 120 samples (two hours at the default poll) and 64 hosts. Samples without a timestamp are not recorded
   - Missed intervals and missing values break the line. A host that supplies its own `history` uses that instead
   - Kept in `localStorage` for the current endpoint only. **Clear Offline Cache** in Settings, or a different endpoint, erases it
 - **High-contrast themes** (`styles.css`):
