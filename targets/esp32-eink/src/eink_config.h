@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace miradita::eink {
@@ -14,6 +15,13 @@ namespace miradita::eink {
 
 constexpr std::size_t kMaxPayloadBytes = 4096;
 constexpr std::size_t kMaxHosts = 8;
+constexpr std::size_t kHostsPerPage = 4;
+constexpr std::uint8_t kMaxSkippedRefreshes = 6;
+
+constexpr float kUtilizationWarningPercent = 75.0F;
+constexpr float kUtilizationCriticalPercent = 90.0F;
+constexpr float kTempWarningCelsius = 70.0F;
+constexpr float kTempCriticalCelsius = 80.0F;
 
 struct PollConfig {
   const char* wifiSsid = "";

@@ -140,6 +140,139 @@ void testDisplayBufferRendering() {
   assert(canvas.countBlackPixels() > 400);
 }
 
+void testFastFillRectPopcountAndHash() {
+  struct RectCase {
+    int x;
+    int y;
+    int w;
+    int h;
+    bool black;
+  };
+  const RectCase cases[] = {
+      {0, 0, 296, 18, true},
+      {3, 5, 4, 3, true},      // single byte unaligned
+      {5, 10, 23, 7, true},    // spans 4 bytes with partial ends
+      {8, 12, 16, 4, false},   // byte-aligned clear inside filled region
+      {-4, -2, 12, 6, true},   // clipped negative origin
+      {290, 124, 20, 10, true} // clipped past far corner
+  };
+
+  DisplayBuffer fast;
+  DisplayBuffer ref;
+  for (const auto& tc : cases) {
+    fast.fillRect(tc.x, tc.y, tc.w, tc.h, tc.black);
+    for (int dy = 0; dy < tc.h; ++dy) {
+      for (int dx = 0; dx < tc.w; ++dx) {
+        ref.setPixel(tc.x + dx, tc.y + dy, tc.black);
+      }
+    }
+    assert(fast.countBlackPixels() == ref.countBlackPixels());
+    assert(fast.contentHash() == ref.contentHash());
+    for (int y = 0; y < static_cast<int>(DisplayBuffer::kHeight); ++y) {
+      for (int x = 0; x < static_cast<int>(DisplayBuffer::kWidth); ++x) {
+        assert(fast.getPixel(x, y) == ref.getPixel(x, y));
+      }
+    }
+  }
+
+  const std::uint64_t beforeFlip = fast.contentHash();
+  fast.setPixel(100, 60, !fast.getPixel(100, 60));
+  assert(fast.contentHash() != beforeFlip);
+}
+
+void testAttentionClassificationAndOrdering() {
+  EinkSnapshot snap{};
+  snap.hostCount = 5;
+  snap.totalHostsSeen = 5;
+
+  // 0: healthy low
+  std::snprintf(snap.hosts[0].name.data(), snap.hosts[0].name.size(), "alpha");
+  snap.hosts[0].up = true;
+  snap.hosts[0].cpu = 15.0F;
+  snap.hosts[0].mem = 20.0F;
+  snap.hosts[0].disk = 30.0F;
+
+  // 1: warning memory
+  std::snprintf(snap.hosts[1].name.data(), snap.hosts[1].name.size(), "beta");
+  snap.hosts[1].up = true;
+  snap.hosts[1].cpu = 40.0F;
+  snap.hosts[1].mem = 82.0F;
+  snap.hosts[1].disk = 50.0F;
+
+  // 2: critical temperature despite low CPU
+  std::snprintf(snap.hosts[2].name.data(), snap.hosts[2].name.size(), "gamma");
+  snap.hosts[2].up = true;
+  snap.hosts[2].cpu = 35.0F;
+  snap.hosts[2].temp = 84.0F;
+
+  // 3: down host with NaN metrics
+  std::snprintf(snap.hosts[3].name.data(), snap.hosts[3].name.size(), "delta");
+  snap.hosts[3].up = false;
+
+  // 4: critical CPU (higher utilization than gamma)
+  std::snprintf(snap.hosts[4].name.data(), snap.hosts[4].name.size(), "epsilon");
+  snap.hosts[4].up = true;
+  snap.hosts[4].cpu = 96.0F;
+
+  assert(classifyHostAlert(snap.hosts[0]) == HostAlertLevel::kHealthy);
+  assert(classifyHostAlert(snap.hosts[1]) == HostAlertLevel::kWarning);
+  assert(classifyHostAlert(snap.hosts[2]) == HostAlertLevel::kCritical);
+  assert(classifyHostAlert(snap.hosts[3]) == HostAlertLevel::kDown);
+  assert(classifyHostAlert(snap.hosts[4]) == HostAlertLevel::kCritical);
+
+  std::array<std::size_t, kMaxHosts> order{};
+  const std::size_t count = sortHostsByAttention(snap, order);
+  assert(count == 5);
+  assert(order[0] == 3);  // down first
+  assert(order[1] == 4);  // critical 96% CPU
+  assert(order[2] == 2);  // critical 84C temp
+  assert(order[3] == 1);  // warning 82% mem
+  assert(order[4] == 0);  // healthy last
+}
+
+void testPaginationAndRefreshSkipPolicy() {
+  EinkSnapshot snap{};
+  snap.version = 1;
+  snap.hostCount = 6;
+  snap.totalHostsSeen = 10;
+  std::snprintf(snap.timestamp.data(), snap.timestamp.size(), "2026-10-16T19:00:00Z");
+  for (std::size_t i = 0; i < snap.hostCount; ++i) {
+    std::snprintf(snap.hosts[i].name.data(), snap.hosts[i].name.size(), "node-%u", static_cast<unsigned>(i + 1));
+    snap.hosts[i].up = (i != 5);  // last host is down -> promoted to page 1!
+    snap.hosts[i].cpu = 10.0F + static_cast<float>(i) * 10.0F;
+  }
+
+  assert(pageCountForSnapshot(snap) == 2);
+
+  DisplayBuffer page0;
+  DisplayBuffer page1;
+  DisplayBuffer pageWrapped;
+  renderSnapshot(page0, snap, 0);
+  renderSnapshot(page1, snap, 1);
+  renderSnapshot(pageWrapped, snap, 2);
+
+  assert(page0.contentHash() != page1.contentHash());
+  assert(page0.contentHash() == pageWrapped.contentHash());
+  // Left alert rail must be lit for the down host promoted to row 0 on page 0.
+  assert(page0.getPixel(1, 26));
+  // Alert rail must NOT be lit on page 1 where all remaining hosts are healthy.
+  assert(!page1.getPixel(1, 26));
+
+  // Refresh-skipping policy saves battery while preventing ghosting.
+  const std::uint64_t h0 = page0.contentHash();
+  const std::uint64_t h1 = page1.contentHash();
+  assert(shouldFlushDisplay(false, 0, h0, 0) == true);
+  assert(shouldFlushDisplay(true, h0, h0, 0) == false);
+  assert(shouldFlushDisplay(true, h0, h0, kMaxSkippedRefreshes - 1) == false);
+  assert(shouldFlushDisplay(true, h0, h0, kMaxSkippedRefreshes) == true);
+  assert(shouldFlushDisplay(true, h0, h1, 0) == true);
+
+  // Verify new alert/overflow glyphs render pixels.
+  DisplayBuffer glyphCanvas;
+  glyphCanvas.drawText(4, 4, "!+", true);
+  assert(glyphCanvas.countBlackPixels() > 16);
+}
+
 }  // namespace
 
 int main() {
@@ -149,6 +282,9 @@ int main() {
   testUnavailableMetricsAndRequiredFlags();
   testFormattingAndSleepBackoff();
   testDisplayBufferRendering();
-  std::printf("esp32-eink native unit tests: 6/6 passed\n");
+  testFastFillRectPopcountAndHash();
+  testAttentionClassificationAndOrdering();
+  testPaginationAndRefreshSkipPolicy();
+  std::printf("esp32-eink native unit tests: 9/9 passed\n");
   return 0;
 }

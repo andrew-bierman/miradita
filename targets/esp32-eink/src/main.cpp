@@ -22,6 +22,10 @@ GxEPD2_BW<GxEPD2_290_T94_V2, GxEPD2_290_T94_V2::HEIGHT> display(
 RTC_DATA_ATTR std::uint32_t gConsecutiveErrors = 0;
 RTC_DATA_ATTR bool gHasCachedSnapshot = false;
 RTC_DATA_ATTR miradita::eink::EinkSnapshot gCachedSnapshot{};
+RTC_DATA_ATTR bool gHasLastHash = false;
+RTC_DATA_ATTR std::uint64_t gLastRenderedHash = 0;
+RTC_DATA_ATTR std::uint8_t gSkippedRefreshes = 0;
+RTC_DATA_ATTR std::uint8_t gPageIndex = 0;
 
 miradita::eink::PollConfig loadConfig() {
   miradita::eink::PollConfig cfg;
@@ -144,14 +148,25 @@ void setup() {
     gConsecutiveErrors = 0;
     gCachedSnapshot = snapshot;
     gHasCachedSnapshot = true;
-    miradita::eink::renderSnapshot(canvas, snapshot);
+    const std::size_t pages = miradita::eink::pageCountForSnapshot(snapshot);
+    const std::size_t activePage = pages > 1 ? (gPageIndex % pages) : 0;
+    miradita::eink::renderSnapshot(canvas, snapshot, activePage);
+    gPageIndex = pages > 1 ? static_cast<std::uint8_t>((activePage + 1) % pages) : 0;
   } else {
     ++gConsecutiveErrors;
     miradita::eink::renderErrorState(canvas, errorTitle, cfg.endpointUrl,
                                      gHasCachedSnapshot ? &gCachedSnapshot : nullptr);
   }
 
-  flushCanvasToEink(canvas);
+  const std::uint64_t frameHash = canvas.contentHash();
+  if (miradita::eink::shouldFlushDisplay(gHasLastHash, gLastRenderedHash, frameHash, gSkippedRefreshes)) {
+    flushCanvasToEink(canvas);
+    gHasLastHash = true;
+    gLastRenderedHash = frameHash;
+    gSkippedRefreshes = 0;
+  } else {
+    ++gSkippedRefreshes;
+  }
 
   // The first failure waits errorBackoffSeconds; each further one doubles it.
   const std::uint32_t sleepSec = miradita::eink::computeSleepSeconds(
