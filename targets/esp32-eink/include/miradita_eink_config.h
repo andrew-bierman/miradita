@@ -1,0 +1,115 @@
+#ifndef MIRADITA_EINK_CONFIG_H
+#define MIRADITA_EINK_CONFIG_H
+
+#if defined(__has_include)
+#if __has_include("config.local.h")
+#include "config.local.h"
+#endif
+#endif
+
+/* Bounded snapshot payload limits matching GET /v1/eink-snapshot (< 2 KiB). */
+#ifndef MIRADITA_EINK_MAX_JSON_BYTES
+#define MIRADITA_EINK_MAX_JSON_BYTES 2048U
+#endif
+
+#ifndef MIRADITA_EINK_MAX_HOSTS
+#define MIRADITA_EINK_MAX_HOSTS 8U
+#endif
+
+#ifndef MIRADITA_EINK_HOST_NAME_CAP
+#define MIRADITA_EINK_HOST_NAME_CAP 32U
+#endif
+
+#ifndef MIRADITA_EINK_HOST_ID_CAP
+#define MIRADITA_EINK_HOST_ID_CAP 32U
+#endif
+
+#ifndef MIRADITA_EINK_TIMESTAMP_CAP
+#define MIRADITA_EINK_TIMESTAMP_CAP 32U
+#endif
+
+/* Default 2.9" 296x128 monochrome e-ink panel; supports up to 400x300 (4.2"). */
+#ifndef MIRADITA_EINK_DEFAULT_WIDTH
+#define MIRADITA_EINK_DEFAULT_WIDTH 296U
+#endif
+
+#ifndef MIRADITA_EINK_DEFAULT_HEIGHT
+#define MIRADITA_EINK_DEFAULT_HEIGHT 128U
+#endif
+
+#ifndef MIRADITA_EINK_MAX_WIDTH
+#define MIRADITA_EINK_MAX_WIDTH 400U
+#endif
+
+#ifndef MIRADITA_EINK_MAX_HEIGHT
+#define MIRADITA_EINK_MAX_HEIGHT 300U
+#endif
+
+/* Deep-sleep poll cadence bounds (seconds). */
+#ifndef MIRADITA_EINK_MIN_POLL_INTERVAL_S
+#define MIRADITA_EINK_MIN_POLL_INTERVAL_S 30U
+#endif
+
+#ifndef MIRADITA_EINK_MAX_POLL_INTERVAL_S
+#define MIRADITA_EINK_MAX_POLL_INTERVAL_S 3600U
+#endif
+
+#ifndef MIRADITA_EINK_DEFAULT_POLL_INTERVAL_S
+#define MIRADITA_EINK_DEFAULT_POLL_INTERVAL_S 300U
+#endif
+
+#ifndef MIRADITA_EINK_ERROR_RETRY_INTERVAL_S
+#define MIRADITA_EINK_ERROR_RETRY_INTERVAL_S 60U
+#endif
+
+#ifndef MIRADITA_EINK_AUTH_RETRY_INTERVAL_S
+#define MIRADITA_EINK_AUTH_RETRY_INTERVAL_S 900U
+#endif
+
+#ifndef MIRADITA_EINK_DEFAULT_STALE_AFTER_S
+#define MIRADITA_EINK_DEFAULT_STALE_AFTER_S 180U
+#endif
+
+#ifndef MIRADITA_EINK_WIFI_TIMEOUT_MS
+#define MIRADITA_EINK_WIFI_TIMEOUT_MS 15000U
+#endif
+
+#ifndef MIRADITA_EINK_HTTP_TIMEOUT_MS
+#define MIRADITA_EINK_HTTP_TIMEOUT_MS 8000U
+#endif
+
+#ifndef MIRADITA_EINK_SNAPSHOT_PATH
+#define MIRADITA_EINK_SNAPSHOT_PATH "/v1/eink-snapshot"
+#endif
+
+/* Provision via include/config.local.h or PlatformIO build_flags (never commit secrets). */
+#ifndef MIRADITA_EINK_ENDPOINT_URL
+#define MIRADITA_EINK_ENDPOINT_URL "http://127.0.0.1:8787"
+#endif
+
+#ifndef MIRADITA_EINK_WIFI_SSID
+#define MIRADITA_EINK_WIFI_SSID ""
+#endif
+
+#ifndef MIRADITA_EINK_WIFI_PASS
+#define MIRADITA_EINK_WIFI_PASS ""
+#endif
+
+#ifndef MIRADITA_EINK_BEARER_TOKEN
+#define MIRADITA_EINK_BEARER_TOKEN ""
+#endif
+
+#ifndef MIRADITA_EINK_BASIC_USER
+#define MIRADITA_EINK_BASIC_USER ""
+#endif
+
+#ifndef MIRADITA_EINK_BASIC_PASS
+#define MIRADITA_EINK_BASIC_PASS ""
+#endif
+
+/* Optional PEM root CA for HTTPS endpoint validation on ESP32. */
+#ifndef MIRADITA_EINK_ROOT_CA
+#define MIRADITA_EINK_ROOT_CA NULL
+#endif
+
+#endif /* MIRADITA_EINK_CONFIG_H */

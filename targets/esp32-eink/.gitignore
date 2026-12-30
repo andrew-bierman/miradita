@@ -1,0 +1,6 @@
+build/
+.pio/
+include/config.local.h
+*.o
+miradita_eink_tests
+miradita_eink_cli

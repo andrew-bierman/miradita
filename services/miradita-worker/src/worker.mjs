@@ -102,6 +102,36 @@ function systems(now, scenario) {
       info: { cpu: s.cpu, mp: s.mp, dp: s.dp, bb: s.b[0] + s.b[1], u: 345600, v: 'synthetic-contract-1', la: s.la } };
   });
 }
+const MAX_EINK_BYTES = 2048;
+const round1 = value => Math.round(value * 10) / 10;
+export function einkSnapshot(now, scenario, limit = 4) {
+  const staleAfter = 180;
+  const boundedLimit = Math.max(1, Math.min(8, Number.isInteger(limit) ? limit : 4));
+  if (scenario === 'empty') {
+    return { v: 1, provenance: 'synthetic', synthetic: true, state: 'empty', ts: stamp(now), updated: null, age_s: null, stale_after_s: staleAfter, hosts: [] };
+  }
+  const sampleTime = Math.floor(now / 60) * 60 - (scenario === 'stale' ? 900 : 0);
+  const age = Math.max(0, now - sampleTime);
+  const state = scenario === 'stale' || age > staleAfter ? 'stale' : 'fresh';
+  const hosts = hostIDs.slice(0, boundedLimit).map((id, index) => {
+    const s = stats(index, sampleTime);
+    return {
+      id,
+      name: `DEMO ${index ? 'Workstation' : 'Server'}`.slice(0, 32),
+      status: 'up',
+      cpu: round1(s.cpu),
+      mem: round1(s.mp),
+      disk: round1(s.dp),
+      temp: typeof s.t?.synthetic_cpu === 'number' ? round1(s.t.synthetic_cpu) : null,
+    };
+  });
+  const payload = { v: 1, provenance: 'synthetic', synthetic: true, state, ts: stamp(now), updated: stamp(sampleTime), age_s: age, stale_after_s: staleAfter, hosts };
+  while (encoder.encode(JSON.stringify(payload)).length > MAX_EINK_BYTES && payload.hosts.length > 0) {
+    payload.hosts.pop();
+    payload.truncated = true;
+  }
+  return payload;
+}
 const page = (items, pageNumber, perPage) => ({ page: pageNumber, perPage, totalPages: Math.ceil(items.length / perPage), totalItems: items.length, items: items.slice((pageNumber - 1) * perPage, pageNumber * perPage), synthetic: true });
 function board() {
   return [{ name: 'Synthetic systems', groups: [], services: [
@@ -148,13 +178,19 @@ export function createWorker(clock = () => Date.now()) {
       }
       if (request.method !== 'GET') return failure(405, 'Read-only synthetic capability.');
       // Operational sources support explicit Basic or bearer access; direct Beszel remains token-only.
-      const operational = ['/api/services', '/api/services/proxy', '/synthetic/deployment'].includes(url.pathname);
+      const operational = ['/api/services', '/api/services/proxy', '/synthetic/deployment', '/v1/eink-snapshot'].includes(url.pathname);
       const accepted = await authorized(request, env.SESSION_SIGNING_KEY, now)
         || (operational && await operationalBasicAuthorized(request, env));
       if (scenario === 'auth-required' || !accepted) return failure(401, 'Source credentials or session are invalid.');
       if (url.pathname === '/api/services' && !url.search) return json(board());
       if (url.pathname === '/synthetic/deployment' && !url.search) return json(deployment(url.origin));
       if (url.pathname === '/api/health' && !url.search) return json({ code: 200, message: provenance, data: {} });
+      if (url.pathname === '/v1/eink-snapshot') {
+        if (!query(url, ['limit'])) return failure(400, 'Unsupported e-ink snapshot query.');
+        const limit = integer(url.searchParams.get('limit'), 4, 8);
+        if (!limit) return failure(400, 'Invalid host limit.');
+        return json(einkSnapshot(now, scenario, limit));
+      }
       if (url.pathname === '/api/services/proxy') {
         if (!query(url, ['group', 'service', 'index', 'endpoint']) || url.searchParams.get('group') !== 'Synthetic systems' || url.searchParams.get('index') !== '0') return failure(400, 'Unknown widget binding.');
         const service = url.searchParams.get('service');

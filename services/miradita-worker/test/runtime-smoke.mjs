@@ -18,7 +18,7 @@ try {
   assert.equal(history.status,200); assert.equal((await history.json()).items.length,60);
   const board=await runtime.dispatchFetch(origin+'/api/services',{headers:{authorization:token}}); assert.equal((await board.json())[0].services.length,3);
   const basic = 'Basic ' + Buffer.from('synthetic@example.invalid:' + password).toString('base64');
-  for (const path of ['/api/services', '/synthetic/deployment', '/api/services/proxy?group=Synthetic+systems&service=DEMO+queue&index=0']) {
+  for (const path of ['/api/services', '/synthetic/deployment', '/api/services/proxy?group=Synthetic+systems&service=DEMO+queue&index=0', '/v1/eink-snapshot']) {
     assert.equal((await runtime.dispatchFetch(origin + path, {headers: {authorization: basic}})).status, 200);
     assert.equal((await runtime.dispatchFetch(origin + path, {headers: {authorization: 'Bearer ' + token}})).status, 200);
     assert.equal((await runtime.dispatchFetch(origin + path)).status, 401);

@@ -1,0 +1,84 @@
+name: Embedded E-Ink Companion
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'targets/esp32-eink/**'
+      - 'services/miradita-worker/src/worker.mjs'
+      - 'services/miradita-worker/test/eink-snapshot.test.mjs'
+      - '.github/workflows/embedded.yml'
+  pull_request:
+    paths:
+      - 'targets/esp32-eink/**'
+      - 'services/miradita-worker/src/worker.mjs'
+      - 'services/miradita-worker/test/eink-snapshot.test.mjs'
+      - '.github/workflows/embedded.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  esp32-eink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Strict C11 lint (ESP32 e-ink core)
+        run: make -C targets/esp32-eink lint
+
+      - name: Run host-runnable ESP32 e-ink unit tests (ASan + UBSan)
+        run: make -C targets/esp32-eink test
+
+      - name: Build host preview CLI
+        run: make -C targets/esp32-eink cli
+
+      - name: Run Worker /v1/eink-snapshot contract tests
+        run: node --test --test-concurrency=2 services/miradita-worker/test/eink-snapshot.test.mjs
+
+      - name: Verify live Worker-to-C snapshot round-trip across scenarios
+        run: |
+          node - <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          import assert from 'node:assert/strict';
+          import { createWorker } from './services/miradita-worker/src/worker.mjs';
+
+          const envBase = {
+            SYNTHETIC_PASSWORD: 'synthetic-ci-roundtrip-password',
+            SESSION_SIGNING_KEY: 'synthetic-ci-roundtrip-signing-key-at-least-32-bytes',
+          };
+          const basic = 'Basic ' + Buffer.from(`synthetic@example.invalid:${envBase.SYNTHETIC_PASSWORD}`, 'utf8').toString('base64');
+          const worker = createWorker(() => 1792177200000);
+
+          for (const [scenario, expectedStale, expectedHosts] of [
+            ['healthy', 0, 2],
+            ['stale', 1, 2],
+            ['empty', 0, 0],
+          ]) {
+            const res = await worker.fetch(
+              new Request('http://127.0.0.1:8787/v1/eink-snapshot', { headers: { authorization: basic } }),
+              { ...envBase, SCENARIO: scenario },
+            );
+            assert.equal(res.status, 200, scenario);
+            const json = await res.text();
+            assert.ok(Buffer.byteLength(json, 'utf8') < 2048, `${scenario} payload size`);
+
+            const run = spawnSync('targets/esp32-eink/build/miradita_eink_cli', [], {
+              input: json,
+              encoding: 'utf8',
+            });
+            assert.equal(run.status, 0, `${scenario}: ${run.stderr}`);
+            assert.match(run.stdout, new RegExp(`^OK prov=SYN stale=${expectedStale} hosts=${expectedHosts} `), run.stdout);
+            console.log(`${scenario}: ${run.stdout.trim().split('\n')[0]}`);
+          }
+          NODE
