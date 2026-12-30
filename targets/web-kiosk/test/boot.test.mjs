@@ -96,3 +96,52 @@ test('demo mode still shows its supplied history', (t) => {
   t.after(() => app.sync.reset());
   assert.equal(dom.$('dashboard-grid').byClass('host-trend').length, 2);
 });
+
+test('1 Hz ticks and keyboard focus updates patch in-place without rebuilding cards or page dots', (t) => {
+  const dom = installFakeDom(t, { fetchImpl: () => assert.fail('no request expected') });
+  const app = bootWebKiosk();
+  t.after(() => app.sync.reset());
+  const grid = dom.$('dashboard-grid');
+  const firstCard = grid.children[0];
+  const secondCard = grid.children[1];
+  const firstDot = dom.$('page-dots').children[0];
+  const secondDot = dom.$('page-dots').children[1];
+  assert.ok(firstCard && secondCard && firstDot && secondDot);
+
+  app.controller.tick(Date.now() + 5_000);
+  assert.equal(grid.children[0], firstCard, '1 Hz tick preserves card DOM nodes');
+  assert.equal(dom.$('page-dots').children[0], firstDot, '1 Hz tick preserves page dot nodes');
+
+  dom.window.fire('keydown', { key: 'Enter', target: null });
+  assert.equal(grid.children[0], firstCard, 'focusing card 0 patches class in-place without rebuilding cards');
+  assert.match(String(firstCard.className), /\bis-focused\b/);
+
+  dom.window.fire('keydown', { key: 'ArrowRight', target: null });
+  assert.equal(grid.children[0], firstCard, 'moving focus to card 1 preserves card DOM nodes');
+  assert.equal(grid.children[1], secondCard);
+  assert.doesNotMatch(String(firstCard.className), /\bis-focused\b/);
+  assert.match(String(secondCard.className), /\bis-focused\b/);
+
+  dom.window.fire('keydown', { key: 'PageDown', target: null });
+  assert.equal(dom.$('page-dots').children[0], firstDot, 'page switch patches dot aria-selected in-place');
+  assert.equal(firstDot.attributes['aria-selected'], 'false');
+  assert.equal(secondDot.attributes['aria-selected'], 'true');
+});
+
+test('host filter and sort pills update metrics hosts without collapsing or expanding the card', (t) => {
+  const dom = installFakeDom(t, { fetchImpl: () => assert.fail('no request expected') });
+  const app = bootWebKiosk();
+  t.after(() => app.sync.reset());
+  const grid = dom.$('dashboard-grid');
+  const pills = grid.byClass('filter-pill');
+  assert.equal(pills.length, 2);
+  const initialCount = grid.byClass('host-item').length;
+  assert.ok(initialCount >= 2);
+
+  pills[0].fire('click', { stopPropagation() {} });
+  assert.equal(app.controller.getState().expandedCardIndex, null);
+  assert.ok(grid.byClass('host-item').length <= initialCount);
+
+  grid.byClass('filter-pill')[1].fire('click', { stopPropagation() {} });
+  assert.match(grid.byClass('filter-pill')[1].textContent, /Sort: CPU/);
+});

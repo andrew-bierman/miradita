@@ -134,7 +134,7 @@ class TestFlightReleaseContractTests(unittest.TestCase):
         self.assertIn('/usr/bin/plutil -replace destination -string "export" "$EXPORT_OPTIONS"', prepare)
         self.assertNotIn("plutil -replace destination -string \"export\" App/ExportOptions-AppStore.plist", self.workflow)
 
-    def test_archives_production_schemes_with_automatic_signing_and_asc_api_auth(self):
+    def test_archives_ad_hoc_and_exports_with_asc_api_auth(self):
         platforms = {
             "Archive & upload tvOS build to TestFlight": ("MiraditaCloud", "generic/platform=tvOS"),
             "Archive & upload iOS build to TestFlight": ("MiraditaMobile", "generic/platform=iOS"),
@@ -146,23 +146,24 @@ class TestFlightReleaseContractTests(unittest.TestCase):
                 self.assertIn("-scheme " + scheme, block)
                 self.assertIn("-configuration CloudRelease", block)
                 self.assertIn("-destination '" + destination + "'", block)
-                self.assertIn("-allowProvisioningUpdates", block)
-                self.assertIn('-authenticationKeyPath "$ASC_KEY_PATH"', block)
-                self.assertIn('-authenticationKeyID "$ASC_KEY_ID"', block)
-                self.assertIn('-authenticationKeyIssuerID "$ASC_ISSUER_ID"', block)
-                self.assertIn("CODE_SIGNING_ALLOWED=YES", block)
-                self.assertIn("CODE_SIGN_STYLE=Automatic", block)
-                self.assertIn('DEVELOPMENT_TEAM="$APPLE_TEAM_ID"', block)
-                self.assertIn(f'PRODUCT_BUNDLE_IDENTIFIER="{TESTFLIGHT_BUNDLE_ID}"', block)
-                self.assertIn('CURRENT_PROJECT_VERSION="$BUILD_NUMBER"', block)
-                self.assertIn('-exportOptionsPlist "$EXPORT_OPTIONS_PLIST"', block)
+                archive, export = block.split("xcodebuild -exportArchive", 1)
+                # A development certificate per fresh runner exhausts the account's limit.
+                self.assertNotIn("-allowProvisioningUpdates", archive)
+                self.assertNotIn("-authenticationKey", archive)
+                self.assertIn("CODE_SIGNING_ALLOWED=NO", archive)
+                # The export takes the entitlements from the ad hoc signature.
+                self.assertRegex(archive, r'tools/archive-signing\.sh sign [^\n]+\\\n +App/\w+\.entitlements ')
+                self.assertLess(export.index('tools/archive-signing.sh verify "$ARTIFACT"'), export.index("--upload-app"))
+                self.assertIn('DEVELOPMENT_TEAM="$APPLE_TEAM_ID"', archive)
+                self.assertIn(f'PRODUCT_BUNDLE_IDENTIFIER="{TESTFLIGHT_BUNDLE_ID}"', archive)
+                self.assertIn('CURRENT_PROJECT_VERSION="$BUILD_NUMBER"', archive)
+                self.assertIn('-exportOptionsPlist "$EXPORT_OPTIONS_PLIST"', export)
+                self.assertIn("-allowProvisioningUpdates", export)
+                self.assertIn('-authenticationKeyPath "$ASC_KEY_PATH"', export)
+                self.assertIn('-authenticationKeyID "$ASC_KEY_ID"', export)
+                self.assertIn('-authenticationKeyIssuerID "$ASC_ISSUER_ID"', export)
                 self.assertIn('--apiKey "$ASC_KEY_ID"', block)
                 self.assertIn('--apiIssuer "$ASC_ISSUER_ID"', block)
-                self.assertNotIn("CODE_SIGNING_ALLOWED=NO", block)
-                self.assertNotIn("CODE_SIGNING_REQUIRED=NO", block)
-                self.assertNotIn("CODE_SIGN_STYLE=Manual", block)
-                self.assertNotIn('CODE_SIGN_IDENTITY="-"', block)
-                self.assertNotIn("PROVISIONING_PROFILE_SPECIFIER", block)
 
     def test_preserves_version_tag_check_xcode_27_guard_and_export_compliance_checks(self):
         self.assertIn("runs-on: xcode-27", self.workflow)

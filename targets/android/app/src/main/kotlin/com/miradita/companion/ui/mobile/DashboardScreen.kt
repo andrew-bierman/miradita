@@ -25,19 +25,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miradita.companion.contract.DashboardAppearance
 import com.miradita.companion.contract.VisualDensity
 import com.miradita.companion.ui.components.MiraditaWidgetCard
 import com.miradita.companion.ui.state.DashboardUiState
+import com.miradita.companion.ui.state.FleetSummary
+import com.miradita.companion.ui.state.HostSortMode
 import com.miradita.companion.ui.state.SAMPLE_DATA_NOTICE
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,6 +54,9 @@ fun DashboardScreen(
     onSetColumns: (Int) -> Unit,
     onSetVisualDensity: (VisualDensity) -> Unit,
     onSetAppearance: (DashboardAppearance) -> Unit,
+    onToggleAttentionOnly: () -> Unit = {},
+    onCycleHostSortMode: () -> Unit = {},
+    onClearHostFilters: () -> Unit = {},
 ) {
     val spacing = when (state.configuration.resolvedVisualDensity) {
         VisualDensity.COMPACT -> 8.dp
@@ -96,6 +103,17 @@ fun DashboardScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            if (state.fleetSummary.totalHosts > 0) {
+                FleetKpiStrip(
+                    summary = state.fleetSummary,
+                    attentionOnly = state.attentionOnly,
+                    sortMode = state.hostSortMode,
+                    hasActiveFilter = state.hasActiveHostFilter,
+                    onToggleAttentionOnly = onToggleAttentionOnly,
+                    onCycleHostSortMode = onCycleHostSortMode,
+                    onClearHostFilters = onClearHostFilters,
+                )
+            }
             if (state.policy.exposesLayoutControls) {
                 EditLayoutBar(
                     columns = state.configuration.columns,
@@ -139,6 +157,94 @@ fun DashboardScreen(
         ModalBottomSheet(onDismissRequest = onCloseSettings) {
             SettingsSheetContent(onClose = onCloseSettings)
         }
+    }
+}
+
+@Composable
+private fun FleetKpiStrip(
+    summary: FleetSummary,
+    attentionOnly: Boolean,
+    sortMode: HostSortMode,
+    hasActiveFilter: Boolean,
+    onToggleAttentionOnly: () -> Unit,
+    onCycleHostSortMode: () -> Unit,
+    onClearHostFilters: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                KpiCell(label = "Online", value = "${summary.upCount}/${summary.totalHosts}")
+                KpiCell(label = "Attention", value = "${summary.attentionCount}")
+                KpiCell(
+                    label = "Peak CPU",
+                    value = summary.peakCpu?.let { "${it.roundToInt()}%" } ?: "--",
+                )
+                KpiCell(
+                    label = "Peak Mem",
+                    value = summary.peakMemory?.let { "${it.roundToInt()}%" } ?: "--",
+                )
+            }
+        }
+        if (summary.totalHosts > 1 || hasActiveFilter) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = attentionOnly,
+                    onClick = onToggleAttentionOnly,
+                    label = {
+                        val label = if (summary.attentionCount > 0) {
+                            "Attention (${summary.attentionCount})"
+                        } else {
+                            "Attention"
+                        }
+                        Text(label)
+                    },
+                )
+                FilterChip(
+                    selected = sortMode != HostSortMode.DEFAULT,
+                    onClick = onCycleHostSortMode,
+                    label = { Text("Sort: ${sortMode.title}") },
+                )
+                if (hasActiveFilter) {
+                    FilterChip(
+                        selected = false,
+                        onClick = onClearHostFilters,
+                        label = { Text("Reset") },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KpiCell(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

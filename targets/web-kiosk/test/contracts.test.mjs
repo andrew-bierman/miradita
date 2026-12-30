@@ -367,6 +367,93 @@ describe('Compact /v1/eink-snapshot and Worker RecordPage contracts', () => {
     );
   });
 
+  describe('Large Beszel fleets', () => {
+    /** Realistic records: the `info` object makes each one several hundred bytes. */
+    const record = (i, extra = {}) => ({
+      id: `system${String(i).padStart(9, '0')}`,
+      collectionId: '2hz5ncl8tizk5nx',
+      collectionName: 'systems',
+      name: `node-${i}`,
+      status: 'up',
+      host: `10.0.${i >> 8}.${i & 255}`,
+      port: '45876',
+      users: ['abcdefghijklmno'],
+      created: '2026-01-01 00:00:00.000Z',
+      updated: '2026-12-29 13:00:00.000Z',
+      info: { h: `node-${i}`, k: '6.8.0-generic', c: 8, t: 16, m: 'Example CPU', cpu: 10, mp: 20, dp: 30, u: 1000, v: '0.17.0', la: [1, 1, 1] },
+      ...extra,
+    });
+    const fleet = (count, overrides = {}) => Array.from({ length: count }, (_, i) => record(i, overrides[i]));
+    const page = (items, extra = {}) => JSON.stringify({ page: 1, perPage: 500, totalPages: 1, totalItems: items.length, items, ...extra });
+    const byId = (doc, id) => doc.snapshots.find((s) => s.id === id);
+    const hostIds = (doc) => doc.snapshots.filter((s) => s.config.family === 'metrics').flatMap((s) => s.value.items.map((h) => h.id));
+
+    test('a record page past the compact limits still shows every host once, in source order', () => {
+      for (const count of [5, 33, 65, 87, 88, 500]) {
+        const items = fleet(count);
+        const doc = parseKioskPayload(page(items));
+        assert.deepEqual(hostIds(doc), items.map((i) => i.id), `${count} hosts`);
+        assert.ok(doc.configuration.cards.length <= 32);
+        assert.deepEqual(
+          doc.configuration.cards.map((c) => c.id).sort(),
+          doc.snapshots.map((s) => s.id).sort(),
+          'every card has data and all data has a card',
+        );
+      }
+      assert.ok(Buffer.byteLength(page(fleet(65))) > MAX_EINK_BYTES);
+    });
+
+    test('small fleets keep the single-page layout', () => {
+      const doc = parseKioskPayload(page(fleet(4)));
+      assert.equal(doc.configuration.orderedSections.length, 1);
+      assert.deepEqual(doc.configuration.cards.map((c) => c.id), ['eink-hosts', 'eink-summary', 'eink-capacity', 'eink-health']);
+      assert.equal(byId(doc, 'eink-health').value.items.length, 4);
+    });
+
+    test('the first page leads with the worst hosts, wherever they are in the list', () => {
+      const hot = (cpu) => ({ info: { cpu, mp: 20, dp: 30 } });
+      const doc = parseKioskPayload(page(fleet(80, { 3: hot(91), 40: hot(97), 79: { status: 'down' }, 50: { status: 'paused', info: {} } })));
+      assert.equal(doc.configuration.orderedSections[0].cardIDs[0], 'eink-health');
+      assert.deepEqual(byId(doc, 'eink-health').value.items.map((i) => i.title), ['node-79', 'node-40', 'node-3', 'node-50']);
+    });
+
+    test('a down host is listed even when its name looks like a credential', () => {
+      const down = { status: 'down', name: 'secrets-vault' };
+      for (const count of [2, 5]) {
+        const items = byId(parseKioskPayload(page(fleet(count, { 1: down }))), 'eink-health').value.items;
+        assert.equal(items.find((i) => i.title === 'secrets-vault')?.state, 'critical', `${count} hosts`);
+      }
+    });
+
+    test('says how many attention hosts did not fit, and when nothing needs attention', () => {
+      const card = (doc) => doc.configuration.cards.find((c) => c.id === 'eink-health');
+      const outage = parseKioskPayload(page(fleet(20, Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i, { status: 'down' }])))));
+      assert.equal(byId(outage, 'eink-health').value.items.length, 8);
+      assert.equal(card(outage).notice, '3 more need attention.');
+      const healthy = parseKioskPayload(page(fleet(20)));
+      assert.deepEqual(byId(healthy, 'eink-health').value.items.map((i) => [i.title, i.state]), [['All clear', 'healthy']]);
+      assert.equal(card(healthy).notice, null);
+    });
+
+    test('a partial record page is never presented as the whole fleet', () => {
+      const notice = (raw) => parseKioskPayload(raw).configuration.cards.find((c) => c.id === 'eink-summary').notice;
+      assert.equal(
+        notice(page(fleet(30), { perPage: 30, totalPages: 3, totalItems: 84 })),
+        'Showing 30 of 84 computers. Set perPage=500 in the endpoint URL to load more.',
+      );
+      assert.equal(notice(page(fleet(500), { totalItems: 600 })), 'Showing 500 of 600 computers.');
+      assert.equal(notice(page(fleet(100), { page: 2, totalItems: 600 })), 'Showing 100 of 600 computers.');
+      assert.equal(notice(page(fleet(30), { totalItems: -1 })), null);
+      assert.equal(notice(page(fleet(30))), null);
+    });
+
+    test('the compact format keeps its device-sized limits', () => {
+      const hosts = Array.from({ length: 33 }, (_, i) => ({ name: `n${i}` }));
+      assert.throws(() => parseKioskPayload(JSON.stringify({ v: 1, hosts })), { code: 'INVALID_SCHEMA' });
+      assert.throws(() => parseKioskPayload(page(fleet(501))), ContractValidationError);
+    });
+  });
+
   test('createDemoKioskDocument produces valid multi-section fixture payload', () => {
     const now = Date.UTC(2026, 11, 29, 13, 0, 0);
     const demo = createDemoKioskDocument(now);

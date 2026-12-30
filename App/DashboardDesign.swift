@@ -97,17 +97,19 @@ extension View {
 
     /// Applies native Liquid Glass on iOS 26 / macOS 26+ when Reduce Transparency is off,
     /// falling back to a crisp semantic surface on earlier OSes, tvOS, visionOS, and Reduce Transparency.
-    func dashboardGlassSurface<S: InsettableShape>(
+    /// Named apart from DashboardCore's untinted `dashboardGlassSurface(in:)`: app targets compile
+    /// `App/` and `Sources/DashboardCore` as one module, so a shared name would be ambiguous.
+    func dashboardTintedGlassSurface<S: InsettableShape>(
         in shape: S,
         tint: Color? = nil,
         interactive: Bool = false
     ) -> some View {
-        modifier(DashboardGlassSurfaceModifier(shape: shape, tint: tint, interactive: interactive))
+        modifier(DashboardTintedGlassSurfaceModifier(shape: shape, tint: tint, interactive: interactive))
     }
 }
 
 /// Applies native Liquid Glass on iOS 26 / macOS 26+ with Reduce Transparency and cross-platform fallbacks.
-struct DashboardGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
+struct DashboardTintedGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
     let shape: S
     let tint: Color?
     let interactive: Bool
@@ -171,32 +173,6 @@ struct DashboardGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// Groups sibling Liquid Glass controls into a shared `GlassEffectContainer` on iOS 26 / macOS 26+.
-struct DashboardGlassContainer<Content: View>: View {
-    let spacing: CGFloat
-    @ViewBuilder let content: Content
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    init(spacing: CGFloat = 10, @ViewBuilder content: () -> Content) {
-        self.spacing = spacing
-        self.content = content()
-    }
-
-    var body: some View {
-        #if (os(iOS) || os(macOS)) && compiler(>=6.2)
-        if #available(iOS 26.0, macOS 26.0, *), !reduceTransparency {
-            GlassEffectContainer(spacing: spacing) {
-                content
-            }
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-}
-
 /// Clean semantic backdrop for dashboard surfaces.
 struct DashboardCanvasBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -214,7 +190,7 @@ struct MetricUtilizationBar: View, Equatable {
     var height: CGFloat = 5
     @Environment(\.colorScheme) private var colorScheme
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.percent == rhs.percent && lhs.height == rhs.height
     }
 
@@ -252,7 +228,7 @@ struct StatusBadgePill: View, Equatable {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.text == rhs.text && lhs.systemImage == rhs.systemImage && lhs.tint == rhs.tint
     }
 

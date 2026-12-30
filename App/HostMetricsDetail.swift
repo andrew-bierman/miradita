@@ -195,7 +195,7 @@ struct HostMetricsDetail: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .dashboardGlassSurface(
+        .dashboardTintedGlassSurface(
             in: RoundedRectangle(cornerRadius: DashboardDesign.cardCornerRadius, style: .continuous),
             tint: accent
         )
@@ -307,7 +307,7 @@ struct HostMetricsDetail: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .dashboardGlassSurface(in: Capsule(), tint: .accentColor)
+                    .dashboardTintedGlassSurface(in: Capsule(), tint: .accentColor)
                     .accessibilityIdentifier("detail-chart-scrubbed")
                 }
                 #endif

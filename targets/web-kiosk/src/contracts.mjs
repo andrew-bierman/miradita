@@ -29,6 +29,13 @@ export const MAX_FIELD_LABELS = 32;
 export const MAX_ITEMS_PER_WIDGET = 64;
 export const MAX_HISTORY_POINTS = 120;
 export const MAX_HOSTS = 32;
+/** Largest page Beszel (PocketBase) serves. */
+export const MAX_RECORD_PAGE_HOSTS = 500;
+/** Beyond this, one card no longer fits a wall screen and the fleet is split across pages. */
+export const MAX_SINGLE_PAGE_HOSTS = 4;
+export const HOSTS_PER_CARD = 3;
+const FLEET_COLUMNS = 3;
+const MAX_ATTENTION_ITEMS = 8;
 
 export const MIN_COLUMNS = 1;
 export const MAX_COLUMNS = 4;
@@ -1115,7 +1122,8 @@ export function isSnapshotStale(snapshot, nowMs) {
 
 /**
  * Parses a compact `/v1/eink-snapshot` payload or a Miradita Worker Beszel `RecordPage<SystemRecord>`
- * payload with strict size & field bounds.
+ * payload with strict size & field bounds. A record page holds full Beszel records for up to 500
+ * systems, so it gets the snapshot byte budget; the compact format keeps its device-sized one.
  *
  * Reads the worker's host keys (`name`, `status`, `cpu`, `mem`, `disk`, `temp`, `updated`)
  * and Beszel record keys (`info.*`).
@@ -1123,7 +1131,15 @@ export function isSnapshotStale(snapshot, nowMs) {
  * @param {unknown} input
  */
 export function parseEinkSnapshot(input) {
-  const { data, byteLength } = parseBoundedInput(input, MAX_EINK_BYTES);
+  const { data, byteLength } = parseBoundedInput(input, MAX_SNAPSHOT_BYTES);
+  return normalizeEinkSnapshot(data, byteLength);
+}
+
+/**
+ * @param {unknown} data
+ * @param {number} byteLength
+ */
+function normalizeEinkSnapshot(data, byteLength) {
   if (!isPlainObject(data)) {
     throw new ContractValidationError('INVALID_SCHEMA', 'Compact e-ink snapshot must be a JSON object.');
   }
@@ -1144,9 +1160,23 @@ export function parseEinkSnapshot(input) {
   if (!rawHosts) {
     throw new ContractValidationError('INVALID_SCHEMA', 'Compact e-ink snapshot must contain a hosts/systems/items array.');
   }
-  if (rawHosts.length > MAX_HOSTS) {
+  const isRecordPage = rawHosts === data.items;
+  if (!isRecordPage && byteLength > MAX_EINK_BYTES) {
+    throw new ContractValidationError('TOO_LARGE', `Payload exceeds ${MAX_EINK_BYTES} byte limit (${byteLength} bytes).`);
+  }
+  if (isRecordPage && rawHosts.length > MAX_RECORD_PAGE_HOSTS) {
+    throw new ContractValidationError('INVALID_SCHEMA', `Record page exceeds maximum of ${MAX_RECORD_PAGE_HOSTS} hosts.`, 'items');
+  }
+  if (!isRecordPage && rawHosts.length > MAX_HOSTS) {
     throw new ContractValidationError('INVALID_SCHEMA', `Compact e-ink snapshot exceeds maximum of ${MAX_HOSTS} hosts.`, 'hosts');
   }
+  // PocketBase reports -1 when the total was not counted.
+  const totalItems = isRecordPage ? finiteNumber(data.totalItems) : null;
+  const hostsTotal = totalItems !== null && Number.isInteger(totalItems) && totalItems > rawHosts.length ? totalItems : rawHosts.length;
+
+  // Only a first page smaller than the maximum can be fixed by asking for a larger one.
+  const canLoadMore = hostsTotal > rawHosts.length && (finiteNumber(data.page) ?? 1) === 1
+    && (finiteNumber(data.perPage) ?? rawHosts.length) < MAX_RECORD_PAGE_HOSTS;
 
   const hosts = rawHosts.map((host, idx) => normalizeHostItem(host, idx));
 
@@ -1177,13 +1207,31 @@ export function parseEinkSnapshot(input) {
     stale,
     staleAfter,
     hosts,
+    hostsTotal,
+    canLoadMore,
     byteLength,
     withinCompactBudget: byteLength <= EINK_COMPACT_BUDGET_BYTES,
   };
 }
 
 /**
+ * Unhealthy hosts, worst first: down, then warnings, then unknown; ties by highest utilization.
+ * @param {Array<{ host: any, item: { state: string } }>} entries
+ */
+function attentionFirst(entries) {
+  const rank = { critical: 0, warning: 1, unknown: 2 };
+  const peak = (/** @type {any} */ host) => Math.max(host.cpu ?? -1, host.memory ?? -1, host.disk ?? -1);
+  return entries
+    .filter(({ item }) => item.state !== 'healthy')
+    .sort((a, b) => rank[/** @type {keyof typeof rank} */ (a.item.state)] - rank[/** @type {keyof typeof rank} */ (b.item.state)]
+      || peak(b.host) - peak(a.host));
+}
+
+/**
  * Projects a parsed `/v1/eink-snapshot` payload into a canonical DashboardConfiguration + WidgetSnapshot[] bundle.
+ *
+ * A wall cannot be scrolled, so a fleet too big for one card opens on the hosts that need attention
+ * and then pages through every host in source order, which keeps each host in the same place.
  * @param {ReturnType<typeof parseEinkSnapshot>} eink
  */
 export function einkSnapshotToKioskDocument(eink) {
@@ -1217,64 +1265,95 @@ export function einkSnapshotToKioskDocument(eink) {
     };
   });
 
+  const paged = eink.hosts.length > MAX_SINGLE_PAGE_HOSTS;
+  // The overview needs three of the cards; past the card limit, cards grow instead.
+  const hostsPerCard = paged ? Math.max(HOSTS_PER_CARD, Math.ceil(eink.hosts.length / (MAX_CARDS - 3))) : MAX_SINGLE_PAGE_HOSTS;
+  /** @type {Array<{ id: string, title: string, hosts: typeof eink.hosts }>} */
+  const hostCards = [];
+  for (let start = 0; start === 0 || start < eink.hosts.length; start += hostsPerCard) {
+    const hosts = eink.hosts.slice(start, start + hostsPerCard);
+    hostCards.push({
+      id: start === 0 ? 'eink-hosts' : `eink-hosts-${hostCards.length + 1}`,
+      title: !paged ? 'Computers' : hosts.length === 1 ? `Computer ${start + 1}` : `Computers ${start + 1}–${start + hosts.length}`,
+      hosts,
+    });
+  }
+
+  let healthItems = fleetHealthItems;
+  let attentionNotice = null;
+  if (paged) {
+    const attention = attentionFirst(eink.hosts.map((host, i) => ({ host, item: fleetHealthItems[i] })));
+    healthItems = attention.slice(0, MAX_ATTENTION_ITEMS).map(({ item }) => item);
+    if (attention.length > healthItems.length) attentionNotice = `${attention.length - healthItems.length} more need attention.`;
+    if (attention.length === 0) {
+      healthItems = [{ id: 'all-clear', title: 'All clear', detail: `${eink.hosts.length} computers up, none at 90% or more`, state: 'healthy' }];
+    }
+  }
+
+  let partialNotice = null;
+  if (eink.hostsTotal > eink.hosts.length) {
+    partialNotice = `Showing ${eink.hosts.length} of ${eink.hostsTotal} computers.`;
+    if (eink.canLoadMore) partialNotice += ` Set perPage=${MAX_RECORD_PAGE_HOSTS} in the endpoint URL to load more.`;
+  }
+
+  const binding = { source: 'eink-snapshot' };
+  const healthCard = { id: 'eink-health', type: 'health', title: paged ? 'Needs Attention' : 'Host Health', size: 'medium', binding, notice: attentionNotice };
+  const summaryCards = [
+    { id: 'eink-summary', type: 'statistics', title: 'Fleet Summary', size: 'small', binding, notice: partialNotice },
+    { id: 'eink-capacity', type: 'gauges', title: 'Fleet Averages', size: 'small', binding },
+  ];
+  const hostCardConfigs = hostCards.map((card) => ({
+    id: card.id, type: 'hosts', title: card.title, size: paged ? 'small' : 'medium', binding,
+  }));
+  const overview = paged ? [healthCard, ...summaryCards] : [...hostCardConfigs, ...summaryCards, healthCard];
+
+  const sections = [{ id: 'overview', title: eink.title, cardIDs: overview.map((card) => card.id) }];
+  if (paged) {
+    const pageCount = Math.ceil(hostCards.length / FLEET_COLUMNS);
+    for (let page = 0; page < pageCount; page += 1) {
+      sections.push({
+        id: `computers-${page + 1}`,
+        title: 'Computers',
+        cardIDs: hostCards.slice(page * FLEET_COLUMNS, (page + 1) * FLEET_COLUMNS).map((card) => card.id),
+      });
+    }
+  }
+
   const configuration = parseDashboardConfiguration({
     version: 1,
     title: eink.title,
-    columns: eink.hosts.length > 2 ? 3 : 2,
+    columns: eink.hosts.length > 2 ? FLEET_COLUMNS : 2,
     visualDensity: 'standard',
     screenPaging: true,
-    cards: [
-      { id: 'eink-hosts', type: 'hosts', title: 'Computers', size: 'medium', binding: { source: 'eink-snapshot' } },
-      { id: 'eink-summary', type: 'statistics', title: 'Fleet Summary', size: 'small', binding: { source: 'eink-snapshot' } },
-      { id: 'eink-capacity', type: 'gauges', title: 'Fleet Averages', size: 'small', binding: { source: 'eink-snapshot' } },
-      { id: 'eink-health', type: 'health', title: 'Host Health', size: 'medium', binding: { source: 'eink-snapshot' } },
-    ],
-    sections: [
-      { id: 'overview', title: eink.title, cardIDs: ['eink-hosts', 'eink-summary', 'eink-capacity', 'eink-health'] },
-    ],
+    cards: paged ? [...overview, ...hostCardConfigs] : overview,
+    sections,
   });
 
   const sourceLabel = eink.provenance === 'fixture' ? 'Compact snapshot (synthetic)' : 'Compact snapshot';
+  const toSnapshot = (/** @type {string} */ id, /** @type {string} */ title, /** @type {string} */ family, /** @type {any[]} */ items) =>
+    parseWidgetSnapshot({
+      config: { id, title, family, source: sourceLabel, provenance: eink.provenance, staleAfter: eink.staleAfter },
+      value: { family, items },
+      sampledAt: eink.sampledAtMs,
+      sourceIsStale: eink.stale,
+    });
+  const healthSnapshot = toSnapshot('eink-health', healthCard.title, 'health', []);
   const snapshots = [
-    parseWidgetSnapshot({
-      config: { id: 'eink-hosts', title: 'Computers', family: 'metrics', source: sourceLabel, provenance: eink.provenance, staleAfter: eink.staleAfter },
-      value: { family: 'metrics', items: eink.hosts },
-      sampledAt: eink.sampledAtMs,
-      sourceIsStale: eink.stale,
-    }),
-    parseWidgetSnapshot({
-      config: { id: 'eink-summary', title: 'Fleet Summary', family: 'statistics', source: sourceLabel, provenance: eink.provenance, staleAfter: eink.staleAfter },
-      value: {
-        family: 'statistics',
-        items: [
-          { id: 'hosts-up', label: 'Hosts Online', value: `${hostsUp} / ${eink.hosts.length}`, unit: '' },
-          { id: 'avg-cpu', label: 'Avg CPU', value: avg(cpuValues), unit: '%' },
-          { id: 'avg-mem', label: 'Avg Memory', value: avg(memValues), unit: '%' },
-          { id: 'avg-disk', label: 'Avg Disk', value: avg(diskValues), unit: '%' },
-        ],
-      },
-      sampledAt: eink.sampledAtMs,
-      sourceIsStale: eink.stale,
-    }),
-    parseWidgetSnapshot({
-      config: { id: 'eink-capacity', title: 'Fleet Averages', family: 'gauges', source: sourceLabel, provenance: eink.provenance, staleAfter: eink.staleAfter },
-      value: {
-        family: 'gauges',
-        items: [
-          { id: 'gauge-cpu', title: 'CPU Load', value: avg(cpuValues), unit: '%', minimum: 0, maximum: 100 },
-          { id: 'gauge-mem', title: 'Memory Usage', value: avg(memValues), unit: '%', minimum: 0, maximum: 100 },
-          { id: 'gauge-disk', title: 'Disk Usage', value: avg(diskValues), unit: '%', minimum: 0, maximum: 100 },
-        ],
-      },
-      sampledAt: eink.sampledAtMs,
-      sourceIsStale: eink.stale,
-    }),
-    parseWidgetSnapshot({
-      config: { id: 'eink-health', title: 'Host Health', family: 'health', source: sourceLabel, provenance: eink.provenance, staleAfter: eink.staleAfter },
-      value: { family: 'health', items: fleetHealthItems },
-      sampledAt: eink.sampledAtMs,
-      sourceIsStale: eink.stale,
-    }),
+    ...hostCards.map((card) => toSnapshot(card.id, card.title, 'metrics', card.hosts)),
+    toSnapshot('eink-summary', 'Fleet Summary', 'statistics', [
+      { id: 'hosts-up', label: 'Hosts Online', value: `${hostsUp} / ${eink.hosts.length}`, unit: '' },
+      { id: 'avg-cpu', label: 'Avg CPU', value: avg(cpuValues), unit: '%' },
+      { id: 'avg-mem', label: 'Avg Memory', value: avg(memValues), unit: '%' },
+      { id: 'avg-disk', label: 'Avg Disk', value: avg(diskValues), unit: '%' },
+    ]),
+    toSnapshot('eink-capacity', 'Fleet Averages', 'gauges', [
+      { id: 'gauge-cpu', title: 'CPU Load', value: avg(cpuValues), unit: '%', minimum: 0, maximum: 100 },
+      { id: 'gauge-mem', title: 'Memory Usage', value: avg(memValues), unit: '%', minimum: 0, maximum: 100 },
+      { id: 'gauge-disk', title: 'Disk Usage', value: avg(diskValues), unit: '%', minimum: 0, maximum: 100 },
+    ]),
+    // Set after parsing: these titles are computer names, and the credential-name filter for
+    // source fields would hide a down host called `secrets-vault`. The text is already sanitized.
+    { ...healthSnapshot, value: { family: 'health', items: healthItems } },
   ];
 
   return {
@@ -1322,8 +1401,7 @@ export function parseKioskPayload(input) {
 
   // 2. Compact /v1/eink-snapshot or Beszel systems RecordPage
   if (isPlainObject(data) && (Array.isArray(data.hosts) || Array.isArray(data.systems) || Array.isArray(data.items))) {
-    const eink = parseEinkSnapshot(input);
-    return einkSnapshotToKioskDocument(eink);
+    return einkSnapshotToKioskDocument(normalizeEinkSnapshot(data, byteLength));
   }
 
   // 3. Single WidgetSnapshot object

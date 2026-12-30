@@ -18,6 +18,8 @@ const MINUTE = 60_000;
 
 const payload = (atMs, hosts = [{ id: 'a', name: 'node', status: 'up', cpu: 20, memory: 40 }], extra = {}) =>
   JSON.stringify({ version: 1, provenance: 'live', ...(atMs === null ? {} : { sampledAt: new Date(atMs).toISOString() }), hosts, ...extra });
+/** The compact format stops at 32 hosts; larger fleets arrive as Beszel record pages. */
+const recordPage = (atMs, hosts) => payload(atMs, undefined, { hosts: undefined, items: hosts });
 const hostOf = (document, index = 0) => document.snapshots[0].value.items[index];
 
 function memoryStorage() {
@@ -108,7 +110,7 @@ describe('Recording', () => {
 
     for (let batch = 0; batch < 2; batch += 1) {
       const hosts = Array.from({ length: MAX_RECORDED_HOSTS }, (_, i) => ({ id: `h${batch}-${i}`, name: 'n', status: 'up', cpu: 1 }));
-      feed(recorder, payload(later + MINUTE, hosts), later + MINUTE);
+      feed(recorder, recordPage(later + MINUTE, hosts), later + MINUTE);
     }
     assert.equal(recorder.series.size, MAX_RECORDED_HOSTS);
   });
@@ -184,12 +186,22 @@ describe('Persistence', () => {
     assert.ok(hostOf(feed(recorder, payload(START + MINUTE), START + MINUTE)).trend);
   });
 
+  test('a host keeps its history when the fleet grows and it moves to another card', () => {
+    const recorder = new HostHistoryRecorder(null);
+    const fleet = (count, cpu) => Array.from({ length: count }, (_, i) => ({ id: `h${i}`, name: `h${i}`, status: 'up', cpu }));
+    feed(recorder, recordPage(START, fleet(4, 10)), START);
+    const document = feed(recorder, recordPage(START + MINUTE, fleet(5, 20)), START + MINUTE);
+    const moved = document.snapshots.find((s) => s.id === 'eink-hosts-2').value.items[0];
+    assert.equal(moved.id, 'h3');
+    assert.deepEqual(moved.trend.samples.map((s) => s.cpu), [10, 20]);
+  });
+
   test('a full recorder fits its storage budget', () => {
     const storage = memoryStorage();
     const recorder = new HostHistoryRecorder(storage);
     const hosts = Array.from({ length: MAX_RECORDED_HOSTS }, (_, i) => ({ id: `${i}`.padEnd(80, 'x'), name: 'n', status: 'up', cpu: 99.9, memory: 99.9 }));
     let at = START;
-    for (let i = 0; i < MAX_HISTORY_POINTS; i += 1, at += MINUTE) feed(recorder, payload(at, hosts), at);
+    for (let i = 0; i < MAX_HISTORY_POINTS; i += 1, at += MINUTE) feed(recorder, recordPage(at, hosts), at);
     const restored = new HostHistoryRecorder(storage);
     assert.equal(restored.series.size, MAX_RECORDED_HOSTS);
     assert.equal([...restored.series.values()][0].length, MAX_HISTORY_POINTS);

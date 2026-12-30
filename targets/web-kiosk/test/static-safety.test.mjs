@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
 import {
+  HOST_SORT_MODES,
   buildSparklineSegments,
+  filterAndSortHosts,
+  findNearestSparklineSample,
   formatBytesPerSecond,
   formatMetricValue,
   formatUptime,
@@ -65,6 +68,7 @@ describe('Static XSS, CSP, zero-dependency, and accessibility safety checks', ()
     assert.match(css, /:root\[data-theme="dark"\]/);
     assert.match(css, /:root\[data-theme="light"\]/);
     assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+    assert.match(css, /@media\s*\(prefers-reduced-transparency:\s*reduce\)/);
     assert.doesNotMatch(css, /@import\b|url\(\s*['"]?https?:/i);
   });
 });
@@ -121,6 +125,35 @@ describe('App formatting, query parsing, sparklines, and bounded response reader
     assert.equal(geom.max, 30);
     assert.equal(geom.avg, 20);
     assert.equal(geom.latest, 20);
+    assert.equal(geom.samples.length, 4);
+
+    assert.equal(findNearestSparklineSample([], 50), null);
+    assert.equal(findNearestSparklineSample(geom.samples, -10)?.value, 10);
+    assert.equal(findNearestSparklineSample(geom.samples, 999)?.value, 20);
+    const midX = (geom.samples[1].x + geom.samples[2].x) / 2;
+    assert.equal(findNearestSparklineSample(geom.samples, midX)?.dateMs, 2_000);
+    assert.equal(findNearestSparklineSample(geom.samples, geom.samples[2].x + 1)?.dateMs, 5_000);
+  });
+
+  test('filterAndSortHosts filters attention states and sorts metrics with nulls last', () => {
+    const hosts = [
+      { id: 'h1', name: 'Healthy Low', status: 'up', cpu: 18, memory: 40, disk: 30 },
+      { id: 'h2', name: 'Hot CPU', status: 'up', cpu: 91, memory: 55, disk: 45 },
+      { id: 'h3', name: 'Down Host', status: 'down', cpu: null, memory: null, disk: 60 },
+      { id: 'h4', name: 'Warn Disk', status: 'up', cpu: 25, memory: 30, disk: 82 },
+    ];
+
+    assert.deepEqual(HOST_SORT_MODES, ['default', 'cpu', 'memory', 'disk']);
+    assert.deepEqual(filterAndSortHosts(hosts).map((h) => h.id), ['h1', 'h2', 'h3', 'h4']);
+    assert.deepEqual(filterAndSortHosts(hosts, { attentionOnly: true }).map((h) => h.id), ['h2', 'h3', 'h4']);
+    assert.deepEqual(filterAndSortHosts(hosts, { sortBy: 'cpu' }).map((h) => h.id), ['h2', 'h4', 'h1', 'h3']);
+    assert.deepEqual(filterAndSortHosts(hosts, { sortBy: 'disk' }).map((h) => h.id), ['h4', 'h3', 'h2', 'h1']);
+    assert.deepEqual(filterAndSortHosts(hosts, { attentionOnly: true, sortBy: 'memory' }).map((h) => h.id), ['h2', 'h4', 'h3']);
+
+    const q = parseQueryOptions('?attention=1&sort=cpu');
+    assert.equal(q.attentionOnly, true);
+    assert.equal(q.hostSort, 'cpu');
+    assert.equal(parseQueryOptions('?sort=bogus').hostSort, undefined);
   });
 
   test('buildSparklineSegments does not draw noise as a spike when given a minimum span', () => {
