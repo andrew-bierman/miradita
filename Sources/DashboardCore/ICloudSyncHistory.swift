@@ -205,18 +205,26 @@ public final class ICloudSyncHistoryStore: @unchecked Sendable {
     }
 
     private func persistHistoryLocked(_ history: [ICloudSyncEnvelope], keeping minimum: Int, reservedBytes: Int) throws {
-        let encoder = JSONEncoder()
+        let encoder = DashboardJSONCoders.encoder
         let reserved = reservedBytes + (store.data(forKey: Self.currentEnvelopeKey)?.count ?? 0)
-        var kept = history
-        var data = try encoder.encode(kept)
-        while data.count + reserved > byteBudget, kept.count > minimum {
-            kept.removeLast()
-            data = try encoder.encode(kept)
+        let encodedItems = try history.map { try encoder.encode($0) }
+        var keepCount = encodedItems.count
+        var totalBytes = Self.jsonArrayByteCount(encodedItems)
+        while totalBytes + reserved > byteBudget, keepCount > minimum {
+            let dropped = encodedItems[keepCount - 1].count
+            keepCount -= 1
+            totalBytes -= dropped + (keepCount > 0 ? 1 : 0)
         }
-        guard kept.isEmpty || data.count + reserved <= byteBudget else { throw ICloudSyncHistoryError.budgetExceeded }
-        store.set(kept.isEmpty ? nil : data, forKey: Self.historyKey)
+        guard keepCount == 0 || totalBytes + reserved <= byteBudget else { throw ICloudSyncHistoryError.budgetExceeded }
+        if keepCount == 0 {
+            store.set(nil, forKey: Self.historyKey)
+            _ = store.synchronize()
+            return
+        }
+        let data = Self.assembleJSONArray(encodedItems.prefix(keepCount), exactByteCount: totalBytes)
+        store.set(data, forKey: Self.historyKey)
         _ = store.synchronize()
-        guard kept.isEmpty || store.data(forKey: Self.historyKey) == data else { throw ICloudSyncHistoryError.budgetExceeded }
+        guard store.data(forKey: Self.historyKey) == data else { throw ICloudSyncHistoryError.budgetExceeded }
     }
 
     /// Pushes a local candidate envelope into KVS using last-write-wins by `(updatedAt, revision)`.
@@ -379,7 +387,7 @@ public final class ICloudSyncHistoryStore: @unchecked Sendable {
     private func loadCurrentLocked() throws -> ICloudSyncEnvelope? {
         guard let data = store.data(forKey: Self.currentEnvelopeKey) else { return nil }
         do {
-            return try JSONDecoder().decode(ICloudSyncEnvelope.self, from: data).validated()
+            return try DashboardJSONCoders.decoder.decode(ICloudSyncEnvelope.self, from: data).validated()
         } catch let error as ICloudSyncHistoryError {
             throw error
         } catch {
@@ -390,7 +398,7 @@ public final class ICloudSyncHistoryStore: @unchecked Sendable {
     private func loadHistoryLocked() throws -> [ICloudSyncEnvelope] {
         guard let data = store.data(forKey: Self.historyKey) else { return [] }
         do {
-            let decoded = try JSONDecoder().decode([ICloudSyncEnvelope].self, from: data)
+            let decoded = try DashboardJSONCoders.decoder.decode([ICloudSyncEnvelope].self, from: data)
             return try decoded.map { try $0.validated() }
         } catch let error as ICloudSyncHistoryError {
             throw error
@@ -409,23 +417,51 @@ public final class ICloudSyncHistoryStore: @unchecked Sendable {
     }
 
     private func persistLocked(current: ICloudSyncEnvelope, history: [ICloudSyncEnvelope]) throws -> [ICloudSyncEnvelope] {
-        let encoder = JSONEncoder()
+        let encoder = DashboardJSONCoders.encoder
         let currentData = try encoder.encode(current)
         guard currentData.count <= byteBudget else {
             throw ICloudSyncHistoryError.budgetExceeded
         }
 
-        var trimmedHistory = Array(history.prefix(maxHistoryCount))
-        var historyData = try encoder.encode(trimmedHistory)
-
-        while currentData.count + historyData.count > byteBudget, !trimmedHistory.isEmpty {
-            trimmedHistory.removeLast()
-            historyData = try encoder.encode(trimmedHistory)
+        let capped = Array(history.prefix(maxHistoryCount))
+        let encodedItems = try capped.map { try encoder.encode($0) }
+        let available = byteBudget - currentData.count
+        var keepCount = encodedItems.count
+        var totalBytes = Self.jsonArrayByteCount(encodedItems)
+        while totalBytes > available, keepCount > 0 {
+            let dropped = encodedItems[keepCount - 1].count
+            keepCount -= 1
+            totalBytes -= dropped + (keepCount > 0 ? 1 : 0)
         }
+
+        let trimmedHistory = Array(capped.prefix(keepCount))
+        let historyData = Self.assembleJSONArray(encodedItems.prefix(keepCount), exactByteCount: totalBytes)
 
         store.set(currentData, forKey: Self.currentEnvelopeKey)
         store.set(historyData, forKey: Self.historyKey)
         _ = store.synchronize()
         return trimmedHistory
+    }
+
+    private static func jsonArrayByteCount(_ items: [Data]) -> Int {
+        guard !items.isEmpty else { return 2 }
+        var total = 2 + (items.count - 1)
+        for item in items { total += item.count }
+        return total
+    }
+
+    private static func assembleJSONArray(_ items: ArraySlice<Data>, exactByteCount: Int) -> Data {
+        guard !items.isEmpty else { return Data([0x5B, 0x5D]) }
+        var result = Data()
+        result.reserveCapacity(exactByteCount)
+        result.append(0x5B)
+        var first = true
+        for item in items {
+            if !first { result.append(0x2C) }
+            first = false
+            result.append(item)
+        }
+        result.append(0x5D)
+        return result
     }
 }
