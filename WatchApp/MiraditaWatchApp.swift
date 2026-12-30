@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 @main
 struct MiraditaWatchApp: App {
@@ -10,12 +9,29 @@ private struct WatchDashboard: View {
     @State private var store = DashboardStore()
     @State private var scenario: DemoScenario = .healthy
     @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
+        let now = Date()
+        let fleetSummary = WatchSnapshotSummary.project(hosts: store.hosts, now: now)
+        let summariesByID = Dictionary(fleetSummary.prioritizedHosts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
         NavigationStack {
             List {
                 Section {
                     Text("Sample data only").font(.headline)
                     Text("Live account setup is not available on Watch yet.").font(.caption)
+                    if !store.hosts.isEmpty {
+                        HStack {
+                            Label(fleetSummary.headline, systemImage: fleetSummary.overallTone.systemImage)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(toneColor(fleetSummary.overallTone))
+                            Spacer(minLength: 4)
+                            Text(fleetSummary.availabilityGauge.formattedValue)
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityIdentifier("watch-fleet-summary")
+                    }
                 }
                 if store.loading { ProgressView("Loading samples") }
                 if store.error != nil {
@@ -23,16 +39,32 @@ private struct WatchDashboard: View {
                     Text("Choose Healthy in Demo scenes to recover.").font(.caption)
                 }
                 ForEach(store.hosts) { host in
+                    let hostSummary = summariesByID[host.id]
                     NavigationLink {
-                        WatchHostDetail(store: store, hostID: host.id)
+                        WatchHostDetailView(store: store, hostID: host.id)
                     } label: {
-                        VStack(alignment: .leading) {
-                            Text(host.name).font(.headline)
-                            Label(host.state == .up ? host.state.title() : "\(host.state.title()) • \(String(localized: "Last known values"))", systemImage: host.state.systemImage)
-                            Text("CPU \(MetricFormatting.percent(host.cpu)) • RAM \(MetricFormatting.percent(host.memory))").font(.caption)
-                            if host.isStale(at: Date()) { Text("Stale sample").font(.caption) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(host.name).font(.headline)
+                                Spacer(minLength: 4)
+                                if let gauge = hostSummary?.complicationGauge {
+                                    Text(gauge.formattedValue)
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(toneColor(gauge.tone))
+                                }
+                            }
+                            Label(
+                                host.state == .up
+                                    ? host.state.title()
+                                    : "\(host.state.title()) • \(String(localized: "Last known values"))",
+                                systemImage: host.state.systemImage
+                            )
+                            Text("CPU \(MetricFormatting.percent(host.cpu)) • RAM \(MetricFormatting.percent(host.memory))")
+                                .font(.caption)
+                            if host.isStale(at: now) { Text("Stale sample").font(.caption) }
                         }
-                    }.accessibilityIdentifier("watch-host-\(host.id)")
+                    }
+                    .accessibilityIdentifier("watch-host-\(host.id)")
                 }
                 if !store.loading && store.hosts.isEmpty && store.error == nil {
                     Text("No hosts in this demo scene")
@@ -52,47 +84,18 @@ private struct WatchDashboard: View {
             .task(id: scenario) { await reload() }
         }
     }
+
+    private func toneColor(_ tone: WatchHealthTone) -> Color {
+        switch tone {
+        case .healthy: .green
+        case .warning: .orange
+        case .critical: .red
+        case .unknown: .secondary
+        }
+    }
+
     private func reload() async {
         store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true)
         await store.refresh()
-    }
-}
-
-private struct WatchHostDetail: View {
-    let store: DashboardStore
-    let hostID: String
-    var body: some View {
-        List {
-            if let host = store.hosts.first(where: { $0.id == hostID }) {
-                Section("Sample data") {
-                    Label(host.state == .up ? host.state.title() : "\(host.state.title()) • \(String(localized: "Last known values"))", systemImage: host.state.systemImage)
-                    if host.isStale(at: Date()) { Text("Stale sample") }
-                    if let date = host.sampledAt {
-                        Text(date, format: .dateTime.hour().minute().second())
-                            .accessibilityLabel("Sample time \(MetricFormatting.timestamp(date))")
-                    }
-                }
-                Section("Utilization") {
-                    LabeledContent("CPU", value: MetricFormatting.value(host.cpu, unit: .percent))
-                    LabeledContent("Memory", value: MetricFormatting.value(host.memory, unit: .percent))
-                    LabeledContent("Storage", value: MetricFormatting.value(host.disk, unit: .percent))
-                    LabeledContent("Network", value: MetricFormatting.network(host.bytesPerSecond))
-                }
-                Section("CPU history • Sample data") {
-                    let points = MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })
-                    Chart(points) { point in
-                        LineMark(x: .value("Time", point.date), y: .value("CPU percent", point.value), series: .value("Segment", point.segment))
-                    }
-                    .chartYScale(domain: 0...100)
-                    .frame(height: 100)
-                    .accessibilityLabel("CPU history, \(points.count) reported samples")
-                    if let low = points.map(\.value).min(), let high = points.map(\.value).max() {
-                        Text("Range \(MetricFormatting.percent(low)) to \(MetricFormatting.percent(high))").font(.caption)
-                    }
-                }
-            } else {
-                ContentUnavailableView("Host unavailable", systemImage: "desktopcomputer", description: Text("Go back to choose another host."))
-            }
-        }.navigationTitle(store.hosts.first(where: { $0.id == hostID })?.name ?? "Host")
     }
 }
