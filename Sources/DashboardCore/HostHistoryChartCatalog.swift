@@ -5,15 +5,112 @@ public enum HostHistoryChartCatalog {
     public static let allSectionIDs: Set<String> = ["cpu", "memory", "swap", "storage", "network", "interfaces", "diskIO", "load", "temperatures", "filesystems", "gpu", "battery", "fans", "wifi", "containers", "system"]
     public static func series(history: [MetricPoint], visibleSectionIDs: Set<String>? = nil, locale: Locale = .current) -> [HostMetricChartDescriptor] {
         let gib = 1_073_741_824.0, mib = 1_048_576.0
-        var result = [HostMetricChartDescriptor(id: "cpu", sectionID: "cpu", title: String(localized: "CPU", locale: locale), unit: "%", boundedPercentage: true, read: { $0.cpu })]
+        func isVisible(_ section: String) -> Bool {
+            visibleSectionIDs?.contains(section) ?? true
+        }
+        var result: [HostMetricChartDescriptor] = []
+        if isVisible("cpu") {
+            result.append(HostMetricChartDescriptor(id: "cpu", sectionID: "cpu", title: String(localized: "CPU", locale: locale), unit: "%", boundedPercentage: true, read: { $0.cpu }))
+        }
         func add(_ section: String, _ id: String, _ title: String, _ unit: String,
                  _ read: @escaping @Sendable (MetricPoint) -> Double?, boundedPercentage: Bool? = nil) {
-            guard visibleSectionIDs?.contains(section) ?? true else { return }
+            guard isVisible(section) else { return }
             result.append(HostMetricChartDescriptor(id: id, sectionID: section, title: title, unit: unit,
                 boundedPercentage: boundedPercentage ?? (unit == "%"), read: read))
         }
-        if let visibleSectionIDs, !visibleSectionIDs.contains("cpu") { result.removeAll() }
-        let coreCount = history.map { $0.metrics?.cpuCoreUsagePercent?.count ?? 0 }.max() ?? 0
+
+        // Single pass over history to discover per-section dynamic series and optional
+        // capability flags instead of repeated flatMap/contains/sort scans.
+        struct GPUInfo {
+            var name: String
+            var hasPackagePower = false
+            var engines = Set<String>()
+        }
+        struct FilesystemFlags {
+            var hasTotalRead = false
+            var hasTotalWrite = false
+            var hasDiskIO = false
+            var hasMaxRead = false
+            var hasMaxWrite = false
+            var hasMaxDiskIO = false
+        }
+
+        let needCPU = isVisible("cpu")
+        let needInterfaces = isVisible("interfaces")
+        let needFans = isVisible("fans")
+        let needWifi = isVisible("wifi")
+        let needTemps = isVisible("temperatures")
+        let needGPU = isVisible("gpu")
+        let needFilesystems = isVisible("filesystems")
+        let needStorage = isVisible("storage")
+        let needContainers = isVisible("containers")
+
+        var coreCount = 0
+        var interfaces = Set<String>()
+        var fans = Set<String>()
+        var wifi = Set<String>()
+        var sensors = Set<String>()
+        var gpus: [String: GPUInfo] = [:]
+        var filesystems: [String: FilesystemFlags] = [:]
+        var latestPools: [String: (date: Date, pool: ZFSPoolMetrics)] = [:]
+        var containers = Set<String>()
+
+        if needCPU || needInterfaces || needFans || needWifi || needTemps || needGPU || needFilesystems || needStorage || needContainers {
+            for point in history {
+                guard let metrics = point.metrics else { continue }
+                if needCPU, let cores = metrics.cpuCoreUsagePercent, cores.count > coreCount {
+                    coreCount = cores.count
+                }
+                if needInterfaces {
+                    for iface in metrics.networkInterfaces { interfaces.insert(iface.id) }
+                }
+                if needFans {
+                    for id in metrics.fanRPM.keys { fans.insert(id) }
+                }
+                if needWifi {
+                    for id in metrics.wifiSignalDBm.keys { wifi.insert(id) }
+                }
+                if needTemps {
+                    for sensor in metrics.temperaturesCelsius.keys { sensors.insert(sensor) }
+                }
+                if needGPU {
+                    for gpu in metrics.gpus {
+                        var info = gpus[gpu.id] ?? GPUInfo(name: gpu.name)
+                        info.name = gpu.name
+                        if gpu.packagePowerWatts != nil { info.hasPackagePower = true }
+                        for engine in gpu.engines.keys { info.engines.insert(engine) }
+                        gpus[gpu.id] = info
+                    }
+                }
+                if needFilesystems {
+                    for fs in metrics.filesystems {
+                        var flags = filesystems[fs.id] ?? FilesystemFlags()
+                        if fs.totalReadBytes != nil { flags.hasTotalRead = true }
+                        if fs.totalWriteBytes != nil { flags.hasTotalWrite = true }
+                        if fs.diskIO != nil { flags.hasDiskIO = true }
+                        if fs.maxReadBytesPerSecond != nil { flags.hasMaxRead = true }
+                        if fs.maxWriteBytesPerSecond != nil { flags.hasMaxWrite = true }
+                        if fs.maxDiskIO != nil { flags.hasMaxDiskIO = true }
+                        filesystems[fs.id] = flags
+                    }
+                }
+                if needStorage {
+                    for pool in metrics.zfsPools {
+                        if let existing = latestPools[pool.id] {
+                            if point.date >= existing.date {
+                                latestPools[pool.id] = (point.date, pool)
+                            }
+                        } else {
+                            latestPools[pool.id] = (point.date, pool)
+                        }
+                    }
+                }
+                if needContainers {
+                    for container in metrics.containers { containers.insert(container.name) }
+                }
+            }
+        }
+
         for index in 0..<coreCount {
             add("cpu", "core:\(index)", String(localized: "CPU core \(index + 1)", locale: locale), "%", { point in
                 guard let cores = point.metrics?.cpuCoreUsagePercent, cores.indices.contains(index) else { return nil }
@@ -23,15 +120,14 @@ public enum HostHistoryChartCatalog {
         add("battery", "battery", String(localized: "Battery charge", locale: locale), "%", { $0.metrics?.batteryPercent })
         add("diskIO", "disk-latency-read", String(localized: "Read latency", locale: locale), "ms", { $0.metrics?.diskIO?.readAwaitMilliseconds })
         add("diskIO", "disk-latency-write", String(localized: "Write latency", locale: locale), "ms", { $0.metrics?.diskIO?.writeAwaitMilliseconds })
-        let interfaces = Set(history.flatMap { $0.metrics?.networkInterfaces.map(\.id) ?? [] })
         for id in interfaces.sorted() {
             add("interfaces", "interface-upload:\(id)", String(localized: "\(id) upload", locale: locale), "MiB/s", { $0.metrics?.networkInterfaces.first { $0.id == id }?.uploadBytesPerSecond.map { $0 / mib } })
             add("interfaces", "interface-download:\(id)", String(localized: "\(id) download", locale: locale), "MiB/s", { $0.metrics?.networkInterfaces.first { $0.id == id }?.downloadBytesPerSecond.map { $0 / mib } })
         }
-        for id in Set(history.flatMap { $0.metrics?.fanRPM.keys.map { $0 } ?? [] }).sorted() {
+        for id in fans.sorted() {
             add("fans", "fan:\(id)", id, "RPM", { $0.metrics?.fanRPM[id] })
         }
-        for id in Set(history.flatMap { $0.metrics?.wifiSignalDBm.keys.map { $0 } ?? [] }).sorted() {
+        for id in wifi.sorted() {
             add("wifi", "wifi:\(id)", id, "dBm", { $0.metrics?.wifiSignalDBm[id] })
         }
         add("memory", "memory", String(localized: "Memory utilization", locale: locale), "%", { $0.memory })
@@ -43,34 +139,32 @@ public enum HostHistoryChartCatalog {
         add("diskIO", "disk-read", String(localized: "Disk read", locale: locale), "MiB/s", { $0.metrics?.diskReadBytesPerSecond.map { $0 / mib } })
         add("diskIO", "disk-write", String(localized: "Disk write", locale: locale), "MiB/s", { $0.metrics?.diskWriteBytesPerSecond.map { $0 / mib } })
         add("load", "load", String(localized: "Load average (1 minute)", locale: locale), "load", { $0.metrics?.loadAverage?.first })
-        let sensors = Set(history.flatMap { $0.metrics?.temperaturesCelsius.keys.map { $0 } ?? [] })
         for sensor in sensors.sorted() { add("temperatures", "temperature:\(sensor)", sensor, "°C", { $0.metrics?.temperaturesCelsius[sensor] }) }
-        let gpus = Dictionary(history.flatMap { $0.metrics?.gpus ?? [] }.map { ($0.id, $0.name) }, uniquingKeysWith: { _, latest in latest })
         for id in gpus.keys.sorted() {
-            let name = gpus[id] ?? id
+            guard let info = gpus[id] else { continue }
+            let name = info.name
             add("gpu", "gpu:\(id)", String(localized: "\(name) utilization", locale: locale), "%", { $0.metrics?.gpus.first { $0.id == id }?.usagePercent })
             add("gpu", "gpu-memory:\(id)", String(localized: "\(name) memory used", locale: locale), "GiB", { $0.metrics?.gpus.first { $0.id == id }?.memoryUsedBytes.map { $0 / gib } })
             add("gpu", "gpu-power:\(id)", String(localized: "\(name) power", locale: locale), "W", { $0.metrics?.gpus.first { $0.id == id }?.powerWatts })
-            if history.contains(where: { point in point.metrics?.gpus.first { $0.id == id }?.packagePowerWatts != nil }) {
+            if info.hasPackagePower {
                 add("gpu", "gpu-package-power:\(id)", String(localized: "\(name) package power", locale: locale), "W", { $0.metrics?.gpus.first { $0.id == id }?.packagePowerWatts })
             }
-            let engines = Set(history.flatMap { point in point.metrics?.gpus.first { $0.id == id }?.engines.keys.map { $0 } ?? [] })
-            for engine in engines.sorted() {
+            for engine in info.engines.sorted() {
                 add("gpu", "gpu-engine:\(id):\(engine)", String(localized: "\(name) \(engine)", locale: locale), "%", { $0.metrics?.gpus.first { $0.id == id }?.engines[engine] })
             }
         }
-        let filesystems = Set(history.flatMap { $0.metrics?.filesystems.map(\.id) ?? [] })
-        for id in filesystems.sorted() {
+        for id in filesystems.keys.sorted() {
+            guard let flags = filesystems[id] else { continue }
             add("filesystems", "filesystem-used:\(id)", String(localized: "\(id) used", locale: locale), "GiB", { hostFilesystem(id, in: $0)?.usedBytes.map { $0 / gib } })
             add("filesystems", "filesystem-read:\(id)", String(localized: "\(id) read", locale: locale), "MiB/s", { hostFilesystem(id, in: $0)?.readBytesPerSecond.map { $0 / mib } })
             add("filesystems", "filesystem-write:\(id)", String(localized: "\(id) write", locale: locale), "MiB/s", { hostFilesystem(id, in: $0)?.writeBytesPerSecond.map { $0 / mib } })
-            if history.contains(where: { hostFilesystem(id, in: $0)?.totalReadBytes != nil }) {
+            if flags.hasTotalRead {
                 add("filesystems", "filesystem-total-read:\(id)", String(localized: "\(id) total read", locale: locale), "GiB", { hostFilesystem(id, in: $0)?.totalReadBytes.map { $0 / gib } })
             }
-            if history.contains(where: { hostFilesystem(id, in: $0)?.totalWriteBytes != nil }) {
+            if flags.hasTotalWrite {
                 add("filesystems", "filesystem-total-write:\(id)", String(localized: "\(id) total written", locale: locale), "GiB", { hostFilesystem(id, in: $0)?.totalWriteBytes.map { $0 / gib } })
             }
-            if history.contains(where: { hostFilesystem(id, in: $0)?.diskIO != nil }) {
+            if flags.hasDiskIO {
                 add("filesystems", "filesystem-utilization:\(id)", String(localized: "\(id) I/O utilization", locale: locale), "%", { hostFilesystem(id, in: $0)?.diskIO?.utilizationPercent })
                 add("filesystems", "filesystem-read-time:\(id)", String(localized: "\(id) read time", locale: locale), "%", { hostFilesystem(id, in: $0)?.diskIO?.readTimePercent })
                 add("filesystems", "filesystem-write-time:\(id)", String(localized: "\(id) write time", locale: locale), "%", { hostFilesystem(id, in: $0)?.diskIO?.writeTimePercent })
@@ -78,13 +172,13 @@ public enum HostHistoryChartCatalog {
                 add("filesystems", "filesystem-latency-write:\(id)", String(localized: "\(id) write latency", locale: locale), "ms", { hostFilesystem(id, in: $0)?.diskIO?.writeAwaitMilliseconds })
                 add("filesystems", "filesystem-weighted-io:\(id)", String(localized: "\(id) weighted I/O", locale: locale), "%", { hostFilesystem(id, in: $0)?.diskIO?.weightedIOPercent }, boundedPercentage: false)
             }
-            if history.contains(where: { hostFilesystem(id, in: $0)?.maxReadBytesPerSecond != nil }) {
+            if flags.hasMaxRead {
                 add("filesystems", "filesystem-read-max:\(id)", String(localized: "\(id) read peak", locale: locale), "MiB/s", { hostFilesystem(id, in: $0)?.maxReadBytesPerSecond.map { $0 / mib } })
             }
-            if history.contains(where: { hostFilesystem(id, in: $0)?.maxWriteBytesPerSecond != nil }) {
+            if flags.hasMaxWrite {
                 add("filesystems", "filesystem-write-max:\(id)", String(localized: "\(id) write peak", locale: locale), "MiB/s", { hostFilesystem(id, in: $0)?.maxWriteBytesPerSecond.map { $0 / mib } })
             }
-            if history.contains(where: { hostFilesystem(id, in: $0)?.maxDiskIO != nil }) {
+            if flags.hasMaxDiskIO {
                 add("filesystems", "filesystem-utilization-max:\(id)", String(localized: "\(id) I/O utilization peak", locale: locale), "%", { hostFilesystem(id, in: $0)?.maxDiskIO?.utilizationPercent })
                 add("filesystems", "filesystem-read-time-max:\(id)", String(localized: "\(id) read time peak", locale: locale), "%", { hostFilesystem(id, in: $0)?.maxDiskIO?.readTimePercent })
                 add("filesystems", "filesystem-write-time-max:\(id)", String(localized: "\(id) write time peak", locale: locale), "%", { hostFilesystem(id, in: $0)?.maxDiskIO?.writeTimePercent })
@@ -94,12 +188,8 @@ public enum HostHistoryChartCatalog {
             }
         }
         // ZFS pools are carried with the root storage metrics. Pools that opted out of usage or I/O charts are omitted.
-        var latestPools: [String: ZFSPoolMetrics] = [:]
-        for point in history.sorted(by: { $0.date < $1.date }) {
-            for pool in point.metrics?.zfsPools ?? [] { latestPools[pool.id] = pool }
-        }
         for id in latestPools.keys.sorted() {
-            guard let pool = latestPools[id] else { continue }
+            guard let pool = latestPools[id]?.pool else { continue }
             let name = pool.name
             if !pool.hideUsage {
                 add("storage", "pool-total:\(id)", String(localized: "\(name) total", locale: locale), "GiB", { point in point.metrics?.zfsPools.first { $0.id == id }?.totalBytes.map { $0 / gib } })
@@ -110,7 +200,6 @@ public enum HostHistoryChartCatalog {
                 add("storage", "pool-write:\(id)", String(localized: "\(name) write", locale: locale), "MiB/s", { point in point.metrics?.zfsPools.first { $0.id == id }?.writeBytesPerSecond.map { $0 / mib } })
             }
         }
-        let containers = Set(history.flatMap { $0.metrics?.containers.map(\.name) ?? [] })
         for name in containers.sorted() {
             add("containers", "container-cpu:\(name)", String(localized: "\(name) CPU", locale: locale), "%", { hostContainer(name, in: $0)?.cpuPercent })
             add("containers", "container-memory:\(name)", String(localized: "\(name) memory used", locale: locale), "GiB", { hostContainer(name, in: $0)?.memoryBytes.map { $0 / gib } })
