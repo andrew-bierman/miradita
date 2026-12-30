@@ -278,3 +278,32 @@ test('auth-refresh, proxy widget bindings, rate limiter, and read-only method gu
   assert.equal((await worker.fetch(request('/api/health', token), { ...env, REQUEST_LIMITER: { limit: async () => ({ success: false }) } })).status, 429);
   assert.equal((await worker.fetch(new Request('https://demo.example.invalid/api/health'), env)).status, 503);
 });
+
+test('cached HMAC signing keys support concurrent auth and clean rotation past cache capacity', async () => {
+  const worker = createWorker(() => epoch);
+  const rotatedKeys = Array.from({ length: 12 }, (_, i) => `synthetic-rotated-signing-key-${String(i).padStart(2, '0')}-padding`);
+  const tokens = await Promise.all(
+    rotatedKeys.map(async (SESSION_SIGNING_KEY) => {
+      const res = await worker.fetch(request('/api/collections/users/auth-with-password', null, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ identity: 'synthetic@example.invalid', password: env.SYNTHETIC_PASSWORD })
+      }), { ...env, SESSION_SIGNING_KEY });
+      assert.equal(res.status, 200);
+      return (await res.json()).token;
+    })
+  );
+
+  // Every key verifies its own token concurrently and rejects tokens signed by other keys
+  const checks = await Promise.all(
+    rotatedKeys.map(async (SESSION_SIGNING_KEY, i) => {
+      const own = await worker.fetch(request('/api/health', tokens[i]), { ...env, SESSION_SIGNING_KEY });
+      const other = await worker.fetch(request('/api/health', tokens[(i + 1) % tokens.length]), { ...env, SESSION_SIGNING_KEY });
+      return [own.status, other.status];
+    })
+  );
+  for (const [ownStatus, otherStatus] of checks) {
+    assert.equal(ownStatus, 200);
+    assert.equal(otherStatus, 401);
+  }
+});

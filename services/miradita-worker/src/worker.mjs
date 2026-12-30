@@ -1,10 +1,21 @@
 import { timingSafeEqual } from 'node:crypto';
 
 const encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
+const fatalUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
 const hostIDs = ['synthetichost001', 'synthetichost002'];
 const accountID = 'syntheticuser01';
 const provenance = 'MIRADITA SYNTHETIC DATA — no real systems';
 const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-miradita-data': 'synthetic' };
+const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+const allowedMethods = new Set(['GET', 'POST']);
+const validScenarios = new Set(['healthy', 'stale', 'empty', 'offline', 'auth-required']);
+const operationalRoutes = new Set(['/api/services', '/api/services/proxy', '/synthetic/deployment', '/v1/eink-snapshot']);
+const basicAuthRegex = /^Basic ([A-Za-z0-9+/]+={0,2})$/i;
+const positiveIntRegex = /^[1-9]\d{0,3}$/;
+const systemStatsFilterRegex = /^system = '(synthetichost001|synthetichost002)' && type = '1m'$/;
+const MAX_CACHED_KEYS = 8;
+const signingKeyCache = new Map();
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers });
 const failure = (status, message) => json({ code: status, message, data: {}, synthetic: true }, status);
 const stamp = seconds => new Date(seconds * 1000).toISOString();
@@ -12,27 +23,39 @@ const encode64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-
 const decode64 = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
 
 async function sameSecret(a, b) {
-  const digest = value => crypto.subtle.digest('SHA-256', encoder.encode(value));
-  return timingSafeEqual(new Uint8Array(await digest(a)), new Uint8Array(await digest(b)));
+  const [left, right] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(a)),
+    crypto.subtle.digest('SHA-256', encoder.encode(b))
+  ]);
+  return timingSafeEqual(new Uint8Array(left), new Uint8Array(right));
 }
 async function operationalBasicAuthorized(request, env) {
   const header = request.headers.get('authorization') ?? '';
   if (header.length > 16384) return false;
-  const match = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(header);
+  const match = basicAuthRegex.exec(header);
   if (!match) return false;
   try {
     const binary = atob(match[1]);
     if (btoa(binary) !== match[1]) return false;
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, value => value.charCodeAt(0)));
+    const text = fatalUtf8Decoder.decode(Uint8Array.from(binary, value => value.charCodeAt(0)));
     const colon = text.indexOf(':');
     if (colon < 1) return false;
-    const identityOK = await sameSecret(text.slice(0, colon), env.SYNTHETIC_EMAIL ?? 'synthetic@example.invalid');
-    const passwordOK = await sameSecret(text.slice(colon + 1), env.SYNTHETIC_PASSWORD);
+    const [identityOK, passwordOK] = await Promise.all([
+      sameSecret(text.slice(0, colon), env.SYNTHETIC_EMAIL ?? 'synthetic@example.invalid'),
+      sameSecret(text.slice(colon + 1), env.SYNTHETIC_PASSWORD)
+    ]);
     return identityOK && passwordOK;
   } catch { return false; }
 }
-async function signingKey(secret) {
-  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+function signingKey(secret) {
+  let pending = signingKeyCache.get(secret);
+  if (!pending) {
+    if (signingKeyCache.size >= MAX_CACHED_KEYS) signingKeyCache.clear();
+    pending = crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+    pending.catch(() => { if (signingKeyCache.get(secret) === pending) signingKeyCache.delete(secret); });
+    signingKeyCache.set(secret, pending);
+  }
+  return pending;
 }
 async function issueToken(secret, now) {
   const payload = encode64(encoder.encode(JSON.stringify({ sub: accountID, exp: now + 86400, nonce: crypto.randomUUID() })));
@@ -40,13 +63,18 @@ async function issueToken(secret, now) {
   return `${payload}.${encode64(new Uint8Array(signature))}`;
 }
 async function authorized(request, secret, now) {
-  const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-  if (token.length > 1024) return false;
-  const pieces = token.split('.');
-  if (pieces.length !== 2) return false;
+  const raw = request.headers.get('authorization');
+  if (!raw) return false;
+  const token = raw.startsWith('Bearer ') ? raw.slice(7) : raw;
+  if (!token || token.length > 1024) return false;
+  const dot = token.indexOf('.');
+  if (dot <= 0 || token.indexOf('.', dot + 1) !== -1) return false;
+  const encodedPayload = token.slice(0, dot);
+  const encodedSignature = token.slice(dot + 1);
+  if (!encodedSignature) return false;
   try {
-    if (!await crypto.subtle.verify('HMAC', await signingKey(secret), decode64(pieces[1]), encoder.encode(pieces[0]))) return false;
-    const payload = JSON.parse(new TextDecoder().decode(decode64(pieces[0])));
+    if (!await crypto.subtle.verify('HMAC', await signingKey(secret), decode64(encodedSignature), encoder.encode(encodedPayload))) return false;
+    const payload = JSON.parse(utf8Decoder.decode(decode64(encodedPayload)));
     return payload.sub === accountID && Number.isInteger(payload.exp) && payload.exp > now && payload.exp <= now + 86400;
   } catch { return false; }
 }
@@ -67,15 +95,19 @@ async function readBody(request) {
   } finally { reader.releaseLock(); }
   const bytes = new Uint8Array(count); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-  return JSON.parse(new TextDecoder().decode(bytes));
+  return JSON.parse(utf8Decoder.decode(bytes));
 }
 function query(url, allowed) {
-  const keys = [...url.searchParams.keys()];
-  return keys.length === new Set(keys).size && keys.every(key => allowed.includes(key));
+  const seen = new Set();
+  for (const key of url.searchParams.keys()) {
+    if (seen.has(key) || !allowed.includes(key)) return false;
+    seen.add(key);
+  }
+  return true;
 }
 function integer(value, fallback, maximum) {
   if (value === null) return fallback;
-  if (!/^[1-9]\d{0,3}$/.test(value)) return null;
+  if (!positiveIntRegex.test(value)) return null;
   const parsed = Number(value); return parsed <= maximum ? parsed : null;
 }
 function stats(index, time) {
@@ -143,20 +175,22 @@ export function createWorker(clock = () => Date.now()) {
   return { async fetch(request, env) {
     try {
       const url = new URL(request.url); const now = Math.floor(clock() / 1000);
-      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      const local = localHosts.has(url.hostname);
       if (!local && (env.ENABLE_PUBLIC !== 'true' || !env.REQUEST_LIMITER)) return failure(503, 'Public service is not enabled.');
       if (env.REQUEST_LIMITER && !(await env.REQUEST_LIMITER.limit({ key: request.headers.get('cf-connecting-ip') ?? 'local' })).success) return failure(429, 'Request limit reached.');
-      if (!['GET', 'POST'].includes(request.method)) return failure(405, 'Method not supported.');
+      if (!allowedMethods.has(request.method)) return failure(405, 'Method not supported.');
       if (!env.SYNTHETIC_PASSWORD || env.SYNTHETIC_PASSWORD.length < 12 || !env.SESSION_SIGNING_KEY || env.SESSION_SIGNING_KEY.length < 32) return failure(503, 'Service bindings are not configured.');
       const scenario = env.SCENARIO ?? 'healthy';
-      if (!['healthy', 'stale', 'empty', 'offline', 'auth-required'].includes(scenario)) return failure(503, 'Unknown synthetic scenario.');
+      if (!validScenarios.has(scenario)) return failure(503, 'Unknown synthetic scenario.');
       if (scenario === 'offline') return failure(503, 'Synthetic upstream outage.');
       if (url.pathname === '/api/collections/users/auth-with-password' && request.method === 'POST') {
         if (url.search) return failure(400, 'Unexpected query.');
         let body; try { body = await readBody(request); } catch { return failure(400, 'Invalid login request.'); }
         if (typeof body?.identity !== 'string' || typeof body?.password !== 'string') return failure(400, 'Invalid login request.');
-        const correctIdentity = await sameSecret(body.identity, env.SYNTHETIC_EMAIL ?? 'synthetic@example.invalid');
-        const correctPassword = await sameSecret(body.password, env.SYNTHETIC_PASSWORD);
+        const [correctIdentity, correctPassword] = await Promise.all([
+          sameSecret(body.identity, env.SYNTHETIC_EMAIL ?? 'synthetic@example.invalid'),
+          sameSecret(body.password, env.SYNTHETIC_PASSWORD)
+        ]);
         if (!correctIdentity || !correctPassword || scenario === 'auth-required') return failure(400, 'Failed to authenticate.');
         return json({ token: await issueToken(env.SESSION_SIGNING_KEY, now), record: { id: accountID }, synthetic: true });
       }
@@ -167,7 +201,7 @@ export function createWorker(clock = () => Date.now()) {
       }
       if (request.method !== 'GET') return failure(405, 'Read-only synthetic capability.');
       // Operational sources support explicit Basic or bearer access; direct Beszel remains token-only.
-      const operational = ['/api/services', '/api/services/proxy', '/synthetic/deployment', '/v1/eink-snapshot'].includes(url.pathname);
+      const operational = operationalRoutes.has(url.pathname);
       const accepted = await authorized(request, env.SESSION_SIGNING_KEY, now)
         || (operational && await operationalBasicAuthorized(request, env));
       if (scenario === 'auth-required' || !accepted) return failure(401, 'Source credentials or session are invalid.');
@@ -193,7 +227,7 @@ export function createWorker(clock = () => Date.now()) {
         }
         if (url.pathname === '/api/collections/system_stats/records') {
           if (!query(url, ['filter', 'sort', 'perPage']) || url.searchParams.get('sort') !== '-created') return failure(400, 'Unsupported history query.');
-          const match = /^system = '(synthetichost001|synthetichost002)' && type = '1m'$/.exec(url.searchParams.get('filter') ?? '');
+          const match = systemStatsFilterRegex.exec(url.searchParams.get('filter') ?? '');
           const n = integer(url.searchParams.get('perPage'), 60, 60);
           if (!match || !n) return failure(400, 'Unsupported history query.');
           const index = hostIDs.indexOf(match[1]), end = Math.floor(now / 60) * 60 - (scenario === 'stale' ? 900 : 0);

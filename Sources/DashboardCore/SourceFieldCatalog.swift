@@ -64,12 +64,21 @@ public struct SourceFieldPath: Codable, Hashable, Sendable {
     /// Array positions can change meaning when the provider reorders its array.
     public var isPositional: Bool { components.contains { if case .index = $0 { true } else { false } } }
     public var displayPath: String {
-        "$" + components.map { component in
+        var result = "$"
+        result.reserveCapacity(1 + components.count * 8)
+        for component in components {
             switch component {
-            case .key(let key): "[\(String(reflecting: key))]"
-            case .index(let index): "[\(index)]"
+            case .key(let key):
+                result.append("[")
+                result.append(String(reflecting: key))
+                result.append("]")
+            case .index(let index):
+                result.append("[")
+                result.append(String(index))
+                result.append("]")
             }
-        }.joined()
+        }
+        return result
     }
     public func resolve(in document: SourceDocument) -> SourceFieldResolution {
         guard var current = document.root else { return .unavailable(.documentUnavailable) }
@@ -79,10 +88,13 @@ public struct SourceFieldPath: Codable, Hashable, Sendable {
             case (.key(let key), .object(let fields)):
                 // Restored selectors must obey redaction even if document construction changes.
                 guard !SourceDocument.isCredentialKey(key) else { return .unavailable(.redacted) }
-                let matches = fields.filter { $0.name == key }
-                guard !matches.isEmpty else { return .unavailable(.missing) }
-                guard matches.count == 1 else { return .unavailable(.ambiguous) }
-                current = matches[0].value
+                var matched: SourceValue?
+                for field in fields where field.name == key {
+                    if matched != nil { return .unavailable(.ambiguous) }
+                    matched = field.value
+                }
+                guard let resolved = matched else { return .unavailable(.missing) }
+                current = resolved
             case (.index(let index), .array(let values)):
                 guard values.indices.contains(index) else { return .unavailable(.missing) }
                 current = values[index]
@@ -131,24 +143,46 @@ public struct SourceFieldCatalog: Sendable, Equatable {
     public init(document: SourceDocument, units: [SourceFieldPath: String] = [:]) {
         unavailableReason = document.unavailableReason
         guard let value = document.root else { root = nil; return }
-        func describe(_ value: SourceValue, name: String, components: [SourceFieldPath.Component], ambiguous: Bool) -> SourceFieldDescriptor {
-            let path = ambiguous ? nil : (try? SourceFieldPath(components: components))
+        var pathComponents: [SourceFieldPath.Component] = []
+        pathComponents.reserveCapacity(8)
+        let hasUnits = !units.isEmpty
+        func describe(_ value: SourceValue, name: String, ambiguous: Bool) -> SourceFieldDescriptor {
+            let path = ambiguous ? nil : (try? SourceFieldPath(components: pathComponents))
             let type: SourceFieldDescriptor.ValueType
             let availability: SourceFieldDescriptor.Availability
             let children: [SourceFieldDescriptor]
             switch value {
             case .object(let fields):
                 type = .object; availability = .container
-                let counts = fields.reduce(into: [String: Int]()) { $0[$1.name, default: 0] += 1 }
-                children = fields.map { field in
-                    describe(field.value, name: field.name, components: components + [.key(field.name)],
-                             ambiguous: ambiguous || counts[field.name, default: 0] > 1)
+                var duplicateNames: Set<String> = []
+                if fields.count > 1 {
+                    var seen: Set<String> = []
+                    seen.reserveCapacity(fields.count)
+                    for field in fields {
+                        if !seen.insert(field.name).inserted {
+                            duplicateNames.insert(field.name)
+                        }
+                    }
                 }
+                var built: [SourceFieldDescriptor] = []
+                built.reserveCapacity(fields.count)
+                for field in fields {
+                    pathComponents.append(.key(field.name))
+                    built.append(describe(field.value, name: field.name,
+                                          ambiguous: ambiguous || (!duplicateNames.isEmpty && duplicateNames.contains(field.name))))
+                    pathComponents.removeLast()
+                }
+                children = built
             case .array(let values):
                 type = .array; availability = .container
-                children = values.enumerated().map { index, value in
-                    describe(value, name: "[\(index)]", components: components + [.index(index)], ambiguous: ambiguous)
+                var built: [SourceFieldDescriptor] = []
+                built.reserveCapacity(values.count)
+                for (index, element) in values.enumerated() {
+                    pathComponents.append(.index(index))
+                    built.append(describe(element, name: "[\(index)]", ambiguous: ambiguous))
+                    pathComponents.removeLast()
                 }
+                children = built
             case .string: type = .string; availability = .available; children = []
             case .number: type = .number; availability = .available; children = []
             case .boolean: type = .boolean; availability = .available; children = []
@@ -157,8 +191,8 @@ public struct SourceFieldCatalog: Sendable, Equatable {
             }
             return SourceFieldDescriptor(name: name, path: path, type: type,
                 availability: ambiguous ? .ambiguous : availability,
-                unit: path.flatMap { units[$0] }, children: children)
+                unit: hasUnits ? path.flatMap { units[$0] } : nil, children: children)
         }
-        root = describe(value, name: "Source", components: [], ambiguous: false)
+        root = describe(value, name: "Source", ambiguous: false)
     }
 }
