@@ -14,19 +14,48 @@ import tempfile
 import time
 
 PLATFORMS = ("iOS", "tvOS", "macOS", "watchOS")
+PARTS = ("board", "editing-1", "editing-2")
 SIMULATOR_DEVICES = {"iOS": "iPhone-16-Pro-Max", "tvOS": "Apple-TV-4K-4K", "watchOS": "Apple-Watch-Series-10-46mm"}
+# The editing suite alone runs over 40 minutes on hosted runners, so tvOS splits it across two legs.
+CUSTOMIZATION_PARTS = {
+    "editing-1": [
+        "testHealthyKitchenSinkPagesDetailsAndTypedFieldChoices",
+        "testNestedFieldsSectionsAndBoardTitleStayInParentTransaction",
+    ],
+    "editing-2": [
+        "testNormalSettingsMetricGroupToggleSurvivesViewAndRelaunch",
+        "testStandaloneFieldLabelsInheritCancelSaveResetAndRelaunch",
+        "testFirstCardFormAcceptsExplicitEmptySectionsAndCancelPreservesEmptyBoard",
+        "testCardFormsCancelDuplicateRemovalSaveAndRelaunch",
+    ],
+}
 
 
 def count_tests(root, suite):
     return len(re.findall(r"\bfunc (test\w+)\(", (root / suite).read_text()))
 
 
-def select_tests(root, platform, only_test=None):
+def check_customization_parts(root):
+    tests = re.findall(r"\bfunc (test\w+)\(", (root / "UITests/DashboardCustomizationUITests.swift").read_text())
+    assigned = [test for part in CUSTOMIZATION_PARTS.values() for test in part]
+    unassigned = [test for test in tests if test not in assigned]
+    if unassigned:
+        raise SystemExit(f"DashboardCustomizationUITests test(s) missing from CUSTOMIZATION_PARTS: {', '.join(unassigned)}")
+    unknown = [test for test in assigned if test not in tests]
+    if unknown:
+        raise SystemExit(f"CUSTOMIZATION_PARTS names test(s) not in DashboardCustomizationUITests: {', '.join(unknown)}")
+
+
+def select_tests(root, platform, only_tests=None):
     """Return the scheme, expected pass count and xcodebuild selection for a journey."""
-    if only_test:
-        _, suite, *test = only_test.split("/")
-        expected = 1 if test else count_tests(root, f"UITests/{suite}.swift")
-        return "MiraditaCloud", expected, [f"-only-testing:{only_test}"]
+    if only_tests:
+        expected = 0
+        selection = []
+        for only_test in only_tests:
+            _, suite, *test = only_test.split("/")
+            expected += 1 if test else count_tests(root, f"UITests/{suite}.swift")
+            selection.append(f"-only-testing:{only_test}")
+        return "MiraditaCloud", expected, selection
     if platform == "tvOS":
         plan = json.loads((root / "UITests/MiraditaCloud.xctestplan").read_text())
         expected = sum(len(target["selectedTests"]) for target in plan["testTargets"])
@@ -63,8 +92,8 @@ def test_command(scratch, destination, scheme, selection, result):
     ]
 
 
-def run_tests(root, scratch, device, platform, only_test=None, fixture_env=None, result_name="ui.xcresult", dry_run=False):
-    scheme, expected, selection = select_tests(root, platform, only_test)
+def run_tests(root, scratch, device, platform, only_tests=None, fixture_env=None, result_name="ui.xcresult", dry_run=False):
+    scheme, expected, selection = select_tests(root, platform, only_tests)
     destination = destination_for(platform, device)
     print(f"Running {expected} {platform} tests on {device}", flush=True)
     result = scratch / result_name
@@ -109,40 +138,47 @@ def run_iOS_tests(root, scratch, device, platform, dry_run=False):
     run_tests(root, scratch, device, platform, fixture_env=environment, dry_run=dry_run)
 
 
-def run_tvOS_fixtures(root, scratch, device, platform, dry_run=False):
-    # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
-    session_origin = start_fixture(root / "tools/test-beszel-session-server.py", scratch, "session-fixture.log", ("--duration", "1800"))
-    run_tests(
-        root, scratch, device, platform,
-        only_test="MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture",
-        fixture_env={"TEST_RUNNER_MIRADITA_SESSION_FIXTURE": "1", "TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN": session_origin},
-        result_name="session.xcresult", dry_run=dry_run,
-    )
-    # Loading placeholder, offline last-good retention, and recovery against a loopback-only fixture.
-    flow_origin = start_fixture(root / "tools/test-flow-state-server.py", scratch, "flow-fixture.log")
-    run_tests(
-        root, scratch, device, platform,
-        only_test="MiraditaUITests/FlowStateUITests/testLoadingOfflineAndRecovery",
-        fixture_env={"TEST_RUNNER_MIRADITA_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_FLOW_FIXTURE_ORIGIN": flow_origin},
-        result_name="flow.xcresult", dry_run=dry_run,
-    )
-    # Card, field, section and layout editing against synthetic sources.
-    fields_origin = start_fixture(root / "tools/test-source-fields-server.py", scratch, "fields-fixture.log")
-    run_tests(
-        root, scratch, device, platform,
-        only_test="MiraditaUITests/DashboardCustomizationUITests",
-        fixture_env={"TEST_RUNNER_SOURCE_FIELDS_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_SOURCE_FIELDS_FIXTURE_ORIGIN": fields_origin},
-        result_name="customization.xcresult", dry_run=dry_run,
-    )
+def run_tvOS_fixtures(root, scratch, device, platform, dry_run=False, part=None):
+    check_customization_parts(root)
+    if part in (None, "board"):
+        # Self-hosted sign-in, Keychain restore and Forget against a loopback-only fixture.
+        session_origin = start_fixture(root / "tools/test-beszel-session-server.py", scratch, "session-fixture.log", ("--duration", "1800"))
+        run_tests(
+            root, scratch, device, platform,
+            only_tests=["MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture"],
+            fixture_env={"TEST_RUNNER_MIRADITA_SESSION_FIXTURE": "1", "TEST_RUNNER_MIRADITA_SESSION_FIXTURE_ORIGIN": session_origin},
+            result_name="session.xcresult", dry_run=dry_run,
+        )
+        # Loading placeholder, offline last-good retention, and recovery against a loopback-only fixture.
+        flow_origin = start_fixture(root / "tools/test-flow-state-server.py", scratch, "flow-fixture.log")
+        run_tests(
+            root, scratch, device, platform,
+            only_tests=["MiraditaUITests/FlowStateUITests/testLoadingOfflineAndRecovery"],
+            fixture_env={"TEST_RUNNER_MIRADITA_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_FLOW_FIXTURE_ORIGIN": flow_origin},
+            result_name="flow.xcresult", dry_run=dry_run,
+        )
+    if part in (None, "editing-1", "editing-2"):
+        # Card, field, section and layout editing against synthetic sources.
+        fields_origin = start_fixture(root / "tools/test-source-fields-server.py", scratch, "fields-fixture.log")
+        only_tests = ["MiraditaUITests/DashboardCustomizationUITests"] if part is None else [
+            f"MiraditaUITests/DashboardCustomizationUITests/{test}" for test in CUSTOMIZATION_PARTS[part]
+        ]
+        run_tests(
+            root, scratch, device, platform,
+            only_tests=only_tests,
+            fixture_env={"TEST_RUNNER_SOURCE_FIELDS_DISPOSABLE_SIMULATOR": "1", "TEST_RUNNER_SOURCE_FIELDS_FIXTURE_ORIGIN": fields_origin},
+            result_name="customization.xcresult", dry_run=dry_run,
+        )
 
 
-def run_simulator_journeys(root, scratch, device, platform, dry_run=False):
+def run_simulator_journeys(root, scratch, device, platform, dry_run=False, part=None):
     if platform == "iOS":
         run_iOS_tests(root, scratch, device, platform, dry_run=dry_run)
         return
-    run_tests(root, scratch, device, platform, dry_run=dry_run)
+    if part not in ("editing-1", "editing-2"):
+        run_tests(root, scratch, device, platform, dry_run=dry_run)
     if platform == "tvOS":
-        run_tvOS_fixtures(root, scratch, device, platform, dry_run=dry_run)
+        run_tvOS_fixtures(root, scratch, device, platform, dry_run=dry_run, part=part)
 
 
 def interrupt(signum, frame):
@@ -152,8 +188,11 @@ def interrupt(signum, frame):
 fixtures = []
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--platform", choices=PLATFORMS, help="Run only one platform locally")
+parser.add_argument("--part", choices=PARTS, help="Run only one tvOS part; requires --platform tvOS")
 parser.add_argument("--dry-run", action="store_true", help="Print the xcodebuild journeys without creating simulators or running tests")
 args = parser.parse_args()
+if args.part and args.platform != "tvOS":
+    parser.error("--part requires --platform tvOS")
 if not args.dry_run and (not shutil.which("xcodebuild") or not shutil.which("xcrun")):
     raise SystemExit("Requires macOS with Xcode and the selected simulator runtimes")
 signal.signal(signal.SIGTERM, interrupt)
@@ -172,7 +211,7 @@ for platform in ([args.platform] if args.platform else PLATFORMS):
         if args.dry_run:
             device = f"<{SIMULATOR_DEVICES[platform]} UDID>"
             try:
-                run_simulator_journeys(root, scratch, device, platform, dry_run=True)
+                run_simulator_journeys(root, scratch, device, platform, dry_run=True, part=args.part)
             finally:
                 for server in fixtures:
                     server.terminate()
@@ -185,7 +224,7 @@ for platform in ([args.platform] if args.platform else PLATFORMS):
         try:
             # A still-booting simulator can reject the first app launch ("unknown to FrontBoard").
             subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, stdout=subprocess.DEVNULL, timeout=300)
-            run_simulator_journeys(root, scratch, device, platform)
+            run_simulator_journeys(root, scratch, device, platform, part=args.part)
         finally:
             for server in fixtures:
                 server.terminate()

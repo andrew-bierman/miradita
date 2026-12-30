@@ -21,11 +21,22 @@ jobs:
       # One platform's failure must not hide the others' results.
       fail-fast: false
       matrix:
-        platform: [iOS, tvOS, macOS, watchOS]
+        # tvOS is split: the editing suite alone runs over 40 minutes on hosted runners,
+        # so the board journeys and each editing half get their own leg inside the 75 minute limit.
+        include:
+          - platform: iOS
+          - platform: tvOS
+            part: board
+          - platform: tvOS
+            part: editing-1
+          - platform: tvOS
+            part: editing-2
+          - platform: macOS
+          - platform: watchOS
     concurrency:
       # On main, hosted platforms finish and only the newest waiting job is kept. A newer run still
       # replaces the iOS job, so main does not queue behind it when the self-hosted Mac is offline.
-      group: e2e-${{ matrix.platform }}-${{ github.ref }}
+      group: e2e-${{ matrix.platform }}-${{ matrix.part || 'all' }}-${{ github.ref }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' || matrix.platform == 'iOS' }}
     # Keep self-hosted macmini (`macos-26`) strictly for iOS simulator UI tests;
     # offload tvOS, macOS, and watchOS to GitHub-hosted macOS (`macos-latest`).
@@ -43,7 +54,7 @@ jobs:
             echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
           fi
       - name: Run ${{ matrix.platform }} journeys
-        run: python3 scripts/e2e --platform ${{ matrix.platform }}
+        run: python3 scripts/e2e --platform ${{ matrix.platform }} ${{ matrix.part && format('--part {0}', matrix.part) || '' }}
 
   e2e-result:
     # Branch protection requires a check named exactly "e2e"; matrix jobs report "e2e (iOS)" and so on.

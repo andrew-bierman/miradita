@@ -14,9 +14,12 @@ def job(name):
 class MatrixTests(unittest.TestCase):
     def test_every_platform_runs_its_own_journeys(self):
         journeys = job("e2e")
-        self.assertIn("        platform: [iOS, tvOS, macOS, watchOS]\n", journeys)
         self.assertIn("      fail-fast: false\n", journeys)
-        self.assertIn("        run: python3 scripts/e2e --platform ${{ matrix.platform }}\n", journeys)
+        for platform in ("iOS", "tvOS", "macOS", "watchOS"):
+            self.assertIn(f"- platform: {platform}\n", journeys)
+        for part in ("board", "editing-1", "editing-2"):
+            self.assertIn(f"            part: {part}\n", journeys)
+        self.assertIn("        run: python3 scripts/e2e --platform ${{ matrix.platform }} ${{ matrix.part && format('--part {0}', matrix.part) || '' }}\n", journeys)
 
     def test_required_check_fails_when_any_platform_fails(self):
         gate = job("e2e-result")

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import ast
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/e2e"
@@ -117,6 +118,7 @@ class E2EScriptTests(unittest.TestCase):
         self.assertIn("-only-testing:MiraditaMacUITests/DashboardMacUITests", result.stdout)
         self.assertIn("-only-testing:MiraditaMobileUITests/DashboardMobileUITests", result.stdout)
         self.assertIn("-testPlan MiraditaCloud", result.stdout)
+        self.assertIn("Running 14 tvOS tests", result.stdout)
         self.assertIn("Running 6 tvOS tests", result.stdout)
         self.assertIn("-only-testing:MiraditaUITests/DashboardCustomizationUITests", result.stdout)
         self.assertIn("Running 2 watchOS tests", result.stdout)
@@ -126,9 +128,76 @@ class E2EScriptTests(unittest.TestCase):
     def test_platform_choices_include_macOS_and_reject_unknown(self):
         help_result = self.run_script("--help", with_stubs=False)
         self.assertIn("--platform {iOS,tvOS,macOS,watchOS}", help_result.stdout)
+        self.assertIn("--part {board,editing-1,editing-2}", help_result.stdout)
         self.assertIn("--dry-run", help_result.stdout)
         bad = self.run_script("--platform", "linux", with_stubs=False)
         self.assertNotEqual(bad.returncode, 0)
+        bad_part = self.run_script("--platform", "tvOS", "--part", "bogus", with_stubs=False)
+        self.assertNotEqual(bad_part.returncode, 0)
+        non_tvos = self.run_script("--platform", "iOS", "--part", "board", with_stubs=False)
+        self.assertNotEqual(non_tvos.returncode, 0)
+        self.assertIn("--part requires --platform tvOS", non_tvos.stderr)
+        no_platform = self.run_script("--part", "board", with_stubs=False)
+        self.assertNotEqual(no_platform.returncode, 0)
+
+    def test_dry_run_tvOS_board_part_runs_only_board_journeys(self):
+        result = self.run_script("--platform", "tvOS", "--part", "board", "--dry-run", with_stubs=False)
+        self.assert_success(result)
+        self.assertIn("Running 14 tvOS tests", result.stdout)
+        self.assertIn("-testPlan MiraditaCloud", result.stdout)
+        self.assertIn("-only-testing:MiraditaUITests/SessionPersistenceUITests/testRememberRelaunchAndForgetWithLoopbackFixture", result.stdout)
+        self.assertIn("-only-testing:MiraditaUITests/FlowStateUITests/testLoadingOfflineAndRecovery", result.stdout)
+        self.assertNotIn("DashboardCustomizationUITests", result.stdout)
+        self.assertNotIn("Running 6 tvOS tests", result.stdout)
+
+    def test_dry_run_tvOS_editing_parts_run_only_their_tests(self):
+        expected = {
+            "editing-1": ["testHealthyKitchenSinkPagesDetailsAndTypedFieldChoices",
+                          "testNestedFieldsSectionsAndBoardTitleStayInParentTransaction"],
+            "editing-2": ["testNormalSettingsMetricGroupToggleSurvivesViewAndRelaunch",
+                          "testStandaloneFieldLabelsInheritCancelSaveResetAndRelaunch",
+                          "testFirstCardFormAcceptsExplicitEmptySectionsAndCancelPreservesEmptyBoard",
+                          "testCardFormsCancelDuplicateRemovalSaveAndRelaunch"],
+        }
+        for part, tests in expected.items():
+            with self.subTest(part=part):
+                result = self.run_script("--platform", "tvOS", "--part", part, "--dry-run", with_stubs=False)
+                self.assert_success(result)
+                self.assertIn(f"Running {len(tests)} tvOS tests", result.stdout)
+                for test in tests:
+                    self.assertIn(f"-only-testing:MiraditaUITests/DashboardCustomizationUITests/{test}", result.stdout)
+                self.assertNotIn("-testPlan", result.stdout)
+                self.assertNotIn("SessionPersistenceUITests", result.stdout)
+                self.assertNotIn("FlowStateUITests", result.stdout)
+                self.assertNotIn("-only-testing:MiraditaUITests/DashboardCustomizationUITests ", result.stdout)
+
+    def test_customization_parts_cover_every_test(self):
+        tree = ast.parse(SCRIPT.read_text())
+        parts = next(ast.literal_eval(node.value) for node in tree.body
+                     if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "CUSTOMIZATION_PARTS" for t in node.targets))
+        swift_tests = re.findall(r"\bfunc (test\w+)\(", (ROOT / "UITests/DashboardCustomizationUITests.swift").read_text())
+        assigned = [test for part in parts.values() for test in part]
+        self.assertEqual(sorted(assigned), sorted(swift_tests))
+        self.assertEqual(len(assigned), len(set(assigned)))
+
+    def test_customization_part_guard_names_unassigned_test(self):
+        # A copy of the runner with one extra test must fail before any fixture starts.
+        copy = Path(self.tmp.name) / "copy"
+        for relative in ("scripts/e2e", "tools/test-beszel-session-server.py",
+                         "tools/test-flow-state-server.py", "tools/test-source-fields-server.py",
+                         "UITests/MiraditaCloud.xctestplan", "UITests/DashboardCustomizationUITests.swift"):
+            target = copy / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text((ROOT / relative).read_text())
+        swift = copy / "UITests/DashboardCustomizationUITests.swift"
+        swift.write_text(swift.read_text() + "\nfunc testUnassignedGuardProbe() {}\n")
+        env = dict(os.environ)
+        env["TMPDIR"] = str(self.scratch)
+        env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + "/usr/bin" + os.pathsep + "/bin"
+        result = subprocess.run([sys.executable, str(copy / "scripts/e2e"), "--platform", "tvOS", "--part", "board", "--dry-run"],
+                                 cwd=copy, env=env, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("testUnassignedGuardProbe", result.stderr)
 
     def test_macOS_journey_dispatches_mac_ui_target_without_simulator(self):
         result = self.run_script("--platform", "macOS")

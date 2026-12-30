@@ -82,10 +82,11 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertNotIn("scripts/e2e", self.ci)
         self.assertNotIn("\n  macos-ui-e2e:\n", self.ci)
         journeys = job_block(self.e2e, "e2e")
-        platforms = re.search(r"(?m)^        platform: \[(.*)\]$", journeys)
-        self.assertIsNotNone(platforms)
-        self.assertIn("macOS", platforms.group(1).split(", "))
-        self.assertIn("run: python3 scripts/e2e --platform ${{ matrix.platform }}", journeys)
+        for platform in ("iOS", "tvOS", "macOS", "watchOS"):
+            self.assertIn(f"- platform: {platform}", journeys)
+        for part in ("board", "editing-1", "editing-2"):
+            self.assertIn(f"            part: {part}\n", journeys)
+        self.assertIn("run: python3 scripts/e2e --platform ${{ matrix.platform }} ${{ matrix.part && format('--part {0}', matrix.part) || '' }}", journeys)
 
     def test_native_checks_finish_on_main_and_cancel_superseded_pull_request_runs(self):
         self.assertEqual(
@@ -109,7 +110,7 @@ class E2EWorkflowTests(unittest.TestCase):
         self.assertEqual(
             concurrency_settings(job_block(self.e2e, "e2e"), indent=4),
             {
-                "group": "e2e-${{ matrix.platform }}-${{ github.ref }}",
+                "group": "e2e-${{ matrix.platform }}-${{ matrix.part || 'all' }}-${{ github.ref }}",
                 "cancel-in-progress": "${{ github.ref != 'refs/heads/main' || matrix.platform == 'iOS' }}",
             },
         )
