@@ -4,6 +4,7 @@ import SwiftUI
 struct ThresholdSettingsView: View {
     @Binding var thresholds: MetricThresholds
     let onReset: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(thresholds: Binding<MetricThresholds>, onReset: (() -> Void)? = nil) {
         self._thresholds = thresholds
@@ -38,9 +39,12 @@ struct ThresholdSettingsView: View {
             }
 
             ForEach(MetricKind.allCases) { kind in
-                Section(kind.title) {
+                let rule = thresholds.rule(for: kind)
+                Section {
                     thresholdRow(
                         title: "Warning",
+                        systemImage: "exclamationmark.triangle.fill",
+                        tint: .orange,
                         value: binding(for: kind, isCritical: false),
                         range: kind.allowedRange,
                         step: kind.step,
@@ -49,12 +53,19 @@ struct ThresholdSettingsView: View {
                     )
                     thresholdRow(
                         title: "Critical",
+                        systemImage: "xmark.octagon.fill",
+                        tint: .red,
                         value: binding(for: kind, isCritical: true),
                         range: kind.allowedRange,
                         step: kind.step,
                         unit: kind.unit,
                         identifier: "thresholds-\(kind.rawValue)-critical"
                     )
+                } header: {
+                    Text(kind.title)
+                } footer: {
+                    thresholdBandPreview(rule: rule, range: kind.allowedRange)
+                        .padding(.top, 4)
                 }
             }
 
@@ -97,6 +108,8 @@ struct ThresholdSettingsView: View {
     @ViewBuilder
     private func thresholdRow(
         title: String,
+        systemImage: String,
+        tint: Color,
         value: Binding<Double>,
         range: ClosedRange<Double>,
         step: Double,
@@ -112,10 +125,21 @@ struct ThresholdSettingsView: View {
         .accessibilityIdentifier(identifier)
         .accessibilityValue("\(formatted(value.wrappedValue))\(unit)")
         #else
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         Stepper(value: value, in: range, step: step) {
-            HStack {
-                Text(title)
-                Spacer()
+            layout {
+                HStack(spacing: 6) {
+                    Image(systemName: systemImage)
+                        .imageScale(.small)
+                        .foregroundStyle(tint)
+                        .accessibilityHidden(true)
+                    Text(title)
+                }
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                }
                 Text("\(formatted(value.wrappedValue))\(unit)")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -126,13 +150,39 @@ struct ThresholdSettingsView: View {
         #endif
     }
 
+    private func thresholdBandPreview(rule: MetricThresholdRule, range: ClosedRange<Double>) -> some View {
+        let span = max(1e-9, range.upperBound - range.lowerBound)
+        let warnFraction = min(max((rule.warning - range.lowerBound) / span, 0), 1)
+        let critFraction = min(max((rule.critical - range.lowerBound) / span, warnFraction), 1)
+        return GeometryReader { proxy in
+            let width = max(0, proxy.size.width)
+            HStack(spacing: 1) {
+                Rectangle()
+                    .fill(Color.green.opacity(0.75))
+                    .frame(width: width * warnFraction)
+                Rectangle()
+                    .fill(Color.orange.opacity(0.85))
+                    .frame(width: max(0, width * (critFraction - warnFraction)))
+                Rectangle()
+                    .fill(Color.red.opacity(0.85))
+                    .frame(maxWidth: .infinity)
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+
     private func steppedValues(in range: ClosedRange<Double>, step: Double, including currentValue: Double) -> [Double] {
-        guard step > 0 else { return [range.lowerBound, range.upperBound] }
+        guard step > 0, range.upperBound >= range.lowerBound else { return [range.lowerBound, range.upperBound] }
+        let stepCount = Int(((range.upperBound - range.lowerBound) / step).rounded(.down))
         var values: [Double] = []
-        var current = range.lowerBound
-        while current <= range.upperBound + 0.0001 {
-            values.append(current)
-            current += step
+        values.reserveCapacity(stepCount + 2)
+        for index in 0...stepCount {
+            let candidate = range.lowerBound + Double(index) * step
+            if candidate <= range.upperBound + 0.0001 {
+                values.append(min(candidate, range.upperBound))
+            }
         }
         if currentValue.isFinite,
            range.contains(currentValue),

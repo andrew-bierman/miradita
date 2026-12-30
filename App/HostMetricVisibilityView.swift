@@ -33,11 +33,21 @@ struct HostMetricVisibilityView: View {
                     #endif
                     .accessibilityIdentifier("card-density-\(card.id)")
                     if card.type == "hosts" && card.binding.source == "beszel" {
+                        let visibleKeySet = card.binding.fieldKeys.map(Set.init)
                         ForEach(HostMetricSection.allCases) { section in
-                            Toggle(section.localizedTitle(locale: locale), isOn: Binding(
-                                get: { card.binding.fieldKeys?.contains(section.rawValue) ?? true },
+                            Toggle(isOn: Binding(
+                                get: { visibleKeySet?.contains(section.rawValue) ?? true },
                                 set: { set(section, visible: $0, cardID: card.id) }
-                            )).accessibilityIdentifier("metric-visibility-\(card.id)-\(section.rawValue)")
+                            )) {
+                                Label(section.localizedTitle(locale: locale), systemImage: section.systemImage)
+                            }
+                            .accessibilityIdentifier("metric-visibility-\(card.id)-\(section.rawValue)")
+                        }
+                        if let visibleKeySet, visibleKeySet.count < HostMetricSection.allCases.count {
+                            Button("Show all sections", systemImage: "eye") {
+                                showAllSections(cardID: card.id)
+                            }
+                            .accessibilityIdentifier("metric-visibility-show-all-\(card.id)")
                         }
                     }
                 } header: {
@@ -88,8 +98,15 @@ struct HostMetricVisibilityView: View {
         var keys = config.cards[index].binding.fieldKeys ?? HostMetricSection.allCases.map(\.rawValue)
         keys.removeAll { $0 == section.rawValue }
         if visible { keys.append(section.rawValue) }
+        let allowed = Set(keys)
         config.cards[index].binding.fieldKeys = keys
-        config.cards[index].binding.fieldLabels = config.cards[index].binding.fieldLabels?.filter { keys.contains($0.key) }
+        config.cards[index].binding.fieldLabels = config.cards[index].binding.fieldLabels?.filter { allowed.contains($0.key) }
+        if let data = try? config.encoded() { store.apply(data) }
+    }
+    private func showAllSections(cardID: String) {
+        var config = store.configuration
+        guard let index = config.cards.firstIndex(where: { $0.id == cardID }) else { return }
+        config.cards[index].binding.fieldKeys = nil
         if let data = try? config.encoded() { store.apply(data) }
     }
 }
