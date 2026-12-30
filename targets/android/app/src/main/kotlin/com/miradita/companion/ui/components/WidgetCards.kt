@@ -24,9 +24,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -43,6 +46,8 @@ import com.miradita.companion.contract.StatisticValue
 import com.miradita.companion.contract.TimeSeriesItem
 import com.miradita.companion.contract.WidgetIssue
 import com.miradita.companion.contract.WidgetValue
+import com.miradita.companion.ui.state.FleetTriage
+import com.miradita.companion.ui.state.MetricSeverity
 import com.miradita.companion.ui.state.ResolvedCardState
 import kotlin.math.roundToInt
 
@@ -170,55 +175,124 @@ fun WidgetCardBody(cardState: ResolvedCardState) {
 }
 
 @Composable
+private fun severityColor(severity: MetricSeverity): Color = when (severity) {
+    MetricSeverity.HEALTHY -> Color(0xFF22C55E)
+    MetricSeverity.WARNING -> Color(0xFFF59E0B)
+    MetricSeverity.CRITICAL -> Color(0xFFEF4444)
+    MetricSeverity.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@Composable
+private fun HostMetricBar(
+    label: String,
+    percent: Double?,
+    modifier: Modifier = Modifier,
+) {
+    val severity = FleetTriage.metricSeverity(percent)
+    val barColor = severityColor(severity)
+    val validPercent = percent?.takeIf { it.isFinite() }
+    val fraction = ((validPercent ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat()
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = validPercent?.let { "${it.roundToInt()}%" } ?: "--",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (severity == MetricSeverity.WARNING || severity == MetricSeverity.CRITICAL) {
+                    barColor
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+        LinearProgressIndicator(
+            progress = { fraction },
+            color = barColor,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp)),
+        )
+    }
+}
+
+@Composable
 private fun HostMetricsContent(hosts: List<HostSnapshot>) {
     if (hosts.isEmpty()) {
         Text(
-            text = "No hosts reported",
+            text = "No matching hosts reported",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         hosts.forEach { host ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
                 ) {
-                    val (icon, tint) = when (host.state) {
-                        HostState.UP -> Icons.Filled.CheckCircle to Color(0xFF22C55E)
-                        HostState.DOWN -> Icons.Filled.Error to Color(0xFFEF4444)
-                        HostState.PAUSED -> Icons.Filled.PauseCircle to Color(0xFFF59E0B)
-                        HostState.PENDING -> Icons.Filled.Schedule to Color(0xFF3B82F6)
-                        HostState.UNKNOWN -> Icons.Filled.Help to MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val (icon, tint) = when (host.state) {
+                            HostState.UP -> Icons.Filled.CheckCircle to Color(0xFF22C55E)
+                            HostState.DOWN -> Icons.Filled.Error to Color(0xFFEF4444)
+                            HostState.PAUSED -> Icons.Filled.PauseCircle to Color(0xFFF59E0B)
+                            HostState.PENDING -> Icons.Filled.Schedule to Color(0xFF3B82F6)
+                            HostState.UNKNOWN -> Icons.Filled.Help to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = host.state.title,
+                            tint = tint,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = host.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = host.state.title,
-                        tint = tint,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = host.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val metaParts = buildList {
+                        host.disk?.takeIf { it.isFinite() }?.let { add("Disk ${it.roundToInt()}%") }
+                        FleetTriage.formatThroughput(host.bytesPerSecond)?.let { add(it) }
+                    }
+                    if (metaParts.isNotEmpty()) {
+                        Text(
+                            text = metaParts.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                val cpuText = host.cpu?.let { "${it.roundToInt()}% CPU" } ?: "CPU --"
-                val memText = host.memory?.let { "${it.roundToInt()}% MEM" } ?: "MEM --"
-                Text(
-                    text = "$cpuText · $memText",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HostMetricBar(label = "CPU", percent = host.cpu, modifier = Modifier.weight(1f))
+                    HostMetricBar(label = "MEM", percent = host.memory, modifier = Modifier.weight(1f))
+                }
             }
         }
     }
@@ -378,41 +452,123 @@ private fun GaugesContent(items: List<com.miradita.companion.contract.GaugeItem>
 
 @Composable
 private fun TimeSeriesContent(items: List<TimeSeriesItem>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEach { series ->
-            Text(
-                text = "${series.title} (${series.unit})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val summary = remember(series.points) { FleetTriage.summarizeTimeSeries(series.points) }
             val lineColor = MaterialTheme.colorScheme.primary
-            if (series.points.size >= 2) {
-                val minVal = series.points.minOf { it.value }
-                val maxVal = series.points.maxOf { it.value }
-                val span = (maxVal - minVal).takeIf { it > 0.0 } ?: 1.0
+            val unitSuffix = if (series.unit.isNotBlank()) series.unit else ""
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (series.unit.isNotBlank()) "${series.title} (${series.unit})" else series.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (summary != null) {
+                    Text(
+                        text = "${summary.latest.roundToInt()}$unitSuffix",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            if (summary != null && summary.sampleCount >= 2) {
+                val span = (summary.max - summary.min).takeIf { it > 0.0 } ?: 1.0
+                val strokePath = remember { Path() }
+                val fillPath = remember { Path() }
+                val fillBrush = remember(lineColor) {
+                    Brush.verticalGradient(
+                        colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
+                    )
+                }
+
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(52.dp),
                 ) {
-                    val path = Path()
-                    series.points.forEachIndexed { index, pt ->
-                        val x = (index.toFloat() / (series.points.size - 1)) * size.width
-                        val normalized = ((pt.value - minVal) / span).toFloat()
-                        val y = size.height - (normalized * size.height)
-                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    val totalPoints = summary.sampleCount
+                    var globalIndex = 0
+                    var lastX = 0f
+                    var lastY = size.height / 2f
+
+                    for (segment in summary.segments) {
+                        if (segment.isEmpty()) continue
+                        strokePath.reset()
+                        fillPath.reset()
+                        var firstSegX = 0f
+                        var lastSegX = 0f
+
+                        segment.forEachIndexed { segIdx, pt ->
+                            val x = (globalIndex.toFloat() / (totalPoints - 1)) * size.width
+                            val normalized = if (summary.max == summary.min) {
+                                0.5f
+                            } else {
+                                ((pt.value - summary.min) / span).toFloat()
+                            }
+                            val y = size.height - (normalized * (size.height - 8f)) - 4f
+                            if (segIdx == 0) {
+                                strokePath.moveTo(x, y)
+                                fillPath.moveTo(x, size.height)
+                                fillPath.lineTo(x, y)
+                                firstSegX = x
+                            } else {
+                                strokePath.lineTo(x, y)
+                                fillPath.lineTo(x, y)
+                            }
+                            lastSegX = x
+                            lastX = x
+                            lastY = y
+                            globalIndex += 1
+                        }
+
+                        if (segment.size >= 2) {
+                            fillPath.lineTo(lastSegX, size.height)
+                            fillPath.lineTo(firstSegX, size.height)
+                            fillPath.close()
+                            drawPath(path = fillPath, brush = fillBrush)
+                            drawPath(
+                                path = strokePath,
+                                color = lineColor,
+                                style = Stroke(width = 4f, cap = StrokeCap.Round),
+                            )
+                        }
                     }
-                    drawPath(
-                        path = path,
-                        color = lineColor,
-                        style = Stroke(width = 4f, cap = StrokeCap.Round),
-                    )
-                    val lastPt = series.points.last()
-                    val lastY = size.height - (((lastPt.value - minVal) / span).toFloat() * size.height)
+
                     drawCircle(
                         color = lineColor,
-                        radius = 6f,
-                        center = Offset(size.width, lastY),
+                        radius = 5.5f,
+                        center = Offset(lastX, lastY),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Min ${summary.min.roundToInt()}$unitSuffix",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Avg ${summary.avg.roundToInt()}$unitSuffix",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Peak ${summary.max.roundToInt()}$unitSuffix",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
