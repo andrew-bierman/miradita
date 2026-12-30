@@ -26,8 +26,11 @@ const ISSUE_TEXT = Object.freeze({
   unsupported: 'Unsupported data',
 });
 
-/** @returns {Alert[]} */
-function hostAlerts(/** @type {any} */ host, /** @type {boolean} */ snapshotStale, /** @type {any} */ snapshot, /** @type {number} */ nowMs) {
+/**
+ * `dated` says whether other hosts in the document carry their own sample time.
+ * @returns {Alert[]}
+ */
+function hostAlerts(/** @type {any} */ host, /** @type {boolean} */ snapshotStale, /** @type {any} */ snapshot, /** @type {number} */ nowMs, /** @type {boolean} */ dated) {
   const subject = host.name;
   if (host.status !== 'up') {
     const [severity, message] = HOST_ALERTS[/** @type {keyof typeof HOST_ALERTS} */ (host.status)];
@@ -41,6 +44,8 @@ function hostAlerts(/** @type {any} */ host, /** @type {boolean} */ snapshotStal
   // One alert covers a stale snapshot; only a host lagging behind a fresh one needs its own.
   if (!snapshotStale && host.sampledAtMs !== null && isSnapshotStale({ ...snapshot, sampledAtMs: host.sampledAtMs }, nowMs)) {
     alerts.push({ severity: 'warning', subject, message: 'No recent sample' });
+  } else if (dated && host.sampledAtMs === null) {
+    alerts.push({ severity: 'warning', subject, message: 'No sample time' });
   }
   return alerts;
 }
@@ -57,6 +62,8 @@ export function buildReport(document, nowMs) {
   const cards = new Map(document.configuration.cards.map((/** @type {any} */ card) => [card.id, card]));
   // A compact snapshot's other widgets only restate its hosts.
   const hostsOnly = document.payloadType === 'eink-snapshot';
+  const dated = document.snapshots.some((/** @type {any} */ s) => s.value.family === 'metrics' && s.value.items.some((/** @type {any} */ h) => h.sampledAtMs !== null));
+  const boardTitle = document.configuration.title;
   let stale = false;
 
   for (const snapshot of document.snapshots) {
@@ -70,13 +77,14 @@ export function buildReport(document, nowMs) {
 
     if (family === 'metrics') {
       for (const host of snapshot.value.items) {
-        const own = hostAlerts(host, snapshotStale, snapshot, nowMs);
+        const own = hostAlerts(host, snapshotStale, snapshot, nowMs, dated);
         alerts.push(...own);
         const trend = hostTrend(host);
         hosts.push({ ...host, alerts: own, cpuTrend: trend ? trendPoints(trend, 'cpu') : [] });
       }
       continue;
     }
+    if (family === 'unsupported' && !snapshot.issue) alerts.push({ severity: 'warning', subject: title, message: 'Unsupported data' });
     if (family === 'health') {
       for (const item of snapshot.value.items) {
         if (item.state === 'healthy') continue;
@@ -91,7 +99,15 @@ export function buildReport(document, nowMs) {
     const items = family === 'statistics' && card ? selectCardStatistics(card, snapshot.value.items) : snapshot.value.items ?? [];
     widgets.push({ id: snapshot.id, title, family, stale: snapshotStale, sampledAtMs: snapshot.sampledAtMs, items, reason: snapshot.value.reason ?? null });
   }
-  if (hostsOnly && stale) alerts.push({ severity: 'warning', subject: document.configuration.title, message: 'Stale data' });
+  if (hostsOnly && stale) alerts.push({ severity: 'warning', subject: boardTitle, message: 'Stale data' });
+
+  // What was not received cannot be called healthy.
+  if (hostsOnly && cards.get('eink-summary')?.notice) alerts.push({ severity: 'warning', subject: boardTitle, message: 'Only part of the fleet was sent' });
+  if (hosts.length === 0 && widgets.length === 0) alerts.push({ severity: 'warning', subject: boardTitle, message: 'No data reported' });
+  const received = new Set(document.snapshots.map((/** @type {any} */ snapshot) => snapshot.id));
+  for (const card of cards.values()) {
+    if (!received.has(card.id)) alerts.push({ severity: 'warning', subject: card.title ?? card.id, message: 'No data reported' });
+  }
 
   const order = { critical: 0, warning: 1 };
   alerts.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -111,7 +127,9 @@ export function buildReport(document, nowMs) {
   };
 }
 
-const iso = (/** @type {number | null} */ ms) => (ms === null ? null : new Date(ms).toISOString());
+/** Beyond this `Date` is invalid and `toISOString` throws. */
+const MAX_DATE_MS = 8.64e15;
+const iso = (/** @type {number | null} */ ms) => (ms === null || Math.abs(ms) > MAX_DATE_MS ? null : new Date(ms).toISOString());
 
 /** The stable `--json` shape. Times are ISO 8601; a reading the source did not send is `null`. */
 export function reportToJson(/** @type {ReturnType<typeof buildReport>} */ report, /** @type {number} */ nowMs) {
