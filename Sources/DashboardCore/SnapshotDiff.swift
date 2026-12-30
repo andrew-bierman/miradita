@@ -285,11 +285,37 @@ public struct MiraditaPresetExport: Codable, Equatable, Sendable {
         self.configuration = validated
     }
 
-    public func encoded() throws -> Data {
+    private static let encoderThreadKey = "MiraditaPresetExport.ISO8601Encoder"
+    private static let decoderThreadKey = "MiraditaPresetExport.ISO8601Decoder"
+    private static let sensitiveMarkers = [
+        "password=", "token=", "secret=", "api_key=", "apikey=", "authorization=", "bearer "
+    ]
+
+    private static func threadEncoder() -> JSONEncoder {
+        let dictionary = Thread.current.threadDictionary
+        if let cached = dictionary[encoderThreadKey] as? JSONEncoder {
+            return cached
+        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(self)
+        dictionary[encoderThreadKey] = encoder
+        return encoder
+    }
+
+    private static func threadDecoder() -> JSONDecoder {
+        let dictionary = Thread.current.threadDictionary
+        if let cached = dictionary[decoderThreadKey] as? JSONDecoder {
+            return cached
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        dictionary[decoderThreadKey] = decoder
+        return decoder
+    }
+
+    public func encoded() throws -> Data {
+        let data = try Self.threadEncoder().encode(self)
         guard data.count <= Self.maximumBytes else {
             throw PresetExportError.tooLarge
         }
@@ -300,11 +326,9 @@ public struct MiraditaPresetExport: Codable, Equatable, Sendable {
         guard data.count <= maximumBytes else {
             throw PresetExportError.tooLarge
         }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         let envelope: MiraditaPresetExport
         do {
-            envelope = try decoder.decode(MiraditaPresetExport.self, from: data)
+            envelope = try threadDecoder().decode(MiraditaPresetExport.self, from: data)
         } catch {
             throw PresetExportError.invalidConfiguration
         }
@@ -320,19 +344,7 @@ public struct MiraditaPresetExport: Codable, Equatable, Sendable {
         presetName: String,
         configuration: DashboardConfiguration
     ) throws {
-        var stringsToInspect: [String] = [presetName, configuration.title]
-        for card in configuration.cards {
-            stringsToInspect.append(card.binding.source)
-            if let hostId = card.binding.hostId { stringsToInspect.append(hostId) }
-            if let title = card.title { stringsToInspect.append(title) }
-            if let notice = card.notice { stringsToInspect.append(notice) }
-        }
-
-        let sensitiveMarkers = [
-            "password=", "token=", "secret=", "api_key=", "apikey=", "authorization=", "bearer "
-        ]
-
-        for value in stringsToInspect {
+        func inspect(_ value: String) throws {
             if let components = URLComponents(string: value),
                components.user != nil || components.password != nil {
                 throw PresetExportError.containsCredentials
@@ -341,6 +353,15 @@ public struct MiraditaPresetExport: Codable, Equatable, Sendable {
             if sensitiveMarkers.contains(where: { lowercased.contains($0) }) {
                 throw PresetExportError.containsCredentials
             }
+        }
+
+        try inspect(presetName)
+        try inspect(configuration.title)
+        for card in configuration.cards {
+            try inspect(card.binding.source)
+            if let hostId = card.binding.hostId { try inspect(hostId) }
+            if let title = card.title { try inspect(title) }
+            if let notice = card.notice { try inspect(notice) }
         }
     }
 }
