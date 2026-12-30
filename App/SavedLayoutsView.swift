@@ -22,20 +22,32 @@ struct SavedLayoutsView: View {
                 }
             }
             ForEach(store.layouts) { layout in
+                let isActive = store.activeLayoutID == layout.id
                 Section(layout.name) {
                     Button {
                         _ = store.selectLayout(id: layout.id)
                     } label: {
-                        Label(store.activeLayoutID == layout.id ? "Current layout" : "Use layout", systemImage: store.activeLayoutID == layout.id ? "checkmark.circle.fill" : "rectangle.stack")
+                        Label(
+                            isActive ? "Current layout" : "Use layout",
+                            systemImage: isActive ? "checkmark.circle.fill" : "rectangle.stack"
+                        )
+                        .symbolRenderingMode(.hierarchical)
                     }.accessibilityIdentifier("saved-layout-select-\(layout.id)")
-                        .accessibilityValue(store.activeLayoutID == layout.id ? "Active" : "Saved")
-                    Button("Duplicate") { nameRequest = .init(operation: .duplicate(layout.id), initialName: suggestedCopyName(layout.name)) }
-                        .accessibilityIdentifier("saved-layout-duplicate-\(layout.id)")
-                    Button("Rename") { nameRequest = .init(operation: .rename(layout.id), initialName: layout.name) }
-                        .accessibilityIdentifier("saved-layout-rename-\(layout.id)")
-                    Button("Delete", role: .destructive) { deleting = layout; confirmDelete = true }
-                        .disabled(store.layouts.count == 1)
-                        .accessibilityIdentifier("saved-layout-delete-\(layout.id)")
+                        .accessibilityValue(isActive ? "Active" : "Saved")
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        nameRequest = .init(operation: .duplicate(layout.id), initialName: suggestedCopyName(layout.name))
+                    }
+                    .accessibilityIdentifier("saved-layout-duplicate-\(layout.id)")
+                    Button("Rename", systemImage: "pencil") {
+                        nameRequest = .init(operation: .rename(layout.id), initialName: layout.name)
+                    }
+                    .accessibilityIdentifier("saved-layout-rename-\(layout.id)")
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        deleting = layout
+                        confirmDelete = true
+                    }
+                    .disabled(store.layouts.count == 1)
+                    .accessibilityIdentifier("saved-layout-delete-\(layout.id)")
                 }
             }
             Section {
@@ -88,9 +100,11 @@ struct SavedLayoutsView: View {
         DashboardLayoutPreset.allCases.filter { !$0.requiresHealthyDemo || store.policy.allows(.healthyDemo) }
     }
     private func suggestedCopyName(_ original: String) -> String {
+        let existingNames = Set(store.layouts.map { $0.name.lowercased() })
+        let prefix = original.prefix(60)
         for number in 1...17 {
-            let candidate = "\(original.prefix(60)) copy \(number)"
-            if !store.layouts.contains(where: { $0.name.caseInsensitiveCompare(candidate) == .orderedSame }) { return candidate }
+            let candidate = "\(prefix) copy \(number)"
+            if !existingNames.contains(candidate.lowercased()) { return candidate }
         }
         return "Copy"
     }
