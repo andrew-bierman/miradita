@@ -43,9 +43,9 @@ struct DashboardChartEditor: View {
                 #endif
                 .accessibilityIdentifier("chart-metric")
                 Picker("Style", selection: $style) {
-                    Text("Line").tag(HostChartSelection.Style.line)
-                    Text("Area").tag(HostChartSelection.Style.area)
-                    Text("Bars").tag(HostChartSelection.Style.bar)
+                    Label("Line", systemImage: "chart.xyaxis.line").tag(HostChartSelection.Style.line)
+                    Label("Area", systemImage: "chart.line.uptrend.xyaxis").tag(HostChartSelection.Style.area)
+                    Label("Bars", systemImage: "chart.bar.fill").tag(HostChartSelection.Style.bar)
                 }
                 #if os(tvOS)
                 .pickerStyle(.navigationLink)
@@ -61,6 +61,21 @@ struct DashboardChartEditor: View {
                 .pickerStyle(.navigationLink)
                 #endif
                 .accessibilityIdentifier("chart-size")
+                if let selectedHost, let descriptor = choices.first(where: { $0.id == seriesID }) {
+                    let points = MetricSeries.oneMinutePoints(from: selectedHost.history, value: descriptor.read)
+                    if let summary = MetricSeries.summary(of: points) {
+                        LabeledContent("Loaded samples") {
+                            Text("\(summary.count) · latest \(summary.latest.value.formatted(.number.precision(.fractionLength(0...1)))) \(descriptor.unit)")
+                                .monospacedDigit()
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    } else {
+                        Label("No samples reported yet for \(descriptor.title)", systemImage: "chart.xyaxis.line")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Text("Choices include optional agent metrics. Missing values stay unavailable; no replacement metric is substituted. Longer history ranges are not supported yet.").font(.caption).foregroundStyle(.secondary)
             }
             #if os(tvOS)

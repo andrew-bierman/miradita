@@ -10,6 +10,7 @@ struct SyncHistorySettingsView: View {
     @Environment(\.capabilityPolicy) private var policy
     @Environment(\.dismiss) private var dismiss
     @Environment(\.settingsDetailDismiss) private var settingsDetailDismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(DashboardSyncPolicy.keychainSyncPreferenceKey) private var keychainSyncEnabled = false
     @State private var pendingRestore: ICloudSyncEnvelope?
     @State private var pendingChoice: DashboardSyncChoice?
@@ -138,10 +139,17 @@ struct SyncHistorySettingsView: View {
                 if let wasLocal = sync.lastChangeWasLocal {
                     LabeledContent("Last change from", value: wasLocal ? String(localized: "This device") : String(localized: "Another device"))
                 }
-                LabeledContent(
-                    "iCloud storage",
-                    value: "\(ByteCountFormatter.string(fromByteCount: Int64(sync.byteUsage), countStyle: .file)) / 1 MB"
-                )
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent(
+                        "iCloud storage",
+                        value: "\(ByteCountFormatter.string(fromByteCount: Int64(sync.byteUsage), countStyle: .file)) / 1 MB"
+                    )
+                    MetricUtilizationBar(
+                        percent: min(100, max(0, Double(sync.byteUsage) / 10_485.76)),
+                        height: 5
+                    )
+                    .equatable()
+                }
                 Button("Sync now", systemImage: "arrow.triangle.2.circlepath.icloud") { sync.refresh() }
                     .accessibilityIdentifier("sync-history-sync-now")
                 Button("Remove from iCloud", role: .destructive) { confirmRemoval = true }
@@ -173,8 +181,11 @@ struct SyncHistorySettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
+                let rowLayout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
                 ForEach(sync.history) { snapshot in
-                    HStack(alignment: .center, spacing: 12) {
+                    rowLayout {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(snapshot.dashboard.title)
                                 .font(.headline)
@@ -185,7 +196,9 @@ struct SyncHistorySettingsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Spacer()
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Spacer()
+                        }
                         Button("Restore") { pendingRestore = snapshot }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("sync-history-restore-\(snapshot.id.uuidString)")
