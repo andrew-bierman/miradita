@@ -233,6 +233,19 @@ describe('Offline localStorage cache and staleness indicators', () => {
     assert.equal(offStale.isStale, true);
   });
 
+  test('a refresh that rearranges the page closes the expanded card instead of switching it', () => {
+    const now = Date.UTC(2026, 11, 29, 13, 0, 0);
+    const fleet = (count) => JSON.stringify({ v: 1, ts: now, hosts: Array.from({ length: count }, (_, i) => ({ id: `h${i}`, name: `h${i}`, status: 'up' })) });
+    const ctrl = createKioskController({ nowMs: now });
+    ctrl.ingestLivePayload(fleet(4), { nowMs: now });
+    assert.equal(ctrl.toggleCardExpand(0, now).expandedCardIndex, 0);
+    assert.equal(ctrl.ingestLivePayload(fleet(3), { nowMs: now }).expandedCardIndex, 0, 'same card, still expanded');
+    const state = ctrl.ingestLivePayload(fleet(5), { nowMs: now });
+    assert.equal(state.activePage.cards[0].id, 'eink-health');
+    assert.equal(state.expandedCardIndex, null);
+    assert.equal(state.focusedCardIndex, null);
+  });
+
   test('controller retains last-known live snapshot from cache when network goes offline', () => {
     const storage = createMemoryStorage();
     const cache = new KioskCacheStore(storage);

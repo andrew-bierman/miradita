@@ -1174,6 +1174,10 @@ function normalizeEinkSnapshot(data, byteLength) {
   const totalItems = isRecordPage ? finiteNumber(data.totalItems) : null;
   const hostsTotal = totalItems !== null && Number.isInteger(totalItems) && totalItems > rawHosts.length ? totalItems : rawHosts.length;
 
+  // Only a first page smaller than the maximum can be fixed by asking for a larger one.
+  const canLoadMore = hostsTotal > rawHosts.length && (finiteNumber(data.page) ?? 1) === 1
+    && (finiteNumber(data.perPage) ?? rawHosts.length) < MAX_RECORD_PAGE_HOSTS;
+
   const hosts = rawHosts.map((host, idx) => normalizeHostItem(host, idx));
 
   const rawProv = typeof data.provenance === 'string' ? data.provenance.toLowerCase() : null;
@@ -1204,6 +1208,7 @@ function normalizeEinkSnapshot(data, byteLength) {
     staleAfter,
     hosts,
     hostsTotal,
+    canLoadMore,
     byteLength,
     withinCompactBudget: byteLength <= EINK_COMPACT_BUDGET_BYTES,
   };
@@ -1288,7 +1293,7 @@ export function einkSnapshotToKioskDocument(eink) {
   let partialNotice = null;
   if (eink.hostsTotal > eink.hosts.length) {
     partialNotice = `Showing ${eink.hosts.length} of ${eink.hostsTotal} computers.`;
-    if (eink.hosts.length < MAX_RECORD_PAGE_HOSTS) partialNotice += ` Set perPage=${MAX_RECORD_PAGE_HOSTS} in the endpoint URL to load more.`;
+    if (eink.canLoadMore) partialNotice += ` Set perPage=${MAX_RECORD_PAGE_HOSTS} in the endpoint URL to load more.`;
   }
 
   const binding = { source: 'eink-snapshot' };
@@ -1332,6 +1337,7 @@ export function einkSnapshotToKioskDocument(eink) {
       sampledAt: eink.sampledAtMs,
       sourceIsStale: eink.stale,
     });
+  const healthSnapshot = toSnapshot('eink-health', healthCard.title, 'health', []);
   const snapshots = [
     ...hostCards.map((card) => toSnapshot(card.id, card.title, 'metrics', card.hosts)),
     toSnapshot('eink-summary', 'Fleet Summary', 'statistics', [
@@ -1345,7 +1351,9 @@ export function einkSnapshotToKioskDocument(eink) {
       { id: 'gauge-mem', title: 'Memory Usage', value: avg(memValues), unit: '%', minimum: 0, maximum: 100 },
       { id: 'gauge-disk', title: 'Disk Usage', value: avg(diskValues), unit: '%', minimum: 0, maximum: 100 },
     ]),
-    toSnapshot('eink-health', healthCard.title, 'health', healthItems),
+    // Set after parsing: these titles are computer names, and the credential-name filter for
+    // source fields would hide a down host called `secrets-vault`. The text is already sanitized.
+    { ...healthSnapshot, value: { family: 'health', items: healthItems } },
   ];
 
   return {

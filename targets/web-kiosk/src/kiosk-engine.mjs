@@ -898,11 +898,19 @@ export function createKioskController(options = {}) {
     ingestLivePayload(rawPayload, meta = {}) {
       const nowMs = meta.nowMs ?? currentNowMs;
       const parsed = parseKioskPayload(rawPayload);
+      const previousCards = buildState().activePage.cards;
       currentNowMs = nowMs;
       document = parsed;
       pages = buildKioskPages(parsed.configuration, settings.maxCardsPerPage);
       if (basePageIndex >= pages.length) {
         basePageIndex = 0;
+        cycleAnchorMs = nowMs;
+      }
+      // Focus and expansion are positions, and a new payload can put another card there.
+      const selectedIndex = expandedCardIndex ?? focusedCardIndex;
+      if (selectedIndex !== null && buildState().activePage.cards[selectedIndex]?.id !== previousCards[selectedIndex]?.id) {
+        focusedCardIndex = null;
+        expandedCardIndex = null;
         cycleAnchorMs = nowMs;
       }
       isDemo = parsed.payloadType === 'demo';
