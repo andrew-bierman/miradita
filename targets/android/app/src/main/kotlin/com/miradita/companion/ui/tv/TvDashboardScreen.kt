@@ -30,8 +30,10 @@ import com.miradita.companion.contract.VisualDensity
 import com.miradita.companion.ui.components.WidgetCardBody
 import com.miradita.companion.ui.components.WidgetCardHeader
 import com.miradita.companion.ui.state.DashboardUiState
+import com.miradita.companion.ui.state.HostSortMode
 import com.miradita.companion.ui.state.SAMPLE_DATA_NOTICE
 import com.miradita.companion.ui.state.ResolvedCardState
+import kotlin.math.roundToInt
 
 /**
  * Android TV / Google TV Compose for TV layout with D-pad focus navigation.
@@ -48,6 +50,8 @@ fun TvDashboardScreen(
     onCloseSettings: () -> Unit,
     onSetColumns: (Int) -> Unit,
     onSetVisualDensity: (VisualDensity) -> Unit,
+    onToggleAttentionOnly: () -> Unit = {},
+    onCycleHostSortMode: () -> Unit = {},
 ) {
     BackHandler(enabled = state.policy.handlesRootExitCommand) {
         onToggleEdit()
@@ -74,20 +78,39 @@ fun TvDashboardScreen(
                     title = state.configuration.title,
                     columns = state.configuration.columns,
                     density = state.configuration.resolvedVisualDensity,
+                    attentionOnly = state.attentionOnly,
+                    sortMode = state.hostSortMode,
                     exposesLayoutControls = state.policy.exposesLayoutControls,
                     exposesDone = state.policy.exposesDoneAction,
                     onDoneEdit = onDoneEdit,
                     onOpenSettings = onOpenSettings,
                     onSetColumns = onSetColumns,
                     onSetVisualDensity = onSetVisualDensity,
+                    onToggleAttentionOnly = onToggleAttentionOnly,
+                    onCycleHostSortMode = onCycleHostSortMode,
                 )
             }
 
-            Text(
-                text = SAMPLE_DATA_NOTICE,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = SAMPLE_DATA_NOTICE,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.fleetSummary.totalHosts > 0) {
+                    val summary = state.fleetSummary
+                    val peakCpu = summary.peakCpu?.let { "${it.roundToInt()}% CPU" } ?: "CPU --"
+                    Text(
+                        text = "${summary.upCount}/${summary.totalHosts} Up · ${summary.attentionCount} Attention · Peak $peakCpu",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(state.configuration.columns.coerceIn(1, 4)),
@@ -134,12 +157,16 @@ private fun TvToolbar(
     title: String,
     columns: Int,
     density: VisualDensity,
+    attentionOnly: Boolean,
+    sortMode: HostSortMode,
     exposesLayoutControls: Boolean,
     exposesDone: Boolean,
     onDoneEdit: () -> Unit,
     onOpenSettings: () -> Unit,
     onSetColumns: (Int) -> Unit,
     onSetVisualDensity: (VisualDensity) -> Unit,
+    onToggleAttentionOnly: () -> Unit,
+    onCycleHostSortMode: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -157,6 +184,12 @@ private fun TvToolbar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (exposesLayoutControls) {
+                OutlinedButton(onClick = onToggleAttentionOnly) {
+                    Text(if (attentionOnly) "[Attention]" else "Attention")
+                }
+                OutlinedButton(onClick = onCycleHostSortMode) {
+                    Text("Sort: ${sortMode.title}")
+                }
                 (2..4).forEach { count ->
                     OutlinedButton(onClick = { onSetColumns(count) }) {
                         Text(if (columns == count) "[$count col]" else "$count col")

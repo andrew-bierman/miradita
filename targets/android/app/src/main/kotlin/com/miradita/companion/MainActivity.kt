@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
                         onCloseSettings = vm::closeSettings,
                         onSetColumns = vm::setColumns,
                         onSetVisualDensity = vm::setVisualDensity,
+                        onToggleAttentionOnly = vm::toggleAttentionOnly,
+                        onCycleHostSortMode = vm::cycleHostSortMode,
                     )
                 } else {
                     DashboardScreen(
@@ -57,6 +59,9 @@ class MainActivity : ComponentActivity() {
                         onSetColumns = vm::setColumns,
                         onSetVisualDensity = vm::setVisualDensity,
                         onSetAppearance = vm::setAppearance,
+                        onToggleAttentionOnly = vm::toggleAttentionOnly,
+                        onCycleHostSortMode = vm::cycleHostSortMode,
+                        onClearHostFilters = vm::clearHostFilters,
                     )
                 }
             }
