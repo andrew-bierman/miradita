@@ -42,10 +42,18 @@ public struct CardFieldSelection: Sendable {
               (card.binding.fieldLabels?.count ?? 0) <= 32,
               card.binding.fieldLabels?.allSatisfy({ validKey($0.key) && $0.value.count <= 120 }) ?? true else { return nil }
         var result = configured
-        for option in observed where !result.contains(where: { $0.id == option.id }) { result.append(option) }
-        let retained = (card.binding.fieldKeys ?? []) + (card.binding.fieldLabels?.keys.sorted() ?? [])
-        for key in retained where !result.contains(where: { $0.id == key }) {
-            result.append(.init(id: key, label: key, isAvailable: false))
+        var seenIDs = Set<String>(minimumCapacity: configured.count + observed.count + (card.binding.fieldKeys?.count ?? 0))
+        for option in configured { seenIDs.insert(option.id) }
+        for option in observed where seenIDs.insert(option.id).inserted { result.append(option) }
+        if let keys = card.binding.fieldKeys {
+            for key in keys where seenIDs.insert(key).inserted {
+                result.append(.init(id: key, label: key, isAvailable: false))
+            }
+        }
+        if let labels = card.binding.fieldLabels, !labels.isEmpty {
+            for key in labels.keys.sorted() where seenIDs.insert(key).inserted {
+                result.append(.init(id: key, label: key, isAvailable: false))
+            }
         }
         return result
     }
@@ -102,40 +110,104 @@ public struct CardFieldSelection: Sendable {
     /// The same five-family field projection used by the renderer. Missing rows keep
     /// their identity and existing unavailable/gap state, never a fabricated sample.
     public func project(_ value: WidgetValue, locale: Locale) -> WidgetValue {
+        let labels = fieldLabels
+        let hasLabels = labels != nil && !(labels?.isEmpty ?? true)
+        if fieldKeys == nil && !hasLabels {
+            return value
+        }
         switch value {
         case .statistics(let rows):
-            return .statistics((fieldKeys ?? rows.map(\.id)).map { key in
-                let row = rows.first { $0.id == key }
-                return .init(id: key, label: fieldLabels?[key] ?? row?.label ?? key,
+            guard let fieldKeys else {
+                return .statistics(rows.map { row in
+                    .init(id: row.id, label: labels?[row.id] ?? row.label, value: row.value, unit: row.unit)
+                })
+            }
+            let byID = indexByID(rows)
+            return .statistics(fieldKeys.map { key in
+                let row = byID[key]
+                return .init(id: key, label: labels?[key] ?? row?.label ?? key,
                              value: row?.value ?? .missing, unit: row?.unit ?? "")
             })
         case .list(let rows):
-            return .list((fieldKeys ?? rows.map(\.id)).map { key in
-                let row = rows.first { $0.id == key }
-                return .init(id: key, title: fieldLabels?[key] ?? row?.title ?? key,
-                             detail: row?.detail ?? String(localized: "Field unavailable", locale: locale),
-                             state: row?.state ?? String(localized: "Unknown", locale: locale))
+            guard let fieldKeys else {
+                return .list(rows.map { row in
+                    .init(id: row.id, title: labels?[row.id] ?? row.title, detail: row.detail, state: row.state)
+                })
+            }
+            let byID = indexByID(rows)
+            var unavailableText: String?
+            var unknownText: String?
+            return .list(fieldKeys.map { key in
+                if let row = byID[key] {
+                    return .init(id: key, title: labels?[key] ?? row.title, detail: row.detail, state: row.state)
+                }
+                let detail = unavailableText ?? {
+                    let s = String(localized: "Field unavailable", locale: locale)
+                    unavailableText = s
+                    return s
+                }()
+                let state = unknownText ?? {
+                    let s = String(localized: "Unknown", locale: locale)
+                    unknownText = s
+                    return s
+                }()
+                return .init(id: key, title: labels?[key] ?? key, detail: detail, state: state)
             })
         case .health(let rows):
-            return .health((fieldKeys ?? rows.map(\.id)).map { key in
-                let row = rows.first { $0.id == key }
-                return .init(id: key, title: fieldLabels?[key] ?? row?.title ?? key,
-                             detail: row?.detail ?? String(localized: "Field unavailable", locale: locale), state: row?.state ?? .unknown)
+            guard let fieldKeys else {
+                return .health(rows.map { row in
+                    .init(id: row.id, title: labels?[row.id] ?? row.title, detail: row.detail, state: row.state)
+                })
+            }
+            let byID = indexByID(rows)
+            var unavailableText: String?
+            return .health(fieldKeys.map { key in
+                if let row = byID[key] {
+                    return .init(id: key, title: labels?[key] ?? row.title, detail: row.detail, state: row.state)
+                }
+                let detail = unavailableText ?? {
+                    let s = String(localized: "Field unavailable", locale: locale)
+                    unavailableText = s
+                    return s
+                }()
+                return .init(id: key, title: labels?[key] ?? key, detail: detail, state: .unknown)
             })
         case .gauges(let rows):
-            return .gauges((fieldKeys ?? rows.map(\.id)).map { key in
-                let row = rows.first { $0.id == key }
-                return .init(id: key, title: fieldLabels?[key] ?? row?.title ?? key, value: row?.value,
+            guard let fieldKeys else {
+                return .gauges(rows.map { row in
+                    .init(id: row.id, title: labels?[row.id] ?? row.title, value: row.value,
+                          unit: row.unit, minimum: row.minimum, maximum: row.maximum)
+                })
+            }
+            let byID = indexByID(rows)
+            return .gauges(fieldKeys.map { key in
+                let row = byID[key]
+                return .init(id: key, title: labels?[key] ?? row?.title ?? key, value: row?.value,
                              unit: row?.unit ?? "", minimum: row?.minimum ?? 0, maximum: row?.maximum ?? 1)
             })
         case .timeSeries(let rows):
-            return .timeSeries((fieldKeys ?? rows.map(\.id)).map { key in
-                let row = rows.first { $0.id == key }
-                return .init(id: key, title: fieldLabels?[key] ?? row?.title ?? key,
+            guard let fieldKeys else {
+                return .timeSeries(rows.map { row in
+                    .init(id: row.id, title: labels?[row.id] ?? row.title, unit: row.unit, points: row.points)
+                })
+            }
+            let byID = indexByID(rows)
+            return .timeSeries(fieldKeys.map { key in
+                let row = byID[key]
+                return .init(id: key, title: labels?[key] ?? row?.title ?? key,
                              unit: row?.unit ?? "", points: row?.points ?? [])
             })
         case .metrics, .unsupported: return value
         }
+    }
+
+    private func indexByID<Item: Identifiable>(_ rows: [Item]) -> [Item.ID: Item] {
+        var map: [Item.ID: Item] = [:]
+        map.reserveCapacity(rows.count)
+        for row in rows where map[row.id] == nil {
+            map[row.id] = row
+        }
+        return map
     }
 
     private static func validKey(_ key: String) -> Bool {

@@ -130,7 +130,17 @@ public struct MetricThresholdEvaluation: Equatable, Sendable {
     public let summary: String
 
     public func reading(for kind: MetricKind) -> MetricReadingEvaluation? {
-        readings.first { $0.kind == kind }
+        let preferredIndex: Int
+        switch kind {
+        case .cpu: preferredIndex = 0
+        case .ram: preferredIndex = 1
+        case .disk: preferredIndex = 2
+        case .temperature: preferredIndex = 3
+        }
+        if readings.indices.contains(preferredIndex), readings[preferredIndex].kind == kind {
+            return readings[preferredIndex]
+        }
+        return readings.first { $0.kind == kind }
     }
 }
 
@@ -203,24 +213,40 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
         diskPercent: Double? = nil,
         temperatureCelsius: Double? = nil
     ) -> MetricThresholdEvaluation {
-        let inputs: [(MetricKind, Double?)] = [
-            (.cpu, Self.sanitizedValue(cpuPercent, for: .cpu)),
-            (.ram, Self.sanitizedValue(ramPercent, for: .ram)),
-            (.disk, Self.sanitizedValue(diskPercent, for: .disk)),
-            (.temperature, Self.sanitizedValue(temperatureCelsius, for: .temperature)),
+        let cpuRule = rule(for: .cpu)
+        let cpuValue = Self.sanitizedMetricValue(cpuPercent)
+        let cpuState = cpuRule.evaluate(cpuValue)
+
+        let ramRule = rule(for: .ram)
+        let ramValue = Self.sanitizedMetricValue(ramPercent)
+        let ramState = ramRule.evaluate(ramValue)
+
+        let diskRule = rule(for: .disk)
+        let diskValue = Self.sanitizedMetricValue(diskPercent)
+        let diskState = diskRule.evaluate(diskValue)
+
+        let tempRule = rule(for: .temperature)
+        let tempValue = Self.sanitizedTemperature(temperatureCelsius)
+        let tempState = tempRule.evaluate(tempValue)
+
+        let readings = [
+            MetricReadingEvaluation(kind: .cpu, value: cpuValue, state: cpuState, rule: cpuRule),
+            MetricReadingEvaluation(kind: .ram, value: ramValue, state: ramState, rule: ramRule),
+            MetricReadingEvaluation(kind: .disk, value: diskValue, state: diskState, rule: diskRule),
+            MetricReadingEvaluation(kind: .temperature, value: tempValue, state: tempState, rule: tempRule),
         ]
 
-        let readings = inputs.map { kind, value in
-            let currentRule = rule(for: kind)
-            return MetricReadingEvaluation(
-                kind: kind,
-                value: value,
-                state: currentRule.evaluate(value),
-                rule: currentRule
-            )
+        let overall: HealthState
+        if cpuState == .critical || ramState == .critical || diskState == .critical || tempState == .critical {
+            overall = .critical
+        } else if cpuState == .warning || ramState == .warning || diskState == .warning || tempState == .warning {
+            overall = .warning
+        } else if cpuState == .healthy || ramState == .healthy || diskState == .healthy || tempState == .healthy {
+            overall = .healthy
+        } else {
+            overall = .unknown
         }
 
-        let overall = Self.aggregateState(from: readings.map(\.state))
         let summary = Self.makeSummary(overall: overall, readings: readings)
         return MetricThresholdEvaluation(overallState: overall, readings: readings, summary: summary)
     }
@@ -285,9 +311,16 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
             return max(0, min(100, 100 - idle))
         }
         if let cores = metrics.cpuCoreUsagePercent {
-            let validCores = cores.compactMap { sanitizedMetricValue($0) }
-            if !validCores.isEmpty {
-                return validCores.reduce(0, +) / Double(validCores.count)
+            var sum = 0.0
+            var count = 0
+            for core in cores {
+                if let valid = sanitizedMetricValue(core) {
+                    sum += valid
+                    count += 1
+                }
+            }
+            if count > 0 {
+                return sum / Double(count)
             }
         }
         return sanitizedMetricValue(metrics.maxCPUPercent)
@@ -315,29 +348,36 @@ public struct MetricThresholds: Codable, Equatable, Hashable, Sendable {
     }
 
     private static func resolvePeakTemperature(_ metrics: HostMetrics) -> Double? {
-        metrics.temperaturesCelsius.values.filter(\.isFinite).max()
-    }
-
-    private static func aggregateState(from states: [HealthState]) -> HealthState {
-        if states.contains(.critical) { return .critical }
-        if states.contains(.warning) { return .warning }
-        if states.contains(.healthy) { return .healthy }
-        return .unknown
+        var peak: Double?
+        for value in metrics.temperaturesCelsius.values where value.isFinite {
+            if let existing = peak {
+                if value > existing { peak = value }
+            } else {
+                peak = value
+            }
+        }
+        return peak
     }
 
     private static func makeSummary(overall: HealthState, readings: [MetricReadingEvaluation]) -> String {
-        let criticals = readings.filter { $0.state == .critical }
-        let warnings = readings.filter { $0.state == .warning }
-        let alerts = criticals + warnings
-        if !alerts.isEmpty {
-            return alerts.map(\.summary).joined(separator: " · ")
-        }
         switch overall {
         case .healthy:
             return "All available metrics healthy"
         case .unknown:
             return "All metrics unavailable"
         case .warning, .critical:
+            var result = ""
+            for reading in readings where reading.state == .critical {
+                if !result.isEmpty { result.append(" · ") }
+                result.append(reading.summary)
+            }
+            for reading in readings where reading.state == .warning {
+                if !result.isEmpty { result.append(" · ") }
+                result.append(reading.summary)
+            }
+            if !result.isEmpty {
+                return result
+            }
             return readings.map(\.summary).joined(separator: " · ")
         }
     }

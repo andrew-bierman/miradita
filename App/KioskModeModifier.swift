@@ -12,6 +12,7 @@ struct KioskModeModifier: ViewModifier {
     var onPageChange: ((Int) -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sessionStart = Date()
     @State private var wakeOverrideUntil: Date?
     @State private var lastReportedPage: Int?
@@ -95,7 +96,7 @@ struct KioskModeModifier: ViewModifier {
 
         let shifted = content
             .offset(x: state.pixelOffset.x, y: state.pixelOffset.y)
-            .animation(.easeInOut(duration: 0.6), value: state.pixelOffset)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: state.pixelOffset)
             .overlay {
                 Color.black
                     .opacity(dimOverlayOpacity)
@@ -103,7 +104,7 @@ struct KioskModeModifier: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            .animation(.easeInOut(duration: 0.4), value: state.isDimmed)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: state.isDimmed)
 
         #if os(tvOS)
         shifted
