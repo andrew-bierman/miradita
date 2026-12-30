@@ -22,6 +22,7 @@ import {
   normalizeKioskSettings,
 } from './kiosk-engine.mjs';
 import { HostHistoryRecorder, hostTrend, trendPoints } from './host-history.mjs';
+import { HostOutageLog, formatOutageStart, summarizeOutages } from './host-incidents.mjs';
 import { createSyncEngine } from './sync-engine.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -645,6 +646,7 @@ function renderWidgetBody(card, snapshot, optionsOrExpanded = false) {
       ]);
 
       const metaParts = [];
+      if (host.outage) metaParts.push(`Down ${formatOutageStart(host.outage, Date.now())}`);
       if (host.temperatureC !== null) metaParts.push(`Temp ${formatMetricValue(host.temperatureC, '°C')}`);
       if (host.bytesPerSecond !== null) metaParts.push(`Net ${formatBytesPerSecond(host.bytesPerSecond)}`);
       if (host.uptimeSeconds !== null) metaParts.push(`Up ${formatUptime(host.uptimeSeconds)}`);
@@ -750,11 +752,12 @@ function renderWidgetBody(card, snapshot, optionsOrExpanded = false) {
     const stack = el('div', { className: 'rows-stack' });
     for (const item of items) {
       const pres = healthStatePresentation(item.state);
+      const detail = [item.outage ? `Down ${formatOutageStart(item.outage, Date.now())}` : '', item.detail].filter(Boolean).join(' · ');
       stack.append(
         el('div', { className: 'row-item' }, [
           el('div', { className: 'row-text' }, [
             el('span', { className: 'row-title', textContent: item.title }),
-            item.detail ? el('span', { className: 'row-detail', textContent: item.detail }) : null,
+            detail ? el('span', { className: 'row-detail', textContent: detail }) : null,
           ]),
           el('span', {
             className: `chip chip--${pres.variant}`,
@@ -861,6 +864,9 @@ export function bootWebKiosk() {
   const statusBannerEl = /** @type {HTMLElement} */ (document.getElementById('status-banner'));
   const bannerHeadingEl = /** @type {HTMLElement} */ (document.getElementById('banner-heading'));
   const bannerDetailEl = /** @type {HTMLElement} */ (document.getElementById('banner-detail'));
+  const outageBannerEl = /** @type {HTMLElement} */ (document.getElementById('outage-banner'));
+  const outageHeadingEl = /** @type {HTMLElement} */ (document.getElementById('outage-heading'));
+  const outageDetailEl = /** @type {HTMLElement} */ (document.getElementById('outage-detail'));
   const gridEl = /** @type {HTMLElement} */ (document.getElementById('dashboard-grid'));
   const pageDotsEl = /** @type {HTMLElement} */ (document.getElementById('page-dots'));
   const footerStatusEl = /** @type {HTMLElement} */ (document.getElementById('footer-status'));
@@ -925,6 +931,7 @@ export function bootWebKiosk() {
     settings: initialSettings,
     cache,
     history: new HostHistoryRecorder(storage),
+    outages: new HostOutageLog(storage),
     nowMs: Date.now(),
     isOnline: navigator.onLine !== false,
     endpointUrl: initialEndpoint,
@@ -1041,6 +1048,16 @@ export function bootWebKiosk() {
       bannerHeadingEl.textContent = state.freshness.label;
       bannerDetailEl.textContent = state.freshness.detail;
     }
+
+    // Outage strip: on every page, because cycling hides the page that shows the host.
+    const outage = state.isDemo
+      ? null
+      : summarizeOutages(state.document.outages, { nowMs: state.nowMs, current: state.freshness.status === 'fresh' });
+    outageBannerEl.hidden = outage === null;
+    if (outage) outageBannerEl.setAttribute('data-severity', outage.severity);
+    // Written only on change, so the 1 Hz tick does not make a screen reader repeat it.
+    if (outageHeadingEl.textContent !== (outage?.heading ?? '')) outageHeadingEl.textContent = outage?.heading ?? '';
+    if (outageDetailEl.textContent !== (outage?.detail ?? '')) outageDetailEl.textContent = outage?.detail ?? '';
 
     // Dashboard Grid — exclude volatile per-second age text and keyboard focus from the
     // structural signature so 1 Hz ticks and arrow navigation patch in-place without tearing down SVGs.
@@ -1283,7 +1300,7 @@ export function bootWebKiosk() {
     cache.clearSnapshot();
     controller.clearHistory();
     settingsErrorEl.hidden = false;
-    settingsErrorEl.textContent = 'Offline snapshot and recorded trends cleared.';
+    settingsErrorEl.textContent = 'Offline snapshot, recorded trends and outages cleared.';
   });
 
   settingsForm.addEventListener('submit', (event) => {
