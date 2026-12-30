@@ -1,0 +1,12 @@
+{
+  "name": "miradita-web-kiosk",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency HTML5/TypeScript browser wall kiosk companion for Miradita",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --experimental-strip-types --test --test-concurrency=2 test/*.test.ts",
+    "check": "node scripts/build.mjs && node --experimental-strip-types --test --test-concurrency=2 test/*.test.ts"
+  }
+}
