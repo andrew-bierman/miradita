@@ -67,7 +67,9 @@ struct HostMetricsDetail: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     private var sections: [HostMetricSection] {
-        HostMetricSection.allCases.filter { visibleMetricIDs?.contains($0.rawValue) ?? true }
+        guard let visibleMetricIDs else { return HostMetricSection.allCases }
+        let allowed = Set(visibleMetricIDs)
+        return HostMetricSection.allCases.filter { allowed.contains($0.rawValue) }
     }
     var body: some View {
         ScrollView {
@@ -182,11 +184,11 @@ struct HostMetricsDetail: View {
             Label(title, systemImage: systemImage)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             Text(valueText)
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .foregroundStyle(accent ?? .primary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .minimumScaleFactor(0.8)
             if percent != nil {
                 MetricUtilizationBar(percent: percent, height: 4)

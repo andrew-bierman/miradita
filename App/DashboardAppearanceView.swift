@@ -52,7 +52,9 @@ struct DashboardAppearanceView: View {
                         updated.background = background
                         setAppearance(updated)
                     } label: {
-                        selectionRow(background.title, selected: appearance.background == background)
+                        selectionRow(background.title, selected: appearance.background == background) {
+                            backgroundSwatch(for: background)
+                        }
                     }
                     .accessibilityIdentifier("appearance-background-\(background.rawValue)")
                     .accessibilityValue(appearance.background == background ? "Selected" : "Not selected")
@@ -65,7 +67,9 @@ struct DashboardAppearanceView: View {
                         updated.accent = accent
                         setAppearance(updated)
                     } label: {
-                        selectionRow(accent.title, selected: appearance.accent == accent)
+                        selectionRow(accent.title, selected: appearance.accent == accent) {
+                            accentSwatch(for: accent)
+                        }
                     }
                     .accessibilityIdentifier("appearance-accent-\(accent.rawValue)")
                     .accessibilityValue(appearance.accent == accent ? "Selected" : "Not selected")
@@ -79,11 +83,81 @@ struct DashboardAppearanceView: View {
             }
         }
     }
-    private func selectionRow(_ title: String, selected: Bool) -> some View {
-        HStack {
+
+    private func selectionRow<Swatch: View>(
+        _ title: String,
+        selected: Bool,
+        @ViewBuilder swatch: () -> Swatch
+    ) -> some View {
+        HStack(spacing: 12) {
+            swatch()
+                .accessibilityHidden(true)
             Text(title)
             Spacer()
             if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
         }
+    }
+
+    @ViewBuilder
+    private func backgroundSwatch(for background: DashboardAppearance.Background) -> some View {
+        let size: CGFloat = swatchSize
+        switch background {
+        case .system:
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(white: 0.92), Color(white: 0.14)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1) }
+        case .midnight:
+            Circle()
+                .fill(Color(red: 0.04, green: 0.04, blue: 0.05))
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.30), lineWidth: 1) }
+        case .slate:
+            Circle()
+                .fill(Color(red: 0.09, green: 0.12, blue: 0.17))
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.30), lineWidth: 1) }
+        }
+    }
+
+    @ViewBuilder
+    private func accentSwatch(for accent: DashboardAppearance.Accent) -> some View {
+        let size: CGFloat = swatchSize
+        switch accent {
+        case .system:
+            Circle()
+                .fill(Color.accentColor)
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1) }
+        case .blue:
+            Circle()
+                .fill(Color.blue)
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1) }
+        case .teal:
+            Circle()
+                .fill(Color.teal)
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1) }
+        case .purple:
+            Circle()
+                .fill(Color.purple)
+                .frame(width: size, height: size)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1) }
+        }
+    }
+
+    private var swatchSize: CGFloat {
+        #if os(tvOS)
+        26
+        #else
+        20
+        #endif
     }
 }
