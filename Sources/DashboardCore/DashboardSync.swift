@@ -142,9 +142,7 @@ public struct DashboardSyncPayload: Codable, Equatable, Sendable {
 
     public func encoded() throws -> Data {
         _ = try validated()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(self)
+        let data = try DashboardJSONCoders.sortedEncoder.encode(self)
         guard data.count <= Self.maximumBytes else {
             throw DashboardSyncError.tooLarge
         }
@@ -155,14 +153,15 @@ public struct DashboardSyncPayload: Codable, Equatable, Sendable {
         guard data.count <= maximumBytes else {
             throw DashboardSyncError.tooLarge
         }
+        let decoder = DashboardJSONCoders.decoder
         // Read the version alone first: a newer format may not match this build's fields.
         struct Header: Decodable { let version: Int }
-        if let header = try? JSONDecoder().decode(Header.self, from: data), header.version != currentVersion {
+        if let header = try? decoder.decode(Header.self, from: data), header.version != currentVersion {
             throw DashboardSyncError.unsupportedVersion(header.version)
         }
         let decoded: DashboardSyncPayload
         do {
-            decoded = try JSONDecoder().decode(Self.self, from: data)
+            decoded = try decoder.decode(Self.self, from: data)
         } catch {
             throw DashboardSyncError.invalid
         }
