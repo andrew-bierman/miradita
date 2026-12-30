@@ -718,6 +718,7 @@ export function resolveNavigationAction(state, event) {
  * @param {{
  *   settings?: Record<string, unknown>,
  *   cache?: KioskCacheStore | null,
+ *   history?: import('./host-history.mjs').HostHistoryRecorder | null,
  *   nowMs?: number,
  *   isOnline?: boolean,
  *   endpointUrl?: string,
@@ -727,6 +728,7 @@ export function resolveNavigationAction(state, event) {
 export function createKioskController(options = {}) {
   const initialNow = options.nowMs ?? Date.now();
   const cache = options.cache ?? null;
+  const history = options.history ?? null;
   let settings = normalizeKioskSettings(options.settings ?? {});
   let endpointUrl = options.endpointUrl ?? '';
   // Demo data only when no source is configured.
@@ -738,6 +740,7 @@ export function createKioskController(options = {}) {
   let cachedAtMs = /** @type {number | null} */ (null);
   let isOnline = options.isOnline !== false;
   let lastError = /** @type {string | null} */ (null);
+  let retryAtMs = /** @type {number | null} */ (null);
   let loading = false;
 
   let basePageIndex = 0;
@@ -817,6 +820,7 @@ export function createKioskController(options = {}) {
       cachedAtMs,
       isOnline,
       lastError,
+      retryAtMs,
       loading,
       nowMs: currentNowMs,
     };
@@ -904,12 +908,30 @@ export function createKioskController(options = {}) {
       isDemo = parsed.payloadType === 'demo';
       fromCache = false;
       lastError = null;
+      retryAtMs = null;
       loading = false;
       if (meta.sourceUrl) endpointUrl = meta.sourceUrl;
+      if (!isDemo) {
+        history?.record(parsed, { source: endpointUrl, nowMs, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+      }
       if (cache && !isDemo) {
         const saved = cache.saveSnapshot({ rawPayload, sourceUrl: endpointUrl, cachedAtMs: nowMs });
         if (saved.ok) cachedAtMs = nowMs;
       }
+      return emit();
+    },
+
+    /**
+     * The source answered that the payload on screen is still current. Measurement time is
+     * untouched: an unchanged sample keeps aging, and goes stale if the source stops sampling.
+     * @param {number} [nowMs]
+     */
+    confirmUnchanged(nowMs = currentNowMs) {
+      currentNowMs = nowMs;
+      fromCache = false;
+      lastError = null;
+      retryAtMs = null;
+      loading = false;
       return emit();
     },
 
@@ -932,16 +954,28 @@ export function createKioskController(options = {}) {
       fromCache = true;
       cachedAtMs = loaded.cachedAtMs;
       if (loaded.sourceUrl && !endpointUrl) endpointUrl = loaded.sourceUrl;
+      history?.attach(document, { source: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
       return { restored: true, state: emit() };
+    },
+
+    /** Forgets recorded host trends, including those on screen. */
+    clearHistory() {
+      history?.clear();
+      // A new document identity makes the renderer rebuild its cards.
+      document = { ...document };
+      history?.attach(document, { source: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+      return emit();
     },
 
     /**
      * Records a network/parse failure while preserving last-known measurements or restoring cache.
      * @param {string} message
      * @param {number} [nowMs]
+     * @param {number | null} [nextRetryAtMs] When the source will be asked again, if scheduled.
      */
-    recordFetchFailure(message, nowMs = currentNowMs) {
+    recordFetchFailure(message, nowMs = currentNowMs, nextRetryAtMs = null) {
       currentNowMs = nowMs;
+      retryAtMs = nextRetryAtMs;
       lastError = message || 'Source unreachable';
       loading = false;
       if (!isDemo && cachedAtMs !== null) {
@@ -965,6 +999,7 @@ export function createKioskController(options = {}) {
       isDemo = true;
       fromCache = false;
       lastError = null;
+      retryAtMs = null;
       loading = false;
       return emit();
     },
@@ -986,6 +1021,7 @@ export function createKioskController(options = {}) {
         fromCache = false;
         cachedAtMs = null;
         lastError = null;
+        retryAtMs = null;
         if (endpointUrl) {
           // Never show the previous source's numbers under the new one.
           document = createEmptyKioskDocument();

@@ -9,7 +9,6 @@
  */
 
 import {
-  MAX_SNAPSHOT_BYTES,
   isSnapshotStale,
   selectCardStatistics,
   validateEndpointUrl,
@@ -22,9 +21,11 @@ import {
   formatCompactAge,
   normalizeKioskSettings,
 } from './kiosk-engine.mjs';
+import { HostHistoryRecorder, hostTrend, trendPoints } from './host-history.mjs';
+import { createSyncEngine } from './sync-engine.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const FETCH_TIMEOUT_MS = 15_000;
+const TREND_MIN_SPAN_PERCENT = 10;
 
 /**
  * Formats bytes/sec throughput cleanly for a 10-foot display.
@@ -154,7 +155,8 @@ export function parseQueryOptions(search) {
  * Respects segment breaks (matching Miradita's MetricSeries.swift — never draws across missing gaps).
  *
  * @param {Array<{ dateMs: number, value: number, segment?: number }>} points
- * @param {{ width?: number, height?: number, pad?: number }} [dims]
+ * @param {{ width?: number, height?: number, pad?: number, minSpan?: number }} [dims]
+ *   `minSpan` is the smallest value range the height may represent, so noise is not drawn as a spike.
  */
 export function buildSparklineSegments(points, dims = {}) {
   const width = dims.width ?? 240;
@@ -175,7 +177,9 @@ export function buildSparklineSegments(points, dims = {}) {
   const minTime = ordered[0].dateMs;
   const maxTime = ordered[ordered.length - 1].dateMs;
   const timeSpan = Math.max(1, maxTime - minTime);
-  const valueSpan = max - min === 0 ? 1 : max - min;
+  const valueSpan = Math.max(max - min, dims.minSpan ?? 0) || 1;
+  // Center the data in a widened range without inventing room below zero.
+  const floor = min >= 0 ? Math.max(0, (min + max - valueSpan) / 2) : (min + max - valueSpan) / 2;
   const innerW = Math.max(1, width - pad * 2);
   const innerH = Math.max(1, height - pad * 2);
 
@@ -186,7 +190,7 @@ export function buildSparklineSegments(points, dims = {}) {
     const x = ordered.length === 1
       ? width / 2
       : pad + ((pt.dateMs - minTime) / timeSpan) * innerW;
-    const normalizedY = max === min ? 0.5 : (pt.value - min) / valueSpan;
+    const normalizedY = max === min && !dims.minSpan ? 0.5 : (pt.value - floor) / valueSpan;
     const y = pad + (1 - normalizedY) * innerH;
     const list = groups.get(seg) ?? [];
     list.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
@@ -208,54 +212,6 @@ export function buildSparklineSegments(points, dims = {}) {
   }
 
   return { polylines, areas, min, max, avg, latest };
-}
-
-/**
- * Reads a Fetch Response body with a strict UTF-8 byte ceiling so oversized
- * responses are aborted before parsing.
- *
- * @param {Response} response
- * @param {number} maxBytes
- * @returns {Promise<string>}
- */
-export async function readBoundedResponseText(response, maxBytes = MAX_SNAPSHOT_BYTES) {
-  const declared = Number(response.headers.get('content-length') ?? 0);
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    throw new Error(`Response exceeds ${maxBytes} byte safety limit.`);
-  }
-  if (!response.body || typeof response.body.getReader !== 'function') {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      throw new Error(`Response exceeds ${maxBytes} byte safety limit.`);
-    }
-    return text;
-  }
-
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new Error(`Response exceeds ${maxBytes} byte safety limit.`);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: true }).decode(combined);
 }
 
 /* ---------- Safe DOM Element Builders (zero innerHTML) ---------- */
@@ -307,12 +263,12 @@ function svgEl(tag, attrs = {}, children = []) {
 /**
  * Renders an inline SVG sparkline with segmented paths (never bridges gaps).
  * @param {Array<{ dateMs: number, value: number, segment?: number }>} points
- * @param {{ compact?: boolean, ariaLabel?: string }} [options]
+ * @param {{ compact?: boolean, ariaLabel?: string, minSpan?: number }} [options]
  */
 function renderSparklineSvg(points, options = {}) {
   const width = 240;
   const height = options.compact ? 40 : 68;
-  const geom = buildSparklineSegments(points, { width, height, pad: options.compact ? 4 : 6 });
+  const geom = buildSparklineSegments(points, { width, height, pad: options.compact ? 4 : 6, minSpan: options.minSpan });
 
   const svg = svgEl('svg', {
     class: options.compact ? 'sparkline-svg sparkline-svg--compact' : 'sparkline-svg',
@@ -406,11 +362,39 @@ function renderMeter(label, value, unit, fractionOverride = null) {
 }
 
 /**
+ * Renders one host metric over time with its range, or null when there is no line to draw.
+ * @param {string} name
+ * @param {import('./host-history.mjs').HostTrend} trend
+ * @param {'cpu' | 'memory'} metric
+ * @param {string} label
+ */
+function renderHostTrend(name, trend, metric, label) {
+  const points = trendPoints(trend, metric);
+  if (points.length < 2) return null;
+  const { svg, geom } = renderSparklineSvg(points, {
+    compact: true,
+    ariaLabel: `${name} ${label} history`,
+    minSpan: TREND_MIN_SPAN_PERCENT,
+  });
+  const seconds = (points[points.length - 1].dateMs - points[0].dateMs) / 1000;
+  return el('div', { className: 'host-trend' }, [
+    el('div', { className: 'series-summary' }, [
+      el('span', { textContent: `${label} over ${formatUptime(seconds)}` }),
+      el('span', { textContent: `Min ${formatMetricValue(geom.min)}` }),
+      el('span', { textContent: `Avg ${formatMetricValue(geom.avg)}` }),
+      el('span', { textContent: `Peak ${formatMetricValue(geom.max)}` }),
+    ]),
+    svg,
+  ]);
+}
+
+/**
  * Renders the body of one WidgetSnapshot according to its family.
  * @param {any} card
  * @param {any} snapshot
+ * @param {boolean} [expanded]
  */
-function renderWidgetBody(card, snapshot) {
+function renderWidgetBody(card, snapshot, expanded = false) {
   const body = el('div', { className: 'card-body' });
 
   if (!snapshot) {
@@ -466,17 +450,10 @@ function renderWidgetBody(card, snapshot) {
         children.push(el('div', { className: 'host-meta-row' }, metaParts.map((text) => el('span', { textContent: text }))));
       }
 
-      if (Array.isArray(host.history) && host.history.length >= 2) {
-        const cpuPoints = host.history
-          .filter((p) => p.cpu !== null)
-          .map((p) => ({ dateMs: p.dateMs, value: p.cpu, segment: 0 }));
-        if (cpuPoints.length >= 2) {
-          const { svg } = renderSparklineSvg(cpuPoints, {
-            compact: true,
-            ariaLabel: `${host.name} CPU history`,
-          });
-          children.push(svg);
-        }
+      const trend = hostTrend(host);
+      if (trend) {
+        children.push(renderHostTrend(host.name, trend, 'cpu', 'CPU'));
+        if (expanded) children.push(renderHostTrend(host.name, trend, 'memory', 'Memory'));
       }
 
       list.append(el('div', { className: 'host-item' }, children));
@@ -727,13 +704,12 @@ export function bootWebKiosk() {
 
   // Ephemeral in-memory session token — intentionally never written to localStorage or URLs.
   let sessionBearerToken = '';
-  let activeFetchController = /** @type {AbortController | null} */ (null);
-  let pollTimerId = /** @type {number | null} */ (null);
   let wakeLockSentinel = /** @type {any} */ (null);
 
   const controller = createKioskController({
     settings: initialSettings,
     cache,
+    history: new HostHistoryRecorder(storage),
     nowMs: Date.now(),
     isOnline: navigator.onLine !== false,
     endpointUrl: initialEndpoint,
@@ -918,7 +894,7 @@ export function bootWebKiosk() {
             el('div', { className: 'card-badges' }, badges),
           ]),
           card.notice ? el('p', { className: 'card-notice', textContent: card.notice }) : null,
-          renderWidgetBody(card, snapshot),
+          renderWidgetBody(card, snapshot, isExpanded),
           el('div', { className: 'card-footer' }, [
             el('span', { textContent: ageText }),
             el('span', { textContent: isExpanded ? 'Press Esc to collapse' : card.type }),
@@ -973,7 +949,10 @@ export function bootWebKiosk() {
           ? `Next page in ${state.cycleSecondsRemaining}s`
           : 'Auto-cycle off'
       : 'Single page';
-    footerStatusEl.textContent = `${state.freshness.detail} · ${cycleStatus} · ${shiftStatus}`;
+    const retryStatus = state.retryAtMs === null || state.isDemo || state.loading
+      ? ''
+      : ` · Retrying in ${Math.max(0, Math.ceil((state.retryAtMs - state.nowMs) / 1000))}s`;
+    footerStatusEl.textContent = `${state.freshness.detail}${retryStatus} · ${cycleStatus} · ${shiftStatus}`;
 
     // Settings dialog visibility
     const wasHidden = settingsBackdrop.hidden;
@@ -984,81 +963,22 @@ export function bootWebKiosk() {
     }
   }
 
-  async function fetchLiveEndpoint() {
-    const state = controller.getState();
-    const url = state.endpointUrl;
-    if (!url) {
-      return;
-    }
+  const sync = createSyncEngine({
+    getTarget() {
+      const { endpointUrl, isDemo, settings } = controller.getState();
+      return { url: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000, pollable: Boolean(endpointUrl) && !isDemo };
+    },
+    getBearerToken: () => sessionBearerToken,
+    onStart: () => controller.setLoading(true),
+    onPayload: (text, { url, nowMs }) => controller.ingestLivePayload(text, { sourceUrl: url, nowMs }),
+    onUnchanged: ({ nowMs }) => controller.confirmUnchanged(nowMs),
+    onFailure: ({ message, nowMs, retryAtMs }) => controller.recordFetchFailure(message, nowMs, retryAtMs),
+  });
 
-    let safeUrl;
-    try {
-      safeUrl = validateEndpointUrl(url);
-    } catch (err) {
-      controller.recordFetchFailure(err instanceof Error ? err.message : 'Invalid endpoint URL.', Date.now());
-      return;
-    }
-
-    if (activeFetchController) activeFetchController.abort();
-    const abortCtrl = new AbortController();
-    activeFetchController = abortCtrl;
-    const timeoutId = window.setTimeout(() => abortCtrl.abort(), FETCH_TIMEOUT_MS);
-
-    controller.setLoading(true);
-    try {
-      /** @type {Record<string, string>} */
-      const headers = { Accept: 'application/json' };
-      if (sessionBearerToken) {
-        headers.Authorization = `Bearer ${sessionBearerToken}`;
-      }
-      const response = await fetch(safeUrl, {
-        method: 'GET',
-        headers,
-        cache: 'no-store',
-        credentials: 'omit',
-        redirect: 'error',
-        signal: abortCtrl.signal,
-      });
-      if (response.status === 401 || response.status === 403) {
-        throw new Error(`Authentication required (HTTP ${response.status}).`);
-      }
-      if (!response.ok) {
-        throw new Error(`Endpoint returned HTTP ${response.status}.`);
-      }
-      const text = await readBoundedResponseText(response, MAX_SNAPSHOT_BYTES);
-      if (activeFetchController !== abortCtrl) return;
-      controller.ingestLivePayload(text, { sourceUrl: safeUrl, nowMs: Date.now() });
-    } catch (err) {
-      if (activeFetchController !== abortCtrl) return;
-      const msg = err instanceof Error && err.name === 'AbortError'
-        ? 'Request timed out.'
-        : err instanceof Error
-          ? err.message
-          : 'Unable to reach endpoint.';
-      controller.recordFetchFailure(msg, Date.now());
-    } finally {
-      window.clearTimeout(timeoutId);
-      if (activeFetchController === abortCtrl) activeFetchController = null;
-    }
-  }
-
-  function cancelFetch() {
-    const pending = activeFetchController;
-    activeFetchController = null;
-    pending?.abort();
+  /** Forgets the current source's requests, schedule and validators. */
+  function resetSync() {
+    sync.reset();
     controller.setLoading(false);
-  }
-
-  function schedulePoll() {
-    if (pollTimerId !== null) window.clearInterval(pollTimerId);
-    const { pollIntervalSeconds } = controller.getState().settings;
-    pollTimerId = window.setInterval(() => {
-      const { endpointUrl, isDemo } = controller.getState();
-      // Skip while a request is in flight, or a slow source would be aborted forever.
-      if (endpointUrl && !isDemo && !activeFetchController) {
-        void fetchLiveEndpoint();
-      }
-    }, pollIntervalSeconds * 1000);
   }
 
   async function toggleFullscreen() {
@@ -1080,7 +1000,7 @@ export function bootWebKiosk() {
   btnPrev.addEventListener('click', () => controller.dispatchKey({ key: 'PageUp' }, Date.now()));
   btnNext.addEventListener('click', () => controller.dispatchKey({ key: 'PageDown' }, Date.now()));
   btnPause.addEventListener('click', () => controller.togglePause(Date.now()));
-  btnRefresh.addEventListener('click', () => void fetchLiveEndpoint());
+  btnRefresh.addEventListener('click', () => void sync.refresh());
   btnTheme.addEventListener('click', () => controller.dispatchKey({ key: 't' }, Date.now()));
   btnFullscreen.addEventListener('click', () => void toggleFullscreen());
   btnSettings.addEventListener('click', () => controller.setSettingsOpen(true, Date.now()));
@@ -1094,7 +1014,7 @@ export function bootWebKiosk() {
 
   btnDemoMode.addEventListener('click', () => {
     sessionBearerToken = '';
-    cancelFetch();
+    resetSync();
     controller.updateSettings({ endpointUrl: '' }, Date.now());
     controller.activateDemoMode(Date.now());
     controller.setSettingsOpen(false, Date.now());
@@ -1102,8 +1022,9 @@ export function bootWebKiosk() {
 
   btnClearCache.addEventListener('click', () => {
     cache.clearSnapshot();
+    controller.clearHistory();
     settingsErrorEl.hidden = false;
-    settingsErrorEl.textContent = 'Offline snapshot cache cleared.';
+    settingsErrorEl.textContent = 'Offline snapshot and recorded trends cleared.';
   });
 
   settingsForm.addEventListener('submit', (event) => {
@@ -1145,10 +1066,9 @@ export function bootWebKiosk() {
       Date.now(),
     );
     controller.setSettingsOpen(false, Date.now());
-    cancelFetch();
-    schedulePoll();
+    resetSync();
     if (validatedUrl) {
-      void fetchLiveEndpoint();
+      void sync.refresh();
     } else {
       controller.activateDemoMode(Date.now());
     }
@@ -1176,8 +1096,8 @@ export function bootWebKiosk() {
     );
     if (!action.handled) return;
     event.preventDefault();
-    if (action.type === 'toggle-demo') cancelFetch();
-    if (action.type === 'refresh') void fetchLiveEndpoint();
+    if (action.type === 'toggle-demo') resetSync();
+    if (action.type === 'refresh') void sync.refresh();
     if (action.type === 'toggle-fullscreen') void toggleFullscreen();
   });
 
@@ -1190,29 +1110,30 @@ export function bootWebKiosk() {
 
   window.addEventListener('online', () => {
     controller.setOnline(true, Date.now());
-    const { endpointUrl, isDemo } = controller.getState();
-    if (endpointUrl && !isDemo) void fetchLiveEndpoint();
+    sync.networkRestored();
   });
   window.addEventListener('offline', () => {
     controller.setOnline(false, Date.now());
   });
   document.addEventListener('visibilitychange', () => {
+    sync.setVisible(document.visibilityState === 'visible');
     if (document.visibilityState === 'visible') {
       void requestWakeLock();
       controller.tick(Date.now());
     }
   });
 
+  sync.setVisible(document.visibilityState === 'visible');
+
   // Boot sequence: restore offline cache first if configured, then poll live
   if (initialEndpoint) {
     controller.restoreFromCache(Date.now());
     render(controller.getState());
-    void fetchLiveEndpoint();
+    void sync.refresh();
   } else {
     render(controller.getState());
   }
 
-  schedulePoll();
   void requestWakeLock();
 
   // 1-second tick updates clock, cycle progress, OLED shift, dim state, and staleness
@@ -1220,7 +1141,7 @@ export function bootWebKiosk() {
     controller.tick(Date.now());
   }, 1_000);
 
-  return { controller, fetchLiveEndpoint };
+  return { controller, sync };
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
