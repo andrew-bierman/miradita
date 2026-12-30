@@ -22,13 +22,31 @@ struct DashboardSyncFingerprints: Codable, Equatable, Sendable {
         board = deployment.boardURL?.absoluteString
     }
 
+    private static let sortedEncoderKey = "DashboardCore.SyncFingerprints.sortedEncoder"
+    private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
+
+    private static var sortedEncoder: JSONEncoder {
+        if let existing = Thread.current.threadDictionary[sortedEncoderKey] as? JSONEncoder {
+            return existing
+        }
+        let created = JSONEncoder()
+        created.outputFormatting = [.sortedKeys]
+        Thread.current.threadDictionary[sortedEncoderKey] = created
+        return created
+    }
+
     fileprivate static func digest(_ value: some Encodable) throws -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return SHA256.hash(data: try encoder.encode(value)).prefix(16).map { byte in
-            let hex = String(byte, radix: 16)
-            return hex.count == 1 ? "0" + hex : hex
-        }.joined()
+        let hash = SHA256.hash(data: try sortedEncoder.encode(value))
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(32)
+        var count = 0
+        for byte in hash {
+            if count == 16 { break }
+            bytes.append(hexDigits[Int(byte >> 4)])
+            bytes.append(hexDigits[Int(byte & 0x0F)])
+            count += 1
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 }
 
@@ -218,15 +236,17 @@ struct DashboardSyncMerge: Equatable, Sendable {
 
     /// Puts shared content on a device without disturbing its presentation or credential references.
     static func adopting(layouts: [NamedDashboardLayout], over local: [NamedDashboardLayout]) -> [NamedDashboardLayout] {
-        layouts.map { layout in
-            local.first { $0.id == layout.id }.map { layout.keepingPresentation(of: $0) } ?? layout
+        let localByID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return layouts.map { layout in
+            localByID[layout.id].map { layout.keepingPresentation(of: $0) } ?? layout
         }
     }
 
     static func adopting(deployment: DeploymentConfiguration, over local: DeploymentConfiguration) -> DeploymentConfiguration {
         var result = board(of: deployment, keepingAuthorizationOf: local)
+        let localByID = Dictionary(local.sources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         result.sources = deployment.sources.map { source in
-            local.source(id: source.id).map { source.keepingAuthorization(of: $0) } ?? source
+            localByID[source.id].map { source.keepingAuthorization(of: $0) } ?? source
         }
         return result
     }

@@ -91,6 +91,20 @@ public struct DashboardLayoutReconciliation: Sendable {
             Previous(connection: $0.value.connection, card: $0.value.card, nativeID: $0.key)
         }
         let eligible = previous.filter { $0.connection == source.connection }
+        var eligibleByNativeID: [String: Previous] = [:]
+        eligibleByNativeID.reserveCapacity(eligible.count)
+        for item in eligible {
+            if let id = item.nativeID, eligibleByNativeID[id] == nil {
+                eligibleByNativeID[id] = item
+            }
+        }
+        var previousByNativeID: [String: Previous] = [:]
+        previousByNativeID.reserveCapacity(previous.count)
+        for item in previous {
+            if let id = item.nativeID, previousByNativeID[id] == nil {
+                previousByNativeID[id] = item
+            }
+        }
         let oldByKey = Dictionary(grouping: eligible.filter { $0.card.identity != nil }, by: { $0.card.identity! })
         let newByKey = Dictionary(grouping: source.cards.filter { $0.identity != nil }, by: { $0.identity! })
         var mappings: [String: String] = [:], destinations: [String: String] = [:]
@@ -125,7 +139,7 @@ public struct DashboardLayoutReconciliation: Sendable {
                 binding.source = entity.card.binding.source; binding.hostId = entity.card.binding.hostId
                 override.binding = .set(binding); overrides.cards[target] = override
             }
-            let old = eligible.first { $0.nativeID == target }
+            let old = eligibleByNativeID[target]
             let kind: Change.Kind = old == nil ? .added : old!.card.card.title != entity.card.title ? .renamed : .updated
             changes.append(.init(sourceID: entity.id, nativeID: target, kind: kind))
         }
@@ -134,7 +148,7 @@ public struct DashboardLayoutReconciliation: Sendable {
         var missing = current.ownership.missingSourceCards
         var removed = Set<String>()
         for nativeID in oldImportedIDs.sorted() where !usedNativeIDs.contains(nativeID) {
-            guard nativeIDs.contains(nativeID), let old = previous.first(where: { $0.nativeID == nativeID }) else { throw DashboardOwnershipError.invalid }
+            guard nativeIDs.contains(nativeID), let old = previousByNativeID[nativeID] else { throw DashboardOwnershipError.invalid }
             if !choices.removedCardIDs.contains(nativeID), mode == .dataOnly || overrides.cards[nativeID]?.isCustomized == true {
                 missing[nativeID] = .init(connection: old.connection, card: old.card)
                 changes.append(.init(sourceID: old.card.id, nativeID: nativeID, kind: .missingSource))

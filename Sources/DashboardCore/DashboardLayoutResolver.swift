@@ -11,9 +11,11 @@ public enum DashboardLayoutResolver {
         var importedOrder = sourceOrder.compactMap { preview.cardMappings[$0] }
         if preview.mode == .dataOnly {
             let chosen = preview.choices.additionOrder.compactMap { preview.cardMappings[$0] }
-            importedOrder = importedOrder.filter { originals[$0] != nil } + chosen + importedOrder.filter { originals[$0] == nil && !chosen.contains($0) }
+            let chosenSet = Set(chosen)
+            importedOrder = importedOrder.filter { originals[$0] != nil } + chosen + importedOrder.filter { originals[$0] == nil && !chosenSet.contains($0) }
         }
-        let incomingExisting = preview.mode == .dataOnly ? originalIDs.filter { importedOrder.contains($0) } : importedOrder.filter { originals[$0] != nil }
+        let importedOrderSet = Set(importedOrder)
+        let incomingExisting = preview.mode == .dataOnly ? originalIDs.filter { importedOrderSet.contains($0) } : importedOrder.filter { originals[$0] != nil }
         var incomingCards: [String: DashboardConfiguration.Card] = [:]
         for sourceID in sourceOrder {
             guard let nativeID = preview.cardMappings[sourceID], let entity = entities[sourceID] else { continue }
@@ -65,27 +67,48 @@ public enum DashboardLayoutResolver {
                 let sectionID = sections[index].id
                 sections[index].cardIDs = sections[index].cardIDs.filter { allowed.contains($0) && (assignment[$0] == nil || assignment[$0] == sectionID) }
             }
+            let sectionIndexByID = Dictionary(uniqueKeysWithValues: sections.enumerated().map { ($0.element.id, $0.offset) })
+            var sectionCardSets = sections.map { Set($0.cardIDs) }
+            var allSectionCardIDs = Set<String>()
+            for cardSet in sectionCardSets { allSectionCardIDs.formUnion(cardSet) }
             for id in orderedIDs {
                 let assigned = assignment[id]
                 if let assigned {
-                    if let index = sections.firstIndex(where: { $0.id == assigned }), !sections[index].cardIDs.contains(id) { sections[index].cardIDs.append(id) }
-                } else if !sections.contains(where: { $0.cardIDs.contains(id) }) {
+                    if let index = sectionIndexByID[assigned], sectionCardSets[index].insert(id).inserted {
+                        sections[index].cardIDs.append(id)
+                        allSectionCardIDs.insert(id)
+                    }
+                } else if !allSectionCardIDs.contains(id) {
                     throw DashboardOwnershipError.invalidSelection
                 }
             }
             // Reorder imported slots by the source order, leaving native-only slots where they were.
             for index in sections.indices {
                 let ids = sections[index].cardIDs
-                var queue = (preview.mode == .dataOnly ? ids : importedOrder).filter { ids.contains($0) && importedOrder.contains($0) }
+                let idsSet = Set(ids)
+                let queue = (preview.mode == .dataOnly ? ids : importedOrder).filter { idsSet.contains($0) && importedOrderSet.contains($0) }
                 let importedInSection = Set(queue)
-                sections[index].cardIDs = ids.map { importedInSection.contains($0) ? queue.removeFirst() : $0 }
+                var queueIndex = 0
+                sections[index].cardIDs = ids.map { id in
+                    if importedInSection.contains(id) {
+                        defer { queueIndex += 1 }
+                        return queue[queueIndex]
+                    }
+                    return id
+                }
             }
             if preview.mode != .dataOnly, let sourceSections = preview.baseline.sections {
                 let sourceNativeOrder = sourceSections.compactMap { preview.sectionMappings[$0.id] }
                 let mapped = Set(sourceNativeOrder)
                 let byID = Dictionary(uniqueKeysWithValues: sections.map { ($0.id, $0) })
-                var queue = sourceNativeOrder
-                sections = sections.map { mapped.contains($0.id) ? byID[queue.removeFirst()]! : $0 }
+                var queueIndex = 0
+                sections = sections.map { section in
+                    if mapped.contains(section.id) {
+                        defer { queueIndex += 1 }
+                        return byID[sourceNativeOrder[queueIndex]]!
+                    }
+                    return section
+                }
                 if preview.original.configuration.sections == nil {
                     sections.removeAll { $0.id == "dashboard" && $0.cardIDs.isEmpty && !mapped.contains($0.id) }
                 }
@@ -94,6 +117,14 @@ public enum DashboardLayoutResolver {
         }
         configuration = preview.overrides.apply(to: configuration)
         var overrides = preview.overrides
+        var sectionIDByCardID: [String: String] = [:]
+        if let sections = configuration.sections {
+            for section in sections {
+                for cardID in section.cardIDs where sectionIDByCardID[cardID] == nil {
+                    sectionIDByCardID[cardID] = section.id
+                }
+            }
+        }
         for (id, var override) in overrides.cards {
             guard var placement = override.placement, let anchor = placement.afterCardID,
                   preview.removedCardIDs.contains(anchor) else { continue }
@@ -109,7 +140,7 @@ public enum DashboardLayoutResolver {
                 if let nativeDestination = overrides.cards[card.id]?.placement?.sectionID {
                     return nativeDestination == destination
                 }
-                return configuration.sections?.first { $0.cardIDs.contains(card.id) }?.id == destination
+                return sectionIDByCardID[card.id] == destination
             }.map(\.id))
             placement.afterCardID = originalDestination[..<index].last { $0 != id && remaining.contains($0) }
             override.placement = placement
@@ -141,9 +172,10 @@ public enum DashboardLayoutResolver {
         let adopted = Set(preview.cardMappings.values).intersection(candidates).subtracting(previouslyImported)
         // Data-only adoption must not turn preexisting native presentation into accidental inheritance.
         var inherited = owned.configuration
+        let inheritedIndexByID = Dictionary(inherited.cards.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         for entity in preview.baseline.cards {
             guard let nativeID = preview.cardMappings[entity.id], adopted.contains(nativeID),
-                  let index = inherited.cards.firstIndex(where: { $0.id == nativeID }) else { continue }
+                  let index = inheritedIndexByID[nativeID] else { continue }
             var source = entity.card; source.id = nativeID; inherited.cards[index] = source
         }
         owned.ownership = try owned.ownership.recordingNativeChanges(from: inherited, to: owned.configuration)
@@ -154,9 +186,17 @@ public enum DashboardLayoutResolver {
             owned.ownership.overrides.appearance = .set(owned.configuration.appearance)
             owned.ownership.overrides.screenPaging = .set(owned.configuration.screenPaging)
         }
+        let orderedSections = owned.configuration.orderedSections
+        var locationByCardID: [String: (section: DashboardConfiguration.Section, index: Int)] = [:]
+        for section in orderedSections {
+            for (index, cardID) in section.cardIDs.enumerated() where locationByCardID[cardID] == nil {
+                locationByCardID[cardID] = (section, index)
+            }
+        }
         for id in adopted {
-            guard let section = owned.configuration.orderedSections.first(where: { $0.cardIDs.contains(id) }),
-                  let index = section.cardIDs.firstIndex(of: id) else { throw DashboardOwnershipError.invalidSelection }
+            guard let location = locationByCardID[id] else { throw DashboardOwnershipError.invalidSelection }
+            let section = location.section
+            let index = location.index
             var override = owned.ownership.overrides.cards[id] ?? .init()
             override.placement = .init(sectionID: owned.configuration.sections == nil ? nil : section.id,
                                        afterCardID: index > 0 ? section.cardIDs[index - 1] : nil)
