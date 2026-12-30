@@ -15,7 +15,7 @@ import {
 import { readBoundedResponseText } from '../src/sync-engine.mjs';
 
 const kioskRoot = fileURLToPath(new URL('../', import.meta.url));
-const sourceFiles = ['src/contracts.mjs', 'src/kiosk-engine.mjs', 'src/sync-engine.mjs', 'src/app.mjs'];
+const sourceFiles = ['src/contracts.mjs', 'src/kiosk-engine.mjs', 'src/host-history.mjs', 'src/sync-engine.mjs', 'src/app.mjs'];
 
 describe('Static XSS, CSP, zero-dependency, and accessibility safety checks', () => {
   test('zero innerHTML, outerHTML, insertAdjacentHTML, document.write, eval, or dynamic Function in source', () => {
@@ -121,6 +121,17 @@ describe('App formatting, query parsing, sparklines, and bounded response reader
     assert.equal(geom.max, 30);
     assert.equal(geom.avg, 20);
     assert.equal(geom.latest, 20);
+  });
+
+  test('buildSparklineSegments does not draw noise as a spike when given a minimum span', () => {
+    const ys = (values, minSpan) => buildSparklineSegments(
+      values.map((value, i) => ({ dateMs: i + 1, value })), { height: 100, pad: 0, minSpan },
+    ).polylines[0].split(' ').map((pair) => Number(pair.split(',')[1]));
+    assert.deepEqual(ys([50, 51]), [100, 0]);
+    assert.deepEqual(ys([50, 51], 10), [55, 45]);
+    assert.deepEqual(ys([0, 1], 10), [100, 90], 'stays on the baseline at zero');
+    assert.deepEqual(ys([20, 80], 10), [100, 0], 'a real swing still fills the height');
+    assert.deepEqual(ys([7, 7]), [50, 50]);
   });
 
   test('readBoundedResponseText enforces strict byte cap before parsing', async () => {
