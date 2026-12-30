@@ -309,7 +309,7 @@ final class DashboardMobileUITests: XCTestCase {
         reveal(save, in: app); save.tap()
         let error = app.staticTexts["deployment-save-error"]
         reveal(error, in: app)
-        XCTAssertEqual(error.label, "Sources could not be replaced. Their saved definitions are unchanged.")
+        XCTAssertEqual(error.label, "Invalid deployment configuration. Check the version, endpoints and field mappings.")
         XCTAssertTrue(app.textViews["deployment-json"].exists, "Rejected draft must stay open for correction")
         capture("mobile-source-config-rejected")
         tapBarButton("deployment-close", title: "Source configuration", in: app)
