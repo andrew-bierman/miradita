@@ -2023,6 +2023,18 @@
         }
       }
     },
+    "Every computer last reported Up.": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every computer last reported Up."
+          }
+        }
+      }
+    },
     "Example board": {
       "extractionState": "manual",
       "comment": "User-facing source English. No other language translation has been reviewed.",
@@ -2089,6 +2101,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filesystems"
+          }
+        }
+      }
+    },
+    "Filter computers": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter computers"
           }
         }
       }
@@ -2825,6 +2849,18 @@
         }
       }
     },
+    "Needs attention": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention"
+          }
+        }
+      }
+    },
     "Needs attention: %lld": {
       "extractionState": "manual",
       "comment": "Interpolated UI string. Keep placeholders and allow their order to change for the language.",
@@ -2951,6 +2987,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No hosts visible"
+          }
+        }
+      }
+    },
+    "No matching computers": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching computers"
           }
         }
       }
@@ -3940,6 +3988,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saves the default computer layout"
+          }
+        }
+      }
+    },
+    "Search computers": {
+      "extractionState": "manual",
+      "comment": "User-facing source English. No other language translation has been reviewed.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search computers"
           }
         }
       }
