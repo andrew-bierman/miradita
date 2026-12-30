@@ -56,8 +56,23 @@ std::uint16_t glyphBits(char ch) {
     case '%': return 0b101001010100101;
     case '[': return 0b110100100100110;
     case ']': return 0b011001001001011;
+    case '!': return 0b010010010000010;
+    case '+': return 0b000010111010000;
     default: return 0;
   }
+}
+
+constexpr std::uint8_t kNibblePopcount[16] = {
+    0, 1, 1, 2, 1, 2, 2, 3,
+    1, 2, 2, 3, 2, 3, 3, 4,
+};
+
+float peakHostUtilization(const HostMetric& host) {
+  float peak = -1.0F;
+  if (std::isfinite(host.cpu) && host.cpu > peak) peak = host.cpu;
+  if (std::isfinite(host.mem) && host.mem > peak) peak = host.mem;
+  if (std::isfinite(host.disk) && host.disk > peak) peak = host.disk;
+  return peak;
 }
 
 void drawBar(DisplayBuffer& canvas, int x, int y, int w, int h, float percent) {
@@ -108,9 +123,46 @@ bool DisplayBuffer::getPixel(int x, int y) const {
 }
 
 void DisplayBuffer::fillRect(int x, int y, int w, int h, bool black) {
-  for (int dy = 0; dy < h; ++dy) {
-    for (int dx = 0; dx < w; ++dx) {
-      setPixel(x + dx, y + dy, black);
+  if (w <= 0 || h <= 0) return;
+  const int x0 = std::max(0, x);
+  const int y0 = std::max(0, y);
+  const int x1 = std::min(static_cast<int>(kWidth), x + w);
+  const int y1 = std::min(static_cast<int>(kHeight), y + h);
+  if (x0 >= x1 || y0 >= y1) return;
+
+  const std::size_t firstByte = static_cast<std::size_t>(x0) / 8;
+  const std::size_t lastByte = static_cast<std::size_t>(x1 - 1) / 8;
+  const std::uint8_t leadMask = static_cast<std::uint8_t>(0xFFU >> (x0 % 8));
+  const int trailingBits = ((x1 - 1) % 8) + 1;
+  const std::uint8_t trailMask = static_cast<std::uint8_t>(0xFFU << (8 - trailingBits));
+  const std::uint8_t fillByte = black ? 0xFFU : 0x00U;
+
+  for (int row = y0; row < y1; ++row) {
+    std::uint8_t* rowPtr = buffer_.data() + static_cast<std::size_t>(row) * kBytesPerRow;
+    if (firstByte == lastByte) {
+      const std::uint8_t mask = static_cast<std::uint8_t>(leadMask & trailMask);
+      if (black) {
+        rowPtr[firstByte] |= mask;
+      } else {
+        rowPtr[firstByte] &= static_cast<std::uint8_t>(~mask);
+      }
+      continue;
+    }
+
+    if (black) {
+      rowPtr[firstByte] |= leadMask;
+    } else {
+      rowPtr[firstByte] &= static_cast<std::uint8_t>(~leadMask);
+    }
+
+    if (lastByte > firstByte + 1) {
+      std::memset(rowPtr + firstByte + 1, fillByte, lastByte - firstByte - 1);
+    }
+
+    if (black) {
+      rowPtr[lastByte] |= trailMask;
+    } else {
+      rowPtr[lastByte] &= static_cast<std::uint8_t>(~trailMask);
     }
   }
 }
@@ -150,11 +202,70 @@ void DisplayBuffer::drawText(int x, int y, const char* text, bool black) {
 std::size_t DisplayBuffer::countBlackPixels() const {
   std::size_t total = 0;
   for (std::uint8_t byte : buffer_) {
-    for (int bit = 0; bit < 8; ++bit) {
-      if ((byte & (1U << bit)) != 0) ++total;
-    }
+    total += kNibblePopcount[byte >> 4] + kNibblePopcount[byte & 0x0FU];
   }
   return total;
+}
+
+std::uint64_t DisplayBuffer::contentHash() const {
+  std::uint64_t hash = 14695981039346656037ULL;
+  for (std::uint8_t byte : buffer_) {
+    hash ^= static_cast<std::uint64_t>(byte);
+    hash *= 1099511628211ULL;
+  }
+  return hash;
+}
+
+HostAlertLevel classifyHostAlert(const HostMetric& host) {
+  if (!host.up) return HostAlertLevel::kDown;
+  const float peak = peakHostUtilization(host);
+  const bool criticalTemp = std::isfinite(host.temp) && host.temp >= kTempCriticalCelsius;
+  if (peak >= kUtilizationCriticalPercent || criticalTemp) {
+    return HostAlertLevel::kCritical;
+  }
+  const bool warningTemp = std::isfinite(host.temp) && host.temp >= kTempWarningCelsius;
+  if (peak >= kUtilizationWarningPercent || warningTemp) {
+    return HostAlertLevel::kWarning;
+  }
+  return HostAlertLevel::kHealthy;
+}
+
+std::size_t pageCountForSnapshot(const EinkSnapshot& snapshot) {
+  const std::size_t count = std::min(snapshot.hostCount, kMaxHosts);
+  if (count == 0) return 1;
+  return (count + kHostsPerPage - 1) / kHostsPerPage;
+}
+
+std::size_t sortHostsByAttention(const EinkSnapshot& snapshot,
+                                 std::array<std::size_t, kMaxHosts>& outIndices) {
+  const std::size_t count = std::min(snapshot.hostCount, kMaxHosts);
+  for (std::size_t i = 0; i < count; ++i) {
+    outIndices[i] = i;
+  }
+  std::stable_sort(outIndices.begin(), outIndices.begin() + static_cast<std::ptrdiff_t>(count),
+                   [&snapshot](std::size_t a, std::size_t b) {
+                     const auto levelA = classifyHostAlert(snapshot.hosts[a]);
+                     const auto levelB = classifyHostAlert(snapshot.hosts[b]);
+                     if (levelA != levelB) {
+                       return static_cast<std::uint8_t>(levelA) > static_cast<std::uint8_t>(levelB);
+                     }
+                     const float peakA = peakHostUtilization(snapshot.hosts[a]);
+                     const float peakB = peakHostUtilization(snapshot.hosts[b]);
+                     if (peakA != peakB) {
+                       return peakA > peakB;
+                     }
+                     return a < b;
+                   });
+  return count;
+}
+
+bool shouldFlushDisplay(bool hasPreviousHash,
+                        std::uint64_t previousHash,
+                        std::uint64_t currentHash,
+                        std::uint8_t skippedRefreshes) {
+  if (!hasPreviousHash) return true;
+  if (previousHash != currentHash) return true;
+  return skippedRefreshes >= kMaxSkippedRefreshes;
 }
 
 void formatHostLine(const HostMetric& host, char* out, std::size_t outSize) {
@@ -185,27 +296,56 @@ std::uint32_t computeSleepSeconds(const PollConfig& config, bool lastRequestOk, 
   return std::min(delay, config.maxErrorBackoffSeconds);
 }
 
-void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot) {
+void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot, std::size_t pageIndex) {
   canvas.clear(false);
+
+  std::array<std::size_t, kMaxHosts> ranked{};
+  const std::size_t rankedCount = sortHostsByAttention(snapshot, ranked);
+
+  std::size_t alertCount = 0;
+  for (std::size_t i = 0; i < rankedCount; ++i) {
+    if (classifyHostAlert(snapshot.hosts[ranked[i]]) != HostAlertLevel::kHealthy) {
+      ++alertCount;
+    }
+  }
 
   // Header bar
   canvas.fillRect(0, 0, static_cast<int>(DisplayBuffer::kWidth), 18, true);
   char header[64];
-  std::snprintf(header, sizeof(header), "MIRADITA %s%s",
-                snapshot.synthetic ? "[SYNTH]" : "[LIVE]",
-                snapshot.stale ? " [STALE]" : "");
+  if (alertCount > 0) {
+    std::snprintf(header, sizeof(header), "MIRADITA %s%s !%u",
+                  snapshot.synthetic ? "[SYNTH]" : "[LIVE]",
+                  snapshot.stale ? " [STALE]" : "",
+                  static_cast<unsigned>(alertCount));
+  } else {
+    std::snprintf(header, sizeof(header), "MIRADITA %s%s",
+                  snapshot.synthetic ? "[SYNTH]" : "[LIVE]",
+                  snapshot.stale ? " [STALE]" : "");
+  }
   canvas.drawText(4, 4, header, false);
 
-  if (snapshot.hostCount == 0) {
+  const std::size_t pages = pageCountForSnapshot(snapshot);
+  const std::size_t activePage = pages > 0 ? (pageIndex % pages) : 0;
+
+  if (rankedCount == 0) {
     canvas.drawText(8, 42, "NO HOSTS REPORTED", true);
   } else {
-    std::size_t rows = std::min<std::size_t>(snapshot.hostCount, 4);
-    for (std::size_t i = 0; i < rows; ++i) {
-      int y = 24 + static_cast<int>(i) * 22;
+    const std::size_t startIdx = activePage * kHostsPerPage;
+    const std::size_t endIdx = std::min(rankedCount, startIdx + kHostsPerPage);
+    for (std::size_t slot = 0; startIdx + slot < endIdx; ++slot) {
+      const HostMetric& host = snapshot.hosts[ranked[startIdx + slot]];
+      const HostAlertLevel alert = classifyHostAlert(host);
+      const int y = 24 + static_cast<int>(slot) * 22;
+
+      // High-contrast left alert rail for down/critical hosts so outages jump out on B/W e-ink.
+      if (alert == HostAlertLevel::kDown || alert == HostAlertLevel::kCritical) {
+        canvas.fillRect(0, y, 3, 18, true);
+      }
+
       char line[64];
-      formatHostLine(snapshot.hosts[i], line, sizeof(line));
+      formatHostLine(host, line, sizeof(line));
       canvas.drawText(4, y, line, true);
-      const float cpu = snapshot.hosts[i].cpu;
+      const float cpu = host.cpu;
       drawBar(canvas, 4, y + 12, static_cast<int>(DisplayBuffer::kWidth) - 8, 6,
               std::isfinite(cpu) ? cpu : 0.0F);
     }
@@ -215,13 +355,25 @@ void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot) {
   canvas.drawRect(0, static_cast<int>(DisplayBuffer::kHeight) - 16, static_cast<int>(DisplayBuffer::kWidth), 16, true);
   canvas.drawText(4, static_cast<int>(DisplayBuffer::kHeight) - 12,
                   snapshot.timestamp[0] != '\0' ? snapshot.timestamp.data() : "TS UNKNOWN", true);
-  // Only four rows fit; say so rather than silently dropping hosts.
-  if (snapshot.totalHostsSeen > 4) {
-    char more[16];
-    std::snprintf(more, sizeof(more), "%u MORE",
-                  static_cast<unsigned>(snapshot.totalHostsSeen - 4));
-    canvas.drawText(static_cast<int>(DisplayBuffer::kWidth) - 68,
-                    static_cast<int>(DisplayBuffer::kHeight) - 12, more, true);
+  // Show pagination progress (P1/2) and any host overflow beyond kMaxHosts clearly.
+  char footerRight[24]{};
+  if (pages > 1 && snapshot.totalHostsSeen > rankedCount) {
+    std::snprintf(footerRight, sizeof(footerRight), "P%u/%u +%u",
+                  static_cast<unsigned>(activePage + 1),
+                  static_cast<unsigned>(pages),
+                  static_cast<unsigned>(snapshot.totalHostsSeen - rankedCount));
+  } else if (pages > 1) {
+    std::snprintf(footerRight, sizeof(footerRight), "P%u/%u",
+                  static_cast<unsigned>(activePage + 1),
+                  static_cast<unsigned>(pages));
+  } else if (snapshot.totalHostsSeen > kHostsPerPage) {
+    std::snprintf(footerRight, sizeof(footerRight), "%u MORE",
+                  static_cast<unsigned>(snapshot.totalHostsSeen - kHostsPerPage));
+  }
+  if (footerRight[0] != '\0') {
+    const int textW = static_cast<int>(std::strlen(footerRight)) * 8;
+    const int rightX = std::max(4, static_cast<int>(DisplayBuffer::kWidth) - textW - 4);
+    canvas.drawText(rightX, static_cast<int>(DisplayBuffer::kHeight) - 12, footerRight, true);
   }
 }
 
