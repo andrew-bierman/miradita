@@ -16,6 +16,12 @@ Zero-dependency HTML5, CSS, and native ES Module wall-display target for Miradit
   - **Offline `localStorage` cache** retaining the last validated snapshot with explicit `OFFLINE · CACHED` / `OFFLINE · STALE CACHE` indicators that keep source measurement timestamps distinct from local cache timestamps
   - **2D D-pad / TV-remote & keyboard navigation** (`Arrow*`, `ChannelUp`/`ChannelDown`, `MediaPlayPause`, `Select`/`Enter`, `GoBack`/`Escape`, and single-key hotkeys)
   - **Demo mode** with synthetic fixture data labeled `DEMO MODE`, shown only when no endpoint is configured or you press `D` (`R` returns to the endpoint). A configured endpoint that fails shows `UNAVAILABLE`, never demo numbers
+- **Unattended sync** (`src/sync-engine.mjs`):
+  - One request at a time, 15 s timeout, next request scheduled only once the last one settles
+  - After a failure, retries in 1–2 s and doubles with jitter up to the poll interval (at least 60 s), so a short blip clears quickly and many displays do not retry in step. The footer counts down to the next try
+  - Honors `Retry-After` (up to one hour). `401`/`403` go straight to the slowest retry rate
+  - Sends `If-None-Match` when the source provides an `ETag`; a `304` keeps the current payload and its sample time. Across origins this needs CORS to expose `ETag` and allow `If-None-Match`
+  - Stops polling while the page is hidden, and catches up when it is shown or the network returns
 - **High-contrast themes** (`styles.css`):
   - **OLED Pure Black** (`#000000` canvas for OLED TVs and tablets)
   - **Dark Slate** (`#0f172a` ambient wall displays)
@@ -40,7 +46,7 @@ Without query parameters, the kiosk opens in **Demo Mode** so you can verify the
 | `endpoint` (or `eink`, `config`, `worker`) | `?endpoint=https://status.example.com/v1/eink-snapshot` | Miradita data endpoint (HTTPS required remotely; HTTP allowed for `localhost`, `.local`, and RFC 1918 LAN IPs) |
 | `theme` | `?theme=oled` | `oled`, `dark`, or `light` |
 | `cycle` | `?cycle=20` | Auto-page cycle interval in seconds (`5`–`3600`, or `0` to disable) |
-| `poll` | `?poll=30` | Endpoint polling interval in seconds (`5`–`3600`) |
+| `poll` | `?poll=30` | Seconds between successful polls (`5`–`3600`); failures use the retry schedule above |
 | `shift` | `?shift=6` | Max OLED burn-in pixel shift in pixels (`0`–`24`, `0` disables) |
 | `dim` | `?dim=23:00-06:00` | Local-time dim window (`HH:MM-HH:MM`, overnight ranges supported) |
 | `demo` | `?demo=1` | Force synthetic showcase mode |

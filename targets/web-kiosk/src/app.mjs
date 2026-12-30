@@ -9,7 +9,6 @@
  */
 
 import {
-  MAX_SNAPSHOT_BYTES,
   isSnapshotStale,
   selectCardStatistics,
   validateEndpointUrl,
@@ -22,9 +21,9 @@ import {
   formatCompactAge,
   normalizeKioskSettings,
 } from './kiosk-engine.mjs';
+import { createSyncEngine } from './sync-engine.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const FETCH_TIMEOUT_MS = 15_000;
 
 /**
  * Formats bytes/sec throughput cleanly for a 10-foot display.
@@ -208,54 +207,6 @@ export function buildSparklineSegments(points, dims = {}) {
   }
 
   return { polylines, areas, min, max, avg, latest };
-}
-
-/**
- * Reads a Fetch Response body with a strict UTF-8 byte ceiling so oversized
- * responses are aborted before parsing.
- *
- * @param {Response} response
- * @param {number} maxBytes
- * @returns {Promise<string>}
- */
-export async function readBoundedResponseText(response, maxBytes = MAX_SNAPSHOT_BYTES) {
-  const declared = Number(response.headers.get('content-length') ?? 0);
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    throw new Error(`Response exceeds ${maxBytes} byte safety limit.`);
-  }
-  if (!response.body || typeof response.body.getReader !== 'function') {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      throw new Error(`Response exceeds ${maxBytes} byte safety limit.`);
-    }
-    return text;
-  }
-
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new Error(`Response exceeds ${maxBytes} byte safety limit.`);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: true }).decode(combined);
 }
 
 /* ---------- Safe DOM Element Builders (zero innerHTML) ---------- */
@@ -727,8 +678,6 @@ export function bootWebKiosk() {
 
   // Ephemeral in-memory session token — intentionally never written to localStorage or URLs.
   let sessionBearerToken = '';
-  let activeFetchController = /** @type {AbortController | null} */ (null);
-  let pollTimerId = /** @type {number | null} */ (null);
   let wakeLockSentinel = /** @type {any} */ (null);
 
   const controller = createKioskController({
@@ -973,7 +922,10 @@ export function bootWebKiosk() {
           ? `Next page in ${state.cycleSecondsRemaining}s`
           : 'Auto-cycle off'
       : 'Single page';
-    footerStatusEl.textContent = `${state.freshness.detail} · ${cycleStatus} · ${shiftStatus}`;
+    const retryStatus = state.retryAtMs === null || state.isDemo || state.loading
+      ? ''
+      : ` · Retrying in ${Math.max(0, Math.ceil((state.retryAtMs - state.nowMs) / 1000))}s`;
+    footerStatusEl.textContent = `${state.freshness.detail}${retryStatus} · ${cycleStatus} · ${shiftStatus}`;
 
     // Settings dialog visibility
     const wasHidden = settingsBackdrop.hidden;
@@ -984,81 +936,22 @@ export function bootWebKiosk() {
     }
   }
 
-  async function fetchLiveEndpoint() {
-    const state = controller.getState();
-    const url = state.endpointUrl;
-    if (!url) {
-      return;
-    }
+  const sync = createSyncEngine({
+    getTarget() {
+      const { endpointUrl, isDemo, settings } = controller.getState();
+      return { url: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000, pollable: Boolean(endpointUrl) && !isDemo };
+    },
+    getBearerToken: () => sessionBearerToken,
+    onStart: () => controller.setLoading(true),
+    onPayload: (text, { url, nowMs }) => controller.ingestLivePayload(text, { sourceUrl: url, nowMs }),
+    onUnchanged: ({ nowMs }) => controller.confirmUnchanged(nowMs),
+    onFailure: ({ message, nowMs, retryAtMs }) => controller.recordFetchFailure(message, nowMs, retryAtMs),
+  });
 
-    let safeUrl;
-    try {
-      safeUrl = validateEndpointUrl(url);
-    } catch (err) {
-      controller.recordFetchFailure(err instanceof Error ? err.message : 'Invalid endpoint URL.', Date.now());
-      return;
-    }
-
-    if (activeFetchController) activeFetchController.abort();
-    const abortCtrl = new AbortController();
-    activeFetchController = abortCtrl;
-    const timeoutId = window.setTimeout(() => abortCtrl.abort(), FETCH_TIMEOUT_MS);
-
-    controller.setLoading(true);
-    try {
-      /** @type {Record<string, string>} */
-      const headers = { Accept: 'application/json' };
-      if (sessionBearerToken) {
-        headers.Authorization = `Bearer ${sessionBearerToken}`;
-      }
-      const response = await fetch(safeUrl, {
-        method: 'GET',
-        headers,
-        cache: 'no-store',
-        credentials: 'omit',
-        redirect: 'error',
-        signal: abortCtrl.signal,
-      });
-      if (response.status === 401 || response.status === 403) {
-        throw new Error(`Authentication required (HTTP ${response.status}).`);
-      }
-      if (!response.ok) {
-        throw new Error(`Endpoint returned HTTP ${response.status}.`);
-      }
-      const text = await readBoundedResponseText(response, MAX_SNAPSHOT_BYTES);
-      if (activeFetchController !== abortCtrl) return;
-      controller.ingestLivePayload(text, { sourceUrl: safeUrl, nowMs: Date.now() });
-    } catch (err) {
-      if (activeFetchController !== abortCtrl) return;
-      const msg = err instanceof Error && err.name === 'AbortError'
-        ? 'Request timed out.'
-        : err instanceof Error
-          ? err.message
-          : 'Unable to reach endpoint.';
-      controller.recordFetchFailure(msg, Date.now());
-    } finally {
-      window.clearTimeout(timeoutId);
-      if (activeFetchController === abortCtrl) activeFetchController = null;
-    }
-  }
-
-  function cancelFetch() {
-    const pending = activeFetchController;
-    activeFetchController = null;
-    pending?.abort();
+  /** Forgets the current source's requests, schedule and validators. */
+  function resetSync() {
+    sync.reset();
     controller.setLoading(false);
-  }
-
-  function schedulePoll() {
-    if (pollTimerId !== null) window.clearInterval(pollTimerId);
-    const { pollIntervalSeconds } = controller.getState().settings;
-    pollTimerId = window.setInterval(() => {
-      const { endpointUrl, isDemo } = controller.getState();
-      // Skip while a request is in flight, or a slow source would be aborted forever.
-      if (endpointUrl && !isDemo && !activeFetchController) {
-        void fetchLiveEndpoint();
-      }
-    }, pollIntervalSeconds * 1000);
   }
 
   async function toggleFullscreen() {
@@ -1080,7 +973,7 @@ export function bootWebKiosk() {
   btnPrev.addEventListener('click', () => controller.dispatchKey({ key: 'PageUp' }, Date.now()));
   btnNext.addEventListener('click', () => controller.dispatchKey({ key: 'PageDown' }, Date.now()));
   btnPause.addEventListener('click', () => controller.togglePause(Date.now()));
-  btnRefresh.addEventListener('click', () => void fetchLiveEndpoint());
+  btnRefresh.addEventListener('click', () => void sync.refresh());
   btnTheme.addEventListener('click', () => controller.dispatchKey({ key: 't' }, Date.now()));
   btnFullscreen.addEventListener('click', () => void toggleFullscreen());
   btnSettings.addEventListener('click', () => controller.setSettingsOpen(true, Date.now()));
@@ -1094,7 +987,7 @@ export function bootWebKiosk() {
 
   btnDemoMode.addEventListener('click', () => {
     sessionBearerToken = '';
-    cancelFetch();
+    resetSync();
     controller.updateSettings({ endpointUrl: '' }, Date.now());
     controller.activateDemoMode(Date.now());
     controller.setSettingsOpen(false, Date.now());
@@ -1145,10 +1038,9 @@ export function bootWebKiosk() {
       Date.now(),
     );
     controller.setSettingsOpen(false, Date.now());
-    cancelFetch();
-    schedulePoll();
+    resetSync();
     if (validatedUrl) {
-      void fetchLiveEndpoint();
+      void sync.refresh();
     } else {
       controller.activateDemoMode(Date.now());
     }
@@ -1176,8 +1068,8 @@ export function bootWebKiosk() {
     );
     if (!action.handled) return;
     event.preventDefault();
-    if (action.type === 'toggle-demo') cancelFetch();
-    if (action.type === 'refresh') void fetchLiveEndpoint();
+    if (action.type === 'toggle-demo') resetSync();
+    if (action.type === 'refresh') void sync.refresh();
     if (action.type === 'toggle-fullscreen') void toggleFullscreen();
   });
 
@@ -1190,29 +1082,30 @@ export function bootWebKiosk() {
 
   window.addEventListener('online', () => {
     controller.setOnline(true, Date.now());
-    const { endpointUrl, isDemo } = controller.getState();
-    if (endpointUrl && !isDemo) void fetchLiveEndpoint();
+    sync.networkRestored();
   });
   window.addEventListener('offline', () => {
     controller.setOnline(false, Date.now());
   });
   document.addEventListener('visibilitychange', () => {
+    sync.setVisible(document.visibilityState === 'visible');
     if (document.visibilityState === 'visible') {
       void requestWakeLock();
       controller.tick(Date.now());
     }
   });
 
+  sync.setVisible(document.visibilityState === 'visible');
+
   // Boot sequence: restore offline cache first if configured, then poll live
   if (initialEndpoint) {
     controller.restoreFromCache(Date.now());
     render(controller.getState());
-    void fetchLiveEndpoint();
+    void sync.refresh();
   } else {
     render(controller.getState());
   }
 
-  schedulePoll();
   void requestWakeLock();
 
   // 1-second tick updates clock, cycle progress, OLED shift, dim state, and staleness
@@ -1220,7 +1113,7 @@ export function bootWebKiosk() {
     controller.tick(Date.now());
   }, 1_000);
 
-  return { controller, fetchLiveEndpoint };
+  return { controller, sync };
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

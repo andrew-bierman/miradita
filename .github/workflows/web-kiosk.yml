@@ -32,6 +32,7 @@ jobs:
         run: |
           node --check targets/web-kiosk/src/contracts.mjs
           node --check targets/web-kiosk/src/kiosk-engine.mjs
+          node --check targets/web-kiosk/src/sync-engine.mjs
           node --check targets/web-kiosk/src/app.mjs
       - name: Run web kiosk unit tests
         run: node --test targets/web-kiosk/test/*.test.mjs
