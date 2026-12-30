@@ -145,7 +145,7 @@ public enum DashboardSyncChoice: Equatable, Sendable {
         self.now = now
         let allowed = policy.allows(.iCloudSync)
         let saved = allowed ? deviceStore.data(forKey: Self.deviceRecordKey) : nil
-        record = saved.flatMap { try? JSONDecoder().decode(Record.self, from: $0) } ?? Record()
+        record = saved.flatMap { try? DashboardJSONCoders.decoder.decode(Record.self, from: $0) } ?? Record()
         status = allowed ? .off : .unavailable
         guard allowed else { return }
         publishRecord()
@@ -486,9 +486,7 @@ public enum DashboardSyncChoice: Equatable, Sendable {
     }
 
     private func saveRecord() throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(record)
+        let data = try DashboardJSONCoders.sortedEncoder.encode(record)
         deviceStore.set(data, forKey: Self.deviceRecordKey)
         publishRecord()
         guard deviceStore.data(forKey: Self.deviceRecordKey) == data else { throw DashboardSyncError.localStorageFull }

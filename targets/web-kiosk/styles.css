@@ -56,11 +56,14 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg-canvas: #0f172a;
-  --bg-surface: #172033;
+  --bg-surface: rgba(23, 32, 51, 0.78);
+  --bg-surface-solid: #172033;
   --bg-surface-alt: #1e293b;
   --bg-elevated: #25334a;
-  --border: #2d3c55;
+  --border: rgba(148, 163, 184, 0.22);
   --border-strong: #475d80;
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(18px) saturate(1.4);
   --text-primary: #f8fafc;
   --text-secondary: #d7e2f0;
   --text-muted: #94a3b8;
@@ -71,11 +74,14 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg-canvas: #fffdf8;
-  --bg-surface: #ffffff;
+  --bg-surface: rgba(255, 255, 255, 0.82);
+  --bg-surface-solid: #ffffff;
   --bg-surface-alt: #f6f0f5;
   --bg-elevated: #efe6ee;
-  --border: #dfd3dd;
+  --border: rgba(69, 17, 63, 0.14);
   --border-strong: #b9a4b6;
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-blur: blur(18px) saturate(1.4);
   --text-primary: #2a1d29;
   --text-secondary: #4c3b4a;
   --text-muted: #665564;
@@ -1042,13 +1048,107 @@ select {
   }
 }
 
+/* Liquid Glass surface elevation on Dark & Light themes (pure black OLED stays crisp/flat) */
+:root[data-theme="dark"] .kiosk-header,
+:root[data-theme="dark"] .widget-card,
+:root[data-theme="dark"] .settings-dialog,
+:root[data-theme="light"] .kiosk-header,
+:root[data-theme="light"] .widget-card,
+:root[data-theme="light"] .settings-dialog {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-card), var(--glass-specular);
+}
+
+/* Host filter & sort pills */
+.metrics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.filter-pill {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.filter-pill:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.filter-pill.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Interactive sparkline scrubbing */
+.sparkline-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.sparkline-crosshair {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+.sparkline-dot {
+  fill: var(--accent);
+  stroke: var(--bg-surface);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.sparkline-readout {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.25rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="dark"] .kiosk-header,
+  :root[data-theme="dark"] .widget-card,
+  :root[data-theme="dark"] .settings-dialog,
+  :root[data-theme="light"] .kiosk-header,
+  :root[data-theme="light"] .widget-card,
+  :root[data-theme="light"] .settings-dialog {
+    background: var(--bg-surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pixel-shift-stage,
   .kiosk-shell,
   .cycle-progress-bar,
   .meter-fill,
   .widget-card,
-  .ctrl-btn {
+  .ctrl-btn,
+  .filter-pill {
     transition: none;
   }
 }

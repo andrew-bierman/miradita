@@ -27,6 +27,49 @@ import { createSyncEngine } from './sync-engine.mjs';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const TREND_MIN_SPAN_PERCENT = 10;
 
+export const HOST_SORT_MODES = Object.freeze(['default', 'cpu', 'memory', 'disk']);
+
+/**
+ * Filters and sorts host telemetry items for wall-display triage.
+ * @param {Array<any>} hosts
+ * @param {{ attentionOnly?: boolean, sortBy?: 'default' | 'cpu' | 'memory' | 'disk' }} [options]
+ */
+export function filterAndSortHosts(hosts, options = {}) {
+  if (!Array.isArray(hosts) || hosts.length === 0) return [];
+  const attentionOnly = options.attentionOnly === true;
+  const sortBy = HOST_SORT_MODES.includes(options.sortBy ?? 'default')
+    ? /** @type {'default' | 'cpu' | 'memory' | 'disk'} */ (options.sortBy ?? 'default')
+    : 'default';
+
+  const filtered = attentionOnly
+    ? hosts.filter((host) => {
+      if (host.status !== 'up') return true;
+      for (const val of [host.cpu, host.memory, host.disk]) {
+        const sev = metricSeverity(val);
+        if (sev === 'warning' || sev === 'critical') return true;
+      }
+      return false;
+    })
+    : hosts;
+
+  if (sortBy === 'default' || filtered.length <= 1) {
+    return filtered;
+  }
+
+  return filtered
+    .map((host, index) => ({ host, index }))
+    .sort((a, b) => {
+      const av = a.host[sortBy];
+      const bv = b.host[sortBy];
+      const aValid = typeof av === 'number' && Number.isFinite(av);
+      const bValid = typeof bv === 'number' && Number.isFinite(bv);
+      if (aValid && bValid && av !== bv) return bv - av;
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.host);
+}
+
 /**
  * Formats bytes/sec throughput cleanly for a 10-foot display.
  * @param {number | null | undefined} bps
@@ -147,6 +190,16 @@ export function parseQueryOptions(search) {
     result.forceDemo = true;
   }
 
+  const attention = params.get('attention');
+  if (attention === '1' || attention === 'true') {
+    result.attentionOnly = true;
+  }
+
+  const sort = params.get('sort');
+  if (sort && HOST_SORT_MODES.includes(/** @type {any} */ (sort))) {
+    result.hostSort = sort;
+  }
+
   return result;
 }
 
@@ -164,14 +217,20 @@ export function buildSparklineSegments(points, dims = {}) {
   const pad = dims.pad ?? 6;
   const valid = points.filter((p) => Number.isFinite(p.dateMs) && Number.isFinite(p.value));
   if (valid.length === 0) {
-    return { polylines: [], areas: [], min: null, max: null, avg: null, latest: null };
+    return { polylines: [], areas: [], samples: [], min: null, max: null, avg: null, latest: null };
   }
 
   const ordered = [...valid].sort((a, b) => a.dateMs - b.dateMs);
-  const values = ordered.map((p) => p.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const avg = values.reduce((a, b) => a + b, 0) / values.length;
+  let min = ordered[0].value;
+  let max = ordered[0].value;
+  let sum = ordered[0].value;
+  for (let i = 1; i < ordered.length; i += 1) {
+    const v = ordered[i].value;
+    if (v < min) min = v;
+    if (v > max) max = v;
+    sum += v;
+  }
+  const avg = sum / ordered.length;
   const latest = ordered[ordered.length - 1].value;
 
   const minTime = ordered[0].dateMs;
@@ -185,6 +244,8 @@ export function buildSparklineSegments(points, dims = {}) {
 
   /** @type {Map<number, Array<{ x: number, y: number }>>} */
   const groups = new Map();
+  /** @type {Array<{ x: number, y: number, dateMs: number, value: number, segment: number }>} */
+  const samples = [];
   for (const pt of ordered) {
     const seg = pt.segment ?? 0;
     const x = ordered.length === 1
@@ -192,9 +253,12 @@ export function buildSparklineSegments(points, dims = {}) {
       : pad + ((pt.dateMs - minTime) / timeSpan) * innerW;
     const normalizedY = max === min && !dims.minSpan ? 0.5 : (pt.value - floor) / valueSpan;
     const y = pad + (1 - normalizedY) * innerH;
+    const rx = Number(x.toFixed(1));
+    const ry = Number(y.toFixed(1));
     const list = groups.get(seg) ?? [];
-    list.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
+    list.push({ x: rx, y: ry });
     groups.set(seg, list);
+    samples.push({ x: rx, y: ry, dateMs: pt.dateMs, value: pt.value, segment: seg });
   }
 
   const baselineY = Number((height - pad).toFixed(1));
@@ -211,7 +275,28 @@ export function buildSparklineSegments(points, dims = {}) {
     }
   }
 
-  return { polylines, areas, min, max, avg, latest };
+  return { polylines, areas, samples, min, max, avg, latest };
+}
+
+/**
+ * Binary-searches sorted sparkline samples for the point nearest `targetX`.
+ * @param {Array<{ x: number, y: number, dateMs: number, value: number, segment: number }>} samples
+ * @param {number} targetX
+ */
+export function findNearestSparklineSample(samples, targetX) {
+  if (!Array.isArray(samples) || samples.length === 0 || !Number.isFinite(targetX)) return null;
+  let low = 0;
+  let high = samples.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (samples[mid].x < targetX) low = mid + 1;
+    else high = mid;
+  }
+  if (low === 0) return samples[0];
+  if (low >= samples.length) return samples[samples.length - 1];
+  const before = samples[low - 1];
+  const after = samples[low];
+  return Math.abs(targetX - before.x) <= Math.abs(after.x - targetX) ? before : after;
 }
 
 /* ---------- Safe DOM Element Builders (zero innerHTML) ---------- */
@@ -261,14 +346,50 @@ function svgEl(tag, attrs = {}, children = []) {
 }
 
 /**
- * Renders an inline SVG sparkline with segmented paths (never bridges gaps).
+ * Checks for a class token cleanly across real DOM elements and minimal test doubles.
+ * @param {any} node
+ * @param {string} token
+ */
+function hasClass(node, token) {
+  if (node?.classList && typeof node.classList.contains === 'function') {
+    return node.classList.contains(token);
+  }
+  return String(node?.className ?? '').split(/\s+/).includes(token);
+}
+
+/**
+ * Toggles a class token cleanly across real DOM elements and minimal test doubles.
+ * @param {any} node
+ * @param {string} token
+ * @param {boolean} enabled
+ */
+function toggleClass(node, token, enabled) {
+  if (node?.classList && typeof node.classList.toggle === 'function') {
+    node.classList.toggle(token, enabled);
+    return;
+  }
+  const tokens = String(node?.className ?? '').split(/\s+/).filter(Boolean);
+  const idx = tokens.indexOf(token);
+  if (enabled && idx === -1) {
+    tokens.push(token);
+    node.className = tokens.join(' ');
+  } else if (!enabled && idx !== -1) {
+    tokens.splice(idx, 1);
+    node.className = tokens.join(' ');
+  }
+}
+
+/**
+ * Renders an inline SVG sparkline with segmented paths (never bridges gaps)
+ * and interactive pointer crosshair scrubbing.
  * @param {Array<{ dateMs: number, value: number, segment?: number }>} points
- * @param {{ compact?: boolean, ariaLabel?: string, minSpan?: number }} [options]
+ * @param {{ compact?: boolean, ariaLabel?: string, minSpan?: number, unit?: string }} [options]
  */
 function renderSparklineSvg(points, options = {}) {
   const width = 240;
   const height = options.compact ? 40 : 68;
-  const geom = buildSparklineSegments(points, { width, height, pad: options.compact ? 4 : 6, minSpan: options.minSpan });
+  const pad = options.compact ? 4 : 6;
+  const geom = buildSparklineSegments(points, { width, height, pad, minSpan: options.minSpan });
 
   const svg = svgEl('svg', {
     class: options.compact ? 'sparkline-svg sparkline-svg--compact' : 'sparkline-svg',
@@ -289,7 +410,54 @@ function renderSparklineSvg(points, options = {}) {
   for (const linePts of geom.polylines) {
     svg.append(svgEl('polyline', { points: linePts, class: 'sparkline-line' }));
   }
-  return { svg, geom };
+
+  const crosshair = svgEl('line', {
+    x1: 0,
+    y1: pad,
+    x2: 0,
+    y2: height - pad,
+    class: 'sparkline-crosshair',
+  });
+  const dot = svgEl('circle', {
+    cx: 0,
+    cy: 0,
+    r: options.compact ? 2.5 : 3.2,
+    class: 'sparkline-dot',
+  });
+  crosshair.style.display = 'none';
+  dot.style.display = 'none';
+  svg.append(crosshair, dot);
+
+  const readout = el('span', { className: 'sparkline-readout', hidden: true });
+  const wrap = el('div', { className: 'sparkline-wrap' }, [svg, readout]);
+
+  if (geom.samples.length > 0) {
+    const unit = options.unit ?? '%';
+    svg.addEventListener('pointermove', (event) => {
+      if (typeof svg.getBoundingClientRect !== 'function') return;
+      const rect = svg.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      const svgX = ((event.clientX - rect.left) / rect.width) * width;
+      const nearest = findNearestSparklineSample(geom.samples, svgX);
+      if (!nearest) return;
+      crosshair.setAttribute('x1', String(nearest.x));
+      crosshair.setAttribute('x2', String(nearest.x));
+      crosshair.style.display = '';
+      dot.setAttribute('cx', String(nearest.x));
+      dot.setAttribute('cy', String(nearest.y));
+      dot.style.display = '';
+      const timeText = new Date(nearest.dateMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      readout.textContent = `${formatMetricValue(nearest.value, unit)} · ${timeText}`;
+      readout.hidden = false;
+    });
+    svg.addEventListener('pointerleave', () => {
+      crosshair.style.display = 'none';
+      dot.style.display = 'none';
+      readout.hidden = true;
+    });
+  }
+
+  return { svg, wrap, geom };
 }
 
 /**
@@ -371,10 +539,11 @@ function renderMeter(label, value, unit, fractionOverride = null) {
 function renderHostTrend(name, trend, metric, label) {
   const points = trendPoints(trend, metric);
   if (points.length < 2) return null;
-  const { svg, geom } = renderSparklineSvg(points, {
+  const { wrap, geom } = renderSparklineSvg(points, {
     compact: true,
     ariaLabel: `${name} ${label} history`,
     minSpan: TREND_MIN_SPAN_PERCENT,
+    unit: '%',
   });
   const seconds = (points[points.length - 1].dateMs - points[0].dateMs) / 1000;
   return el('div', { className: 'host-trend' }, [
@@ -384,7 +553,7 @@ function renderHostTrend(name, trend, metric, label) {
       el('span', { textContent: `Avg ${formatMetricValue(geom.avg)}` }),
       el('span', { textContent: `Peak ${formatMetricValue(geom.max)}` }),
     ]),
-    svg,
+    wrap,
   ]);
 }
 
@@ -392,9 +561,13 @@ function renderHostTrend(name, trend, metric, label) {
  * Renders the body of one WidgetSnapshot according to its family.
  * @param {any} card
  * @param {any} snapshot
- * @param {boolean} [expanded]
+ * @param {boolean | { expanded?: boolean, hostFilter?: { attentionOnly: boolean, sortBy: 'default' | 'cpu' | 'memory' | 'disk' }, onHostFilterChange?: () => void }} [optionsOrExpanded]
  */
-function renderWidgetBody(card, snapshot, expanded = false) {
+function renderWidgetBody(card, snapshot, optionsOrExpanded = false) {
+  const options = typeof optionsOrExpanded === 'boolean'
+    ? { expanded: optionsOrExpanded }
+    : (optionsOrExpanded ?? {});
+  const expanded = options.expanded === true;
   const body = el('div', { className: 'card-body' });
 
   if (!snapshot) {
@@ -412,11 +585,52 @@ function renderWidgetBody(card, snapshot, expanded = false) {
   }
 
   if (val.family === 'metrics') {
-    const hosts = val.items ?? [];
-    if (hosts.length === 0) {
+    const rawHosts = val.items ?? [];
+    if (rawHosts.length === 0) {
       body.append(el('div', { className: 'empty-state', textContent: 'No computers reported.' }));
       return body;
     }
+
+    const hostFilter = options.hostFilter ?? { attentionOnly: false, sortBy: 'default' };
+    if (rawHosts.length > 1 && options.onHostFilterChange) {
+      const attentionCount = filterAndSortHosts(rawHosts, { attentionOnly: true }).length;
+      const attentionBtn = el('button', {
+        type: 'button',
+        className: hostFilter.attentionOnly ? 'filter-pill is-active' : 'filter-pill',
+        'aria-pressed': hostFilter.attentionOnly ? 'true' : 'false',
+        textContent: attentionCount > 0 ? `Attention (${attentionCount})` : 'Attention',
+      });
+      attentionBtn.addEventListener('click', (event) => {
+        event.stopPropagation?.();
+        hostFilter.attentionOnly = !hostFilter.attentionOnly;
+        options.onHostFilterChange?.();
+      });
+
+      const sortLabel = hostFilter.sortBy === 'default' ? 'Sort: Default' : `Sort: ${hostFilter.sortBy.toUpperCase()}`;
+      const sortBtn = el('button', {
+        type: 'button',
+        className: hostFilter.sortBy !== 'default' ? 'filter-pill is-active' : 'filter-pill',
+        textContent: sortLabel,
+      });
+      sortBtn.addEventListener('click', (event) => {
+        event.stopPropagation?.();
+        const idx = HOST_SORT_MODES.indexOf(hostFilter.sortBy);
+        hostFilter.sortBy = HOST_SORT_MODES[(idx + 1) % HOST_SORT_MODES.length];
+        options.onHostFilterChange?.();
+      });
+
+      body.append(el('div', { className: 'metrics-toolbar', role: 'group', 'aria-label': 'Host filter and sort' }, [
+        attentionBtn,
+        sortBtn,
+      ]));
+    }
+
+    const hosts = filterAndSortHosts(rawHosts, hostFilter);
+    if (hosts.length === 0) {
+      body.append(el('div', { className: 'empty-state', textContent: 'All computers healthy — no hosts need attention.' }));
+      return body;
+    }
+
     const list = el('div', { className: 'host-list' });
     for (const host of hosts) {
       const pres = hostStatusPresentation(host.status);
@@ -582,9 +796,10 @@ function renderWidgetBody(card, snapshot, expanded = false) {
       return body;
     }
     for (const series of items) {
-      const { svg, geom } = renderSparklineSvg(series.points ?? [], {
+      const { wrap, geom } = renderSparklineSvg(series.points ?? [], {
         compact: false,
         ariaLabel: `${series.title} time series`,
+        unit: series.unit ? ` ${series.unit}` : '',
       });
       const unitSuffix = series.unit ? ` ${series.unit}` : '';
       const summaryItems = [];
@@ -602,7 +817,7 @@ function renderWidgetBody(card, snapshot, expanded = false) {
               textContent: geom.latest !== null ? `${formatMetricValue(geom.latest, '')}${unitSuffix}` : 'Unavailable',
             }),
           ]),
-          svg,
+          wrap,
           el('div', { className: 'series-summary' }, summaryItems.map((t) => el('span', { textContent: t }))),
         ]),
       );
@@ -749,6 +964,14 @@ export function bootWebKiosk() {
   }
 
   let renderedCards = /** @type {unknown[]} */ ([]);
+  let renderedAgeEntries = /** @type {Array<{ node: HTMLElement, sampledAtMs: number | null }>} */ ([]);
+  let renderedDotsKey = '';
+  let renderedSelectedPage = -1;
+  /** @type {{ attentionOnly: boolean, sortBy: 'default' | 'cpu' | 'memory' | 'disk' }} */
+  const hostFilter = {
+    attentionOnly: queryOpts.attentionOnly === true,
+    sortBy: queryOpts.hostSort ?? 'default',
+  };
 
   function render(state) {
     const docEl = document.documentElement;
@@ -819,7 +1042,8 @@ export function bootWebKiosk() {
       bannerDetailEl.textContent = state.freshness.detail;
     }
 
-    // Dashboard Grid
+    // Dashboard Grid — exclude volatile per-second age text and keyboard focus from the
+    // structural signature so 1 Hz ticks and arrow navigation patch in-place without tearing down SVGs.
     const columns = state.document.configuration.columns;
     gridEl.style.setProperty('--grid-columns', String(columns));
     const snapshotMap = new Map(state.document.snapshots.map((snap) => [snap.id, snap]));
@@ -828,92 +1052,117 @@ export function bootWebKiosk() {
     const signature = [
       state.document,
       state.pageIndex,
-      state.focusedCardIndex,
       state.expandedCardIndex,
       columns,
       state.isDemo,
+      hostFilter.attentionOnly,
+      hostFilter.sortBy,
       ...cards.map((card) => {
         const snapshot = snapshotMap.get(card.id);
-        if (!snapshot || snapshot.sampledAtMs === null) return '';
-        const age = formatCompactAge(Math.round((state.nowMs - snapshot.sampledAtMs) / 1000));
-        return `${age} ${isSnapshotStale(snapshot, state.nowMs)}`;
+        return snapshot ? isSnapshotStale(snapshot, state.nowMs) : true;
       }),
     ];
     const cardsChanged =
       signature.length !== renderedCards.length || signature.some((part, i) => part !== renderedCards[i]);
     renderedCards = signature;
 
-    const cardNodes = [];
-    if (cards.length === 0) {
-      cardNodes.push(el('div', { className: 'empty-state', textContent: state.isDemo || cachedOrLive(state) ? 'This page has no widgets configured.' : 'No data from the configured source yet.' }));
-    } else {
-      (cardsChanged ? cards : []).forEach((card, index) => {
-        const snapshot = snapshotMap.get(card.id) ?? null;
-        const stale = snapshot ? isSnapshotStale(snapshot, state.nowMs) : true;
-        const isFocused = state.focusedCardIndex === index;
-        const isExpanded = state.expandedCardIndex === index;
-        const span = widgetSizeSpan(card.size, columns);
+    if (cardsChanged) {
+      const cardNodes = [];
+      const nextAgeEntries = [];
+      if (cards.length === 0) {
+        cardNodes.push(el('div', { className: 'empty-state', textContent: state.isDemo || cachedOrLive(state) ? 'This page has no widgets configured.' : 'No data from the configured source yet.' }));
+      } else {
+        cards.forEach((card, index) => {
+          const snapshot = snapshotMap.get(card.id) ?? null;
+          const stale = snapshot ? isSnapshotStale(snapshot, state.nowMs) : true;
+          const isFocused = state.focusedCardIndex === index;
+          const isExpanded = state.expandedCardIndex === index;
+          const span = widgetSizeSpan(card.size, columns);
 
-        const cardClasses = ['widget-card'];
-        if (isFocused) cardClasses.push('is-focused');
-        if (isExpanded) cardClasses.push('is-expanded');
-        if (stale && !state.isDemo) cardClasses.push('is-stale');
+          const cardClasses = ['widget-card'];
+          if (isFocused) cardClasses.push('is-focused');
+          if (isExpanded) cardClasses.push('is-expanded');
+          if (stale && !state.isDemo) cardClasses.push('is-stale');
 
-        const badges = [];
-        if (snapshot?.config.provenance === 'fixture') {
-          badges.push(el('span', { className: 'chip chip--demo', textContent: 'DEMO' }));
-        }
-        if (snapshot?.issue) {
-          const issueText =
-            snapshot.issue === 'authentication'
-              ? 'Auth required'
-              : snapshot.issue === 'unsupported'
-                ? 'Unsupported'
-                : 'Unavailable';
-          badges.push(el('span', { className: 'chip chip--critical', textContent: issueText }));
-        } else if (stale && !state.isDemo) {
-          badges.push(el('span', { className: 'chip chip--stale', textContent: 'Stale' }));
-        }
+          const badges = [];
+          if (snapshot?.config.provenance === 'fixture') {
+            badges.push(el('span', { className: 'chip chip--demo', textContent: 'DEMO' }));
+          }
+          if (snapshot?.issue) {
+            const issueText =
+              snapshot.issue === 'authentication'
+                ? 'Auth required'
+                : snapshot.issue === 'unsupported'
+                  ? 'Unsupported'
+                  : 'Unavailable';
+            badges.push(el('span', { className: 'chip chip--critical', textContent: issueText }));
+          } else if (stale && !state.isDemo) {
+            badges.push(el('span', { className: 'chip chip--stale', textContent: 'Stale' }));
+          }
 
-        const ageText = snapshot?.sampledAtMs !== null && snapshot?.sampledAtMs !== undefined
-          ? `Sampled ${formatCompactAge(Math.round((state.nowMs - snapshot.sampledAtMs) / 1000))}`
-          : 'No sample timestamp';
+          const sampledAtMs = snapshot?.sampledAtMs ?? null;
+          const ageText = sampledAtMs !== null
+            ? `Sampled ${formatCompactAge(Math.round((state.nowMs - sampledAtMs) / 1000))}`
+            : 'No sample timestamp';
+          const ageNode = el('span', { textContent: ageText });
+          nextAgeEntries.push({ node: ageNode, sampledAtMs });
 
-        const cardEl = el('article', {
-          className: cardClasses.join(' '),
-          tabindex: 0,
-          'data-card-id': card.id,
-          'data-density': card.presentationDensity,
-          'aria-label': card.title ?? snapshot?.config.title ?? card.id,
-        }, [
-          el('div', { className: 'card-header' }, [
-            el('div', { className: 'card-title-wrap' }, [
-              el('h2', { className: 'card-title', textContent: card.title ?? snapshot?.config.title ?? card.id }),
-              el('p', { className: 'card-source', textContent: snapshot?.config.source ?? card.binding.source }),
+          const cardEl = el('article', {
+            className: cardClasses.join(' '),
+            tabindex: 0,
+            'data-card-id': card.id,
+            'data-density': card.presentationDensity,
+            'aria-label': card.title ?? snapshot?.config.title ?? card.id,
+          }, [
+            el('div', { className: 'card-header' }, [
+              el('div', { className: 'card-title-wrap' }, [
+                el('h2', { className: 'card-title', textContent: card.title ?? snapshot?.config.title ?? card.id }),
+                el('p', { className: 'card-source', textContent: snapshot?.config.source ?? card.binding.source }),
+              ]),
+              el('div', { className: 'card-badges' }, badges),
             ]),
-            el('div', { className: 'card-badges' }, badges),
-          ]),
-          card.notice ? el('p', { className: 'card-notice', textContent: card.notice }) : null,
-          renderWidgetBody(card, snapshot, isExpanded),
-          el('div', { className: 'card-footer' }, [
-            el('span', { textContent: ageText }),
-            el('span', { textContent: isExpanded ? 'Press Esc to collapse' : card.type }),
-          ]),
-        ]);
+            card.notice ? el('p', { className: 'card-notice', textContent: card.notice }) : null,
+            renderWidgetBody(card, snapshot, {
+              expanded: isExpanded,
+              hostFilter,
+              onHostFilterChange: () => render(controller.getState()),
+            }),
+            el('div', { className: 'card-footer' }, [
+              ageNode,
+              el('span', { textContent: isExpanded ? 'Press Esc to collapse' : card.type }),
+            ]),
+          ]);
 
-        if (!isExpanded) {
-          cardEl.style.gridColumn = `span ${span.columns}`;
-          if (span.rows > 1) cardEl.style.gridRow = `span ${span.rows}`;
-        }
+          if (!isExpanded) {
+            cardEl.style.gridColumn = `span ${span.columns}`;
+            if (span.rows > 1) cardEl.style.gridRow = `span ${span.rows}`;
+          }
 
-        cardEl.addEventListener('click', () => {
-          controller.toggleCardExpand(index, Date.now());
+          cardEl.addEventListener('click', () => {
+            controller.toggleCardExpand(index, Date.now());
+          });
+
+          cardNodes.push(cardEl);
         });
-
-        cardNodes.push(cardEl);
-      });
+      }
+      gridEl.replaceChildren(...cardNodes);
+      renderedAgeEntries = nextAgeEntries;
+    } else {
+      // Patch live sample ages and focus classes in-place on 1 Hz ticks & D-pad moves
+      for (let i = 0; i < renderedAgeEntries.length; i += 1) {
+        const entry = renderedAgeEntries[i];
+        if (entry.sampledAtMs !== null) {
+          const nextAge = `Sampled ${formatCompactAge(Math.round((state.nowMs - entry.sampledAtMs) / 1000))}`;
+          if (entry.node.textContent !== nextAge) entry.node.textContent = nextAge;
+        }
+      }
+      for (let i = 0; i < gridEl.children.length; i += 1) {
+        const child = gridEl.children[i];
+        if (child instanceof HTMLElement && hasClass(child, 'widget-card')) {
+          toggleClass(child, 'is-focused', state.focusedCardIndex === i);
+        }
+      }
     }
-    if (cardsChanged) gridEl.replaceChildren(...cardNodes);
 
     // Move DOM focus when navigated via keyboard/D-pad
     if (state.focusedCardIndex !== null && !state.settingsOpen) {
@@ -923,20 +1172,30 @@ export function bootWebKiosk() {
       }
     }
 
-    // Page dots
-    const dots = state.pages.map((page, idx) => {
-      const dot = el('button', {
-        type: 'button',
-        className: 'page-dot',
-        role: 'tab',
-        'aria-selected': idx === state.pageIndex ? 'true' : 'false',
-        'aria-label': `Go to page ${idx + 1}: ${page.title}`,
-        title: page.title,
+    // Page dots — rebuild only when the page list changes; update aria-selected in-place
+    const dotsKey = state.pages.map((page) => page.title).join('\0');
+    if (dotsKey !== renderedDotsKey) {
+      renderedDotsKey = dotsKey;
+      renderedSelectedPage = state.pageIndex;
+      const dots = state.pages.map((page, idx) => {
+        const dot = el('button', {
+          type: 'button',
+          className: 'page-dot',
+          role: 'tab',
+          'aria-selected': idx === state.pageIndex ? 'true' : 'false',
+          'aria-label': `Go to page ${idx + 1}: ${page.title}`,
+          title: page.title,
+        });
+        dot.addEventListener('click', () => controller.goToPage(idx, Date.now()));
+        return dot;
       });
-      dot.addEventListener('click', () => controller.goToPage(idx, Date.now()));
-      return dot;
-    });
-    pageDotsEl.replaceChildren(...dots);
+      pageDotsEl.replaceChildren(...dots);
+    } else if (state.pageIndex !== renderedSelectedPage) {
+      renderedSelectedPage = state.pageIndex;
+      for (let idx = 0; idx < pageDotsEl.children.length; idx += 1) {
+        pageDotsEl.children[idx].setAttribute('aria-selected', idx === state.pageIndex ? 'true' : 'false');
+      }
+    }
 
     // Footer telemetry summary
     const shiftStatus = state.settings.pixelShiftEnabled
