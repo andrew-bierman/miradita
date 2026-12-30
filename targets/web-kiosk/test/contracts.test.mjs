@@ -417,6 +417,14 @@ describe('Compact /v1/eink-snapshot and Worker RecordPage contracts', () => {
       assert.deepEqual(byId(doc, 'eink-health').value.items.map((i) => i.title), ['node-79', 'node-40', 'node-3', 'node-50']);
     });
 
+    test('a down host is listed even when its name looks like a credential', () => {
+      const down = { status: 'down', name: 'secrets-vault' };
+      for (const count of [2, 5]) {
+        const items = byId(parseKioskPayload(page(fleet(count, { 1: down }))), 'eink-health').value.items;
+        assert.equal(items.find((i) => i.title === 'secrets-vault')?.state, 'critical', `${count} hosts`);
+      }
+    });
+
     test('says how many attention hosts did not fit, and when nothing needs attention', () => {
       const card = (doc) => doc.configuration.cards.find((c) => c.id === 'eink-health');
       const outage = parseKioskPayload(page(fleet(20, Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i, { status: 'down' }])))));
@@ -434,6 +442,7 @@ describe('Compact /v1/eink-snapshot and Worker RecordPage contracts', () => {
         'Showing 30 of 84 computers. Set perPage=500 in the endpoint URL to load more.',
       );
       assert.equal(notice(page(fleet(500), { totalItems: 600 })), 'Showing 500 of 600 computers.');
+      assert.equal(notice(page(fleet(100), { page: 2, totalItems: 600 })), 'Showing 100 of 600 computers.');
       assert.equal(notice(page(fleet(30), { totalItems: -1 })), null);
       assert.equal(notice(page(fleet(30))), null);
     });
