@@ -1,5 +1,5 @@
 name: Native checks
-# Public CI runs on all refs; macOS jobs skip when a branch or PR changes nothing they check. Private macOS jobs require manual dispatch on main.
+# Public CI runs on all refs; the native job skips on PRs and when a branch changes nothing it checks. Private native runs require manual dispatch on main. UI journeys, macOS included, run in e2e.yml.
 on:
   push:
     branches: [main]
@@ -15,8 +15,9 @@ on:
 permissions:
   contents: read
 concurrency:
+  # Let a main run finish so merges get a verdict; only the newest waiting run is kept behind it.
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   portable:
@@ -53,7 +54,7 @@ jobs:
 
   changes:
     # Only pushes to non-main branches are filtered. When this job is skipped
-    # (main, tags, manual runs) or fails, the macOS jobs run in full.
+    # (main, tags, manual runs) or fails, the native job runs in full.
     if: ${{ toJSON(github.event.repository.private) == 'false' && github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -61,7 +62,6 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      apple: ${{ steps.filter.outputs.apple }}
       native: ${{ steps.filter.outputs.native }}
     steps:
       - uses: actions/checkout@v4
@@ -206,31 +206,3 @@ jobs:
             .build/package-codecov.json
           include-hidden-files: true
           if-no-files-found: warn
-
-  macos-ui-e2e:
-    needs: changes
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && (toJSON(github.event.repository.private) == 'false' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')) && (needs.changes.result != 'success' || needs.changes.outputs.apple == 'true') }}
-    # Run macOS desktop UI E2E on GitHub-hosted macOS; keep self-hosted macmini (`macos-26`) strictly for iOS simulator UI tests.
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: |
-          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
-          elif [ -d /Applications/Xcode.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
-          fi
-      - name: Verify release toolchain
-        run: |
-          xcodebuild -version
-          xcrun swift --version
-          if [ "${{ runner.environment }}" != "self-hosted" ]; then
-            test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.5'
-            test "$(xcodebuild -version | sed -n '2p')" = 'Build version 17F42'
-          fi
-      - name: Run macOS UI E2E
-        run: python3 scripts/e2e --platform macOS
