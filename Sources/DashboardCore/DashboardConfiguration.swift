@@ -66,10 +66,22 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
             try values.encode(presentationDensity, forKey: .density)
         }
         public func selectStatistics(_ statistics: [Statistic]) -> [Statistic] {
-            let keys = binding.fieldKeys ?? statistics.map(\.id)
+            let labels = binding.fieldLabels
+            let hasLabels = labels != nil && !(labels?.isEmpty ?? true)
+            guard let keys = binding.fieldKeys else {
+                guard hasLabels else { return statistics }
+                return statistics.map { stat in
+                    Statistic(id: stat.id, label: labels?[stat.id] ?? stat.label, value: stat.value, unit: stat.unit)
+                }
+            }
+            var byID: [String: Statistic] = [:]
+            byID.reserveCapacity(statistics.count)
+            for stat in statistics where byID[stat.id] == nil {
+                byID[stat.id] = stat
+            }
             return keys.map { key in
-                let statistic = statistics.first { $0.id == key }
-                return Statistic(id: key, label: binding.fieldLabels?[key] ?? statistic?.label ?? key, value: statistic?.value ?? .missing, unit: statistic?.unit ?? "")
+                let statistic = byID[key]
+                return Statistic(id: key, label: labels?[key] ?? statistic?.label ?? key, value: statistic?.value ?? .missing, unit: statistic?.unit ?? "")
             }
         }
         public init(id: String, type: String, title: String? = nil, binding: Binding, compact: Bool? = nil, density: Density? = nil, capability: String? = nil, notice: String? = nil, chart: HostChartSelection? = nil, size: WidgetSize? = nil) {
@@ -96,17 +108,38 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
     }
     /// A picker label only; saved names, section identities and ordering stay unchanged.
     public func sectionChoiceLabel(_ section: Section, locale: Locale = .autoupdatingCurrent) -> String {
-        let peers = (sections ?? []).filter { $0.title == section.title }
-        guard peers.count > 1 else { return section.title }
+        guard let sections, sections.count > 1 else { return section.title }
+        var peerCount = 0
+        for candidate in sections where candidate.title == section.title {
+            peerCount += 1
+            if peerCount > 1 { break }
+        }
+        guard peerCount > 1 else { return section.title }
+        var cardTitleByID: [String: String] = [:]
+        cardTitleByID.reserveCapacity(cards.count)
+        for card in cards where cardTitleByID[card.id] == nil {
+            cardTitleByID[card.id] = card.title ?? card.id
+        }
         func context(_ section: Section) -> String {
-            let titles = section.cardIDs.prefix(2).compactMap { id in
-                cards.first { $0.id == id }.map { $0.title ?? $0.id }
+            var first: String?
+            var second: String?
+            for id in section.cardIDs.prefix(2) {
+                if let title = cardTitleByID[id] {
+                    if first == nil { first = title }
+                    else { second = title }
+                }
             }
-            return titles.isEmpty ? String(localized: "Empty section", locale: locale) : titles.joined(separator: ", ")
+            if let first, let second { return "\(first), \(second)" }
+            if let first { return first }
+            return String(localized: "Empty section", locale: locale)
         }
         let detail = context(section)
-        let indistinguishable = peers.filter { context($0) == detail }.count > 1
-        return "\(section.title) • \(detail)" + (indistinguishable ? " • \(section.id)" : "")
+        var matchingDetailCount = 0
+        for candidate in sections where candidate.title == section.title && context(candidate) == detail {
+            matchingDetailCount += 1
+            if matchingDetailCount > 1 { break }
+        }
+        return "\(section.title) • \(detail)" + (matchingDetailCount > 1 ? " • \(section.id)" : "")
     }
     public init(version: Int = 1, title: String, columns: Int = 2, cards: [Card], sections: [Section]? = nil, importEvidence: BoardImportEvidence? = nil, visualDensity: VisualDensity? = nil, screenPaging: Bool? = nil, appearance: DashboardAppearance? = nil) {
         self.version = version; self.title = title; self.columns = columns; self.cards = cards; self.sections = sections; self.importEvidence = importEvidence; self.visualDensity = visualDensity; self.screenPaging = screenPaging; self.appearance = appearance
@@ -130,13 +163,27 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
     private func validateFields() throws {
         try importEvidence?.validated()
         guard version == 1, (1...4).contains(columns), !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 120,
-              cards.count <= 32, Set(cards.map(\.id)).count == cards.count else { throw ConfigurationError.invalid }
+              cards.count <= 32 else { throw ConfigurationError.invalid }
+        var cardIDs = Set<String>(minimumCapacity: cards.count)
+        for card in cards {
+            guard cardIDs.insert(card.id).inserted else { throw ConfigurationError.invalid }
+        }
         if let sections {
-            let references = sections.flatMap(\.cardIDs)
-            guard sections.count <= 32, Set(sections.map(\.id)).count == sections.count,
-                  sections.allSatisfy({ !$0.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.id.count <= 80 &&
-                      !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.title.count <= 120 && $0.cardIDs.count <= 32 }),
-                  references.count == cards.count, Set(references) == Set(cards.map(\.id)) else { throw ConfigurationError.invalid }
+            guard sections.count <= 32 else { throw ConfigurationError.invalid }
+            var sectionIDs = Set<String>(minimumCapacity: sections.count)
+            var referencedIDs = Set<String>(minimumCapacity: cards.count)
+            var totalRefs = 0
+            for section in sections {
+                guard !section.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, section.id.count <= 80,
+                      sectionIDs.insert(section.id).inserted,
+                      !section.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, section.title.count <= 120,
+                      section.cardIDs.count <= 32 else { throw ConfigurationError.invalid }
+                totalRefs += section.cardIDs.count
+                for ref in section.cardIDs {
+                    guard cardIDs.contains(ref), referencedIDs.insert(ref).inserted else { throw ConfigurationError.invalid }
+                }
+            }
+            guard totalRefs == cards.count, referencedIDs.count == cards.count else { throw ConfigurationError.invalid }
         }
         for card in cards {
             if let chart = card.chart {
@@ -151,14 +198,26 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
 
             guard !card.id.isEmpty, card.id.count <= 80, !card.type.isEmpty, card.type.count <= 80,
                   (card.title?.count ?? 0) <= 120, (card.notice?.count ?? 0) <= 500,
-                  card.capability.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 80 }) ?? true, !card.binding.source.isEmpty, card.binding.source.count <= 120,
-                  (card.binding.hostId?.count ?? 0) <= 120, (card.binding.fieldKeys?.count ?? 0) <= 32,
-                  card.binding.fieldKeys?.allSatisfy({ !$0.isEmpty && $0.count <= 120 }) ?? true,
-                  Set(card.binding.fieldKeys ?? []).count == (card.binding.fieldKeys?.count ?? 0),
-                  (card.binding.fieldLabels?.count ?? 0) <= 32,
-                  card.binding.fieldLabels?.allSatisfy({ key, value in
-                      !key.isEmpty && key.count <= 120 && value.count <= 120 && (card.binding.fieldKeys?.contains(key) ?? true)
-                  }) ?? true else { throw ConfigurationError.invalid }
+                  card.capability.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 80 }) ?? true,
+                  !card.binding.source.isEmpty, card.binding.source.count <= 120,
+                  (card.binding.hostId?.count ?? 0) <= 120 else { throw ConfigurationError.invalid }
+
+            var fieldKeySet: Set<String>?
+            if let fieldKeys = card.binding.fieldKeys {
+                guard fieldKeys.count <= 32 else { throw ConfigurationError.invalid }
+                var seen = Set<String>(minimumCapacity: fieldKeys.count)
+                for key in fieldKeys {
+                    guard !key.isEmpty, key.count <= 120, seen.insert(key).inserted else { throw ConfigurationError.invalid }
+                }
+                fieldKeySet = seen
+            }
+            if let fieldLabels = card.binding.fieldLabels {
+                guard fieldLabels.count <= 32 else { throw ConfigurationError.invalid }
+                for (key, value) in fieldLabels {
+                    guard !key.isEmpty, key.count <= 120, value.count <= 120,
+                          fieldKeySet?.contains(key) ?? true else { throw ConfigurationError.invalid }
+                }
+            }
         }
     }
     public static func decode(_ data: Data) throws -> Self {
