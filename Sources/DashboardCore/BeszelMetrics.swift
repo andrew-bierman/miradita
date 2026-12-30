@@ -135,6 +135,33 @@ func diskIOMetrics(_ values: [Double]?) -> DiskIOMetrics? {
         writeAwaitMilliseconds: nonnegative(values[4]), weightedIOPercent: nonnegative(values[5]))
 }
 
+private func filterDictionary<Value>(
+    _ dictionary: [String: Value]?,
+    where predicate: (Value) -> Bool
+) -> [String: Value] {
+    guard let dictionary, !dictionary.isEmpty else { return [:] }
+    if dictionary.values.allSatisfy(predicate) { return dictionary }
+    return dictionary.filter { predicate($0.value) }
+}
+
+private func trimmedNonEmpty(_ string: String?) -> String? {
+    guard let string, !string.isEmpty else { return nil }
+    let utf8 = string.utf8
+    if let first = utf8.first, let last = utf8.last,
+       first >= 0x21 && first <= 0x7E && last >= 0x21 && last <= 0x7E {
+        return string
+    }
+    let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+}
+
+private func sortedEntries<Value>(_ dictionary: [String: Value]) -> [(key: String, value: Value)] {
+    if dictionary.count == 1, let only = dictionary.first {
+        return [(only.key, only.value)]
+    }
+    return dictionary.sorted { $0.key < $1.key }
+}
+
 /// Wire keys from Beszel v0.21.0 system.Stats. Legacy rates are MiB/s;
 /// native b and dio pairs take precedence, including an explicit zero.
 struct BeszelStats: Decodable {
@@ -179,8 +206,9 @@ struct BeszelStats: Decodable {
             diskReadBytesPerSecond: pair(dio, at: 0) ?? scaled(dr, by: mib),
             diskWriteBytesPerSecond: pair(dio, at: 1) ?? scaled(dw, by: mib),
             loadAverage: validLoadAverage(la),
-            temperaturesCelsius: (t ?? [:]).filter { $0.value.isFinite },
-            filesystems: (efs ?? [:]).sorted { $0.key < $1.key }.map { key, fs in
+            temperaturesCelsius: filterDictionary(t) { $0.isFinite })
+        if let efs, !efs.isEmpty {
+            result.filesystems = sortedEntries(efs).map { key, fs in
                 var item = FilesystemMetrics(id: key, totalBytes: scaled(fs.d, by: gib), usedBytes: scaled(fs.du, by: gib),
                     readBytesPerSecond: nonnegative(fs.rb) ?? scaled(fs.r, by: mib),
                     writeBytesPerSecond: nonnegative(fs.wb) ?? scaled(fs.w, by: mib))
@@ -191,28 +219,29 @@ struct BeszelStats: Decodable {
                 item.maxWriteBytesPerSecond = nonnegative(fs.wbm) ?? scaled(fs.wm, by: mib)
                 item.maxDiskIO = diskIOMetrics(fs.diosm)
                 return item
-            },
-            gpus: (g ?? [:]).sorted { $0.key < $1.key }.map { key, gpu in
-                var engines: [String: Double] = [:]
-                for (name, value) in gpu.e ?? [:] {
-                    if let value = nonnegative(value) { engines[name] = value }
-                }
+            }
+        }
+        if let g, !g.isEmpty {
+            result.gpus = sortedEntries(g).map { key, gpu in
                 var item = GPUMetrics(id: key, name: gpu.n ?? key, usagePercent: nonnegative(gpu.u),
                     memoryUsedBytes: scaled(gpu.mu, by: mib), memoryTotalBytes: scaled(gpu.mt, by: mib),
                     powerWatts: nonnegative(gpu.p))
                 item.packagePowerWatts = nonnegative(gpu.pp)
-                item.engines = engines
+                item.engines = filterDictionary(gpu.e) { nonnegative($0) != nil }
                 return item
-            })
+            }
+        }
         result.cpuCoreUsagePercent = cpus.map { $0.map { nonnegative($0) } }
         if let cpub, cpub.count == 5 {
             result.cpuBreakdown = CPUBreakdown(userPercent: nonnegative(cpub[0]), systemPercent: nonnegative(cpub[1]),
                 ioWaitPercent: nonnegative(cpub[2]), stealPercent: nonnegative(cpub[3]), idlePercent: nonnegative(cpub[4]))
         }
-        result.networkInterfaces = (ni ?? [:]).sorted { $0.key < $1.key }.compactMap { key, values in
-            guard values.count == 4 else { return nil }
-            return NetworkInterfaceMetrics(id: key, uploadBytesPerSecond: nonnegative(values[0]),
-                downloadBytesPerSecond: nonnegative(values[1]), totalUploadBytes: nonnegative(values[2]), totalDownloadBytes: nonnegative(values[3]))
+        if let ni, !ni.isEmpty {
+            result.networkInterfaces = sortedEntries(ni).compactMap { key, values in
+                guard values.count == 4 else { return nil }
+                return NetworkInterfaceMetrics(id: key, uploadBytesPerSecond: nonnegative(values[0]),
+                    downloadBytesPerSecond: nonnegative(values[1]), totalUploadBytes: nonnegative(values[2]), totalDownloadBytes: nonnegative(values[3]))
+            }
         }
         result.diskIO = diskIOMetrics(dios)
         result.maxDiskIO = diskIOMetrics(diosm)
@@ -222,20 +251,20 @@ struct BeszelStats: Decodable {
         result.maxNetworkDownloadBytesPerSecond = pair(bm, at: 1) ?? scaled(nrm, by: mib)
         result.maxDiskReadBytesPerSecond = pair(diom, at: 0) ?? scaled(drm, by: mib)
         result.maxDiskWriteBytesPerSecond = pair(diom, at: 1) ?? scaled(dwm, by: mib)
-        result.zfsPools = (z ?? [:]).sorted { $0.key < $1.key }.map { key, pool in
-            let name = pool.n?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let health = pool.h?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return ZFSPoolMetrics(id: key, name: name.isEmpty ? key : name,
-                totalBytes: scaled(pool.d, by: gib), usedBytes: scaled(pool.du, by: gib),
-                readBytesPerSecond: nonnegative(pool.rb), writeBytesPerSecond: nonnegative(pool.wb),
-                health: health.isEmpty ? nil : health, hideUsage: pool.hu ?? false, hideIO: pool.hi ?? false,
-                rawCapacity: pool.raw ?? false)
+        if let z, !z.isEmpty {
+            result.zfsPools = sortedEntries(z).map { key, pool in
+                ZFSPoolMetrics(id: key, name: trimmedNonEmpty(pool.n) ?? key,
+                    totalBytes: scaled(pool.d, by: gib), usedBytes: scaled(pool.du, by: gib),
+                    readBytesPerSecond: nonnegative(pool.rb), writeBytesPerSecond: nonnegative(pool.wb),
+                    health: trimmedNonEmpty(pool.h), hideUsage: pool.hu ?? false, hideIO: pool.hi ?? false,
+                    rawCapacity: pool.raw ?? false)
+            }
         }
         result.diskTotalReadBytes = pair(diot, at: 0)
         result.diskTotalWriteBytes = pair(diot, at: 1)
-        result.fanRPM = (f ?? [:]).filter { nonnegative($0.value) != nil }
-        result.wifiSignalDBm = (wf ?? [:]).filter { $0.value.isFinite }
-        result.batteriesPercent = (bats ?? [:]).filter { nonnegative($0.value) != nil && $0.value <= 100 }
+        result.fanRPM = filterDictionary(f) { nonnegative($0) != nil }
+        result.wifiSignalDBm = filterDictionary(wf) { $0.isFinite }
+        result.batteriesPercent = filterDictionary(bats) { nonnegative($0) != nil && $0 <= 100 }
         if let bat, bat.count == 2 {
             if let percent = nonnegative(bat[0]), percent <= 100 { result.batteryPercent = percent }
             if bat[1].isFinite, (0...5).contains(bat[1]), bat[1].rounded() == bat[1] {
@@ -252,7 +281,7 @@ struct ContainerStatsRecord: Decodable {
 struct BeszelContainerStats: Decodable {
     let n: String?, c: Double?, m: Double?, ns: Double?, nr: Double?, b: [Double]?
     var metrics: ContainerMetrics? {
-        guard let name = n?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        guard let name = trimmedNonEmpty(n) else { return nil }
         let mib = 1_048_576.0
         return ContainerMetrics(name: name, cpuPercent: nonnegative(c),
             memoryBytes: scaled(m, by: mib),
@@ -261,5 +290,16 @@ struct BeszelContainerStats: Decodable {
     }
 }
 func containerMetrics(from records: [BeszelContainerStats]) -> [ContainerMetrics] {
-    records.compactMap(\.metrics).sorted { $0.name < $1.name }
+    guard !records.isEmpty else { return [] }
+    var result: [ContainerMetrics] = []
+    result.reserveCapacity(records.count)
+    for record in records {
+        if let metric = record.metrics {
+            result.append(metric)
+        }
+    }
+    if result.count > 1 {
+        result.sort { $0.name < $1.name }
+    }
+    return result
 }
