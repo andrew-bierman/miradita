@@ -74,18 +74,40 @@ private struct SourceDocumentReader {
     var count = 0
     var hasDuplicateObjectKeys = false
 
+    @inline(__always)
+    private static func isWhitespace(_ byte: UInt8) -> Bool {
+        byte == 9 || byte == 10 || byte == 13 || byte == 32
+    }
+
+    @inline(__always)
+    private static func isNumberTerminator(_ byte: UInt8) -> Bool {
+        byte == 9 || byte == 10 || byte == 13 || byte == 32 || byte == 44 || byte == 93 || byte == 125
+    }
+
     mutating func whitespace() {
-        while index < bytes.count && [9, 10, 13, 32].contains(bytes[index]) { index += 1 }
+        while index < bytes.count && Self.isWhitespace(bytes[index]) { index += 1 }
     }
     mutating func string() throws -> String {
         let start = index
         index += 1
+        var hasEscape = false
         while index < bytes.count {
-            if bytes[index] == 92 { index += 2 }
-            else if bytes[index] == 34 { index += 1; break }
-            else { index += 1 }
+            let byte = bytes[index]
+            if byte == 92 {
+                hasEscape = true
+                index += 2
+            } else if byte == 34 {
+                index += 1
+                break
+            } else {
+                index += 1
+            }
         }
-        return try JSONDecoder().decode(String.self, from: Data(bytes[start..<index]))
+        guard index >= start + 2 else { throw CocoaError(.coderReadCorrupt) }
+        if !hasEscape {
+            return String(decoding: bytes[(start + 1)..<(index - 1)], as: UTF8.self)
+        }
+        return try DashboardJSONCoders.decoder.decode(String.self, from: Data(bytes[start..<index]))
     }
     mutating func value(depth: Int) throws -> SourceValue {
         count += 1
@@ -123,16 +145,44 @@ private struct SourceDocumentReader {
         case 110: index += 4; return .null
         default:
             let start = index
-            while index < bytes.count && ![9, 10, 13, 32, 44, 93, 125].contains(bytes[index]) { index += 1 }
+            while index < bytes.count && !Self.isNumberTerminator(bytes[index]) { index += 1 }
             return .number(String(decoding: bytes[start..<index], as: UTF8.self))
         }
     }
 }
 
 extension SourceDocument {
+    private static let credentialKeys: Set<String> = [
+        "password", "passwd", "pwd", "secret", "clientsecret", "apikey", "accesskey",
+        "privatekey", "token", "accesstoken", "refreshtoken", "idtoken", "sessiontoken",
+        "authorization", "cookie", "setcookie", "credentials"
+    ]
+
     static func isCredentialKey(_ key: String) -> Bool {
-        let normalized = key.lowercased().filter { $0.isLetter || $0.isNumber }
-        return ["password", "passwd", "pwd", "secret", "clientsecret", "apikey", "accesskey", "privatekey", "token", "accesstoken", "refreshtoken", "idtoken", "sessiontoken", "authorization", "cookie", "setcookie", "credentials"].contains(normalized)
+        let normalized: String
+        let utf8 = key.utf8
+        var allASCII = true
+        for byte in utf8 {
+            if byte >= 128 {
+                allASCII = false
+                break
+            }
+        }
+        if allASCII {
+            var folded: [UInt8] = []
+            folded.reserveCapacity(utf8.count)
+            for byte in utf8 {
+                if byte >= 65 && byte <= 90 {
+                    folded.append(byte + 32)
+                } else if (byte >= 97 && byte <= 122) || (byte >= 48 && byte <= 57) {
+                    folded.append(byte)
+                }
+            }
+            normalized = String(decoding: folded, as: UTF8.self)
+        } else {
+            normalized = key.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+        return credentialKeys.contains(normalized)
             || normalized.hasSuffix("password") || normalized.hasSuffix("secret") || normalized.hasSuffix("token")
     }
 }
