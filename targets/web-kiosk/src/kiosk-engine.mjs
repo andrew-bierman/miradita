@@ -738,6 +738,7 @@ export function createKioskController(options = {}) {
   let cachedAtMs = /** @type {number | null} */ (null);
   let isOnline = options.isOnline !== false;
   let lastError = /** @type {string | null} */ (null);
+  let retryAtMs = /** @type {number | null} */ (null);
   let loading = false;
 
   let basePageIndex = 0;
@@ -817,6 +818,7 @@ export function createKioskController(options = {}) {
       cachedAtMs,
       isOnline,
       lastError,
+      retryAtMs,
       loading,
       nowMs: currentNowMs,
     };
@@ -904,12 +906,27 @@ export function createKioskController(options = {}) {
       isDemo = parsed.payloadType === 'demo';
       fromCache = false;
       lastError = null;
+      retryAtMs = null;
       loading = false;
       if (meta.sourceUrl) endpointUrl = meta.sourceUrl;
       if (cache && !isDemo) {
         const saved = cache.saveSnapshot({ rawPayload, sourceUrl: endpointUrl, cachedAtMs: nowMs });
         if (saved.ok) cachedAtMs = nowMs;
       }
+      return emit();
+    },
+
+    /**
+     * The source answered that the payload on screen is still current. Measurement time is
+     * untouched: an unchanged sample keeps aging, and goes stale if the source stops sampling.
+     * @param {number} [nowMs]
+     */
+    confirmUnchanged(nowMs = currentNowMs) {
+      currentNowMs = nowMs;
+      fromCache = false;
+      lastError = null;
+      retryAtMs = null;
+      loading = false;
       return emit();
     },
 
@@ -939,9 +956,11 @@ export function createKioskController(options = {}) {
      * Records a network/parse failure while preserving last-known measurements or restoring cache.
      * @param {string} message
      * @param {number} [nowMs]
+     * @param {number | null} [nextRetryAtMs] When the source will be asked again, if scheduled.
      */
-    recordFetchFailure(message, nowMs = currentNowMs) {
+    recordFetchFailure(message, nowMs = currentNowMs, nextRetryAtMs = null) {
       currentNowMs = nowMs;
+      retryAtMs = nextRetryAtMs;
       lastError = message || 'Source unreachable';
       loading = false;
       if (!isDemo && cachedAtMs !== null) {
@@ -965,6 +984,7 @@ export function createKioskController(options = {}) {
       isDemo = true;
       fromCache = false;
       lastError = null;
+      retryAtMs = null;
       loading = false;
       return emit();
     },
@@ -986,6 +1006,7 @@ export function createKioskController(options = {}) {
         fromCache = false;
         cachedAtMs = null;
         lastError = null;
+        retryAtMs = null;
         if (endpointUrl) {
           // Never show the previous source's numbers under the new one.
           document = createEmptyKioskDocument();
