@@ -31,16 +31,14 @@ public struct DashboardLayoutCollection: Codable, Equatable, Sendable {
 
     public func encoded() throws -> Data {
         _ = try validated()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(self)
+        let data = try DashboardJSONCoders.sortedEncoder.encode(self)
         guard data.count <= Self.maximumBytes else { throw LayoutCollectionError.tooLarge }
         return data
     }
 
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= maximumBytes else { throw LayoutCollectionError.tooLarge }
-        return try JSONDecoder().decode(Self.self, from: data).validated()
+        return try DashboardJSONCoders.decoder.decode(Self.self, from: data).validated()
     }
 }
 

@@ -121,12 +121,14 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         .init(id: "services", type: "list", binding: .init(source: "demo:services"))
     ])
     public func validated() throws -> Self {
-        try importEvidence?.validated()
+        try validateFields()
         var layoutOnly = self
         layoutOnly.importEvidence = nil
-        let budgetEncoder = JSONEncoder()
-        budgetEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard try budgetEncoder.encode(layoutOnly).count <= Self.maximumBytes else { throw ConfigurationError.tooLarge }
+        guard try DashboardJSONCoders.prettySortedEncoder.encode(layoutOnly).count <= Self.maximumBytes else { throw ConfigurationError.tooLarge }
+        return self
+    }
+    private func validateFields() throws {
+        try importEvidence?.validated()
         guard version == 1, (1...4).contains(columns), !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 120,
               cards.count <= 32, Set(cards.map(\.id)).count == cards.count else { throw ConfigurationError.invalid }
         if let sections {
@@ -158,12 +160,11 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
                       !key.isEmpty && key.count <= 120 && value.count <= 120 && (card.binding.fieldKeys?.contains(key) ?? true)
                   }) ?? true else { throw ConfigurationError.invalid }
         }
-        return self
     }
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= maximumStoredBytes else { throw ConfigurationError.tooLarge }
         do {
-            let candidate = try JSONDecoder().decode(Self.self, from: data)
+            let candidate = try DashboardJSONCoders.decoder.decode(Self.self, from: data)
             guard data.count <= maximumBytes || candidate.importEvidence != nil else { throw ConfigurationError.tooLarge }
             return try candidate.validated()
         }
@@ -171,8 +172,16 @@ public struct DashboardConfiguration: Codable, Equatable, Sendable {
         catch { throw ConfigurationError.invalid }
     }
     public func encoded() throws -> Data {
-        _ = try validated()
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try validateFields()
+        let encoder = DashboardJSONCoders.prettySortedEncoder
+        if importEvidence == nil {
+            let data = try encoder.encode(self)
+            guard data.count <= Self.maximumBytes else { throw ConfigurationError.tooLarge }
+            return data
+        }
+        var layoutOnly = self
+        layoutOnly.importEvidence = nil
+        guard try encoder.encode(layoutOnly).count <= Self.maximumBytes else { throw ConfigurationError.tooLarge }
         let data = try encoder.encode(self)
         if data.count <= Self.maximumStoredBytes { return data }
         // Pretty-print nesting can expand independently valid evidence. Keep the layout and
