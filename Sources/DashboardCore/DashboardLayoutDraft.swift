@@ -49,12 +49,16 @@ public struct DashboardLayoutDraft: Sendable {
         guard (1...4).contains(columns), let selectedCardID else { return false }
         let ids = current.orderedSections.first { $0.cardIDs.contains(selectedCardID) }?.cardIDs ?? []
         guard let selectedIndex = ids.firstIndex(of: selectedCardID) else { return false }
-        let sizes = ids.map { id in current.cards.first { $0.id == id }?.size ?? .medium }
+        let sizeByID = Dictionary(current.cards.map { ($0.id, $0.size ?? .medium) }, uniquingKeysWith: { first, _ in first })
+        let sizes = ids.map { sizeByID[$0] ?? .medium }
         let placements = WidgetGridPlacement.place(sizes: sizes, columns: columns)
         let origin = placements[selectedIndex]
         let ox = Double(origin.column) + Double(origin.span.columns) / 2
         let oy = Double(origin.row) + Double(origin.span.rows) / 2
-        let candidates = placements.indices.filter { $0 != selectedIndex }.compactMap { index -> (Int, Double, Double)? in
+        var bestIndex: Int?
+        var bestLane = Int.max
+        var bestDistanceSq = Double.greatestFiniteMagnitude
+        for index in placements.indices where index != selectedIndex {
             let target = placements[index]
             let x = Double(target.column) + Double(target.span.columns) / 2
             let y = Double(target.row) + Double(target.span.rows) / 2
@@ -62,19 +66,19 @@ public struct DashboardLayoutDraft: Sendable {
             let secondary: Double
             switch direction {
             case .left:
-                guard target.column + target.span.columns <= origin.column else { return nil }
+                guard target.column + target.span.columns <= origin.column else { continue }
                 primary = ox - x; secondary = abs(oy - y)
             case .right:
-                guard target.column >= origin.column + origin.span.columns else { return nil }
+                guard target.column >= origin.column + origin.span.columns else { continue }
                 primary = x - ox; secondary = abs(oy - y)
             case .up:
-                guard target.row + target.span.rows <= origin.row else { return nil }
+                guard target.row + target.span.rows <= origin.row else { continue }
                 primary = oy - y; secondary = abs(ox - x)
             case .down:
-                guard target.row >= origin.row + origin.span.rows else { return nil }
+                guard target.row >= origin.row + origin.span.rows else { continue }
                 primary = y - oy; secondary = abs(ox - x)
             }
-            guard primary > 0 else { return nil }
+            guard primary > 0 else { continue }
             let overlap: Bool
             switch direction {
             case .left, .right:
@@ -83,13 +87,15 @@ public struct DashboardLayoutDraft: Sendable {
                 overlap = max(origin.column, target.column) < min(origin.column + origin.span.columns, target.column + target.span.columns)
             }
             // Prefer the same visual lane, then the nearest center. Stable index breaks ties.
-            return (index, overlap ? 0 : 1, primary * primary + secondary * secondary)
-        }.sorted { a, b in
-            if a.1 != b.1 { return a.1 < b.1 }
-            if a.2 != b.2 { return a.2 < b.2 }
-            return a.0 < b.0
+            let lane = overlap ? 0 : 1
+            let distanceSq = primary * primary + secondary * secondary
+            if lane < bestLane || (lane == bestLane && distanceSq < bestDistanceSq) {
+                bestLane = lane
+                bestDistanceSq = distanceSq
+                bestIndex = index
+            }
         }
-        guard let targetIndex = candidates.first?.0 else { return false }
+        guard let targetIndex = bestIndex else { return false }
         var candidate = current
         if let sectionIndex = candidate.sections?.firstIndex(where: { $0.cardIDs.contains(selectedCardID) }) {
             candidate.sections?[sectionIndex].cardIDs.swapAt(selectedIndex, targetIndex)
@@ -266,9 +272,11 @@ public struct DashboardLayoutDraft: Sendable {
     /// Ownership is part of the same parent editor transaction; no store writes occur here.
     public func ownedLayout(ownership: DashboardLayoutOwnership) throws -> DashboardOwnedLayout {
         var recorded = try ownership.recordingNativeChanges(from: original, to: current)
-        for id in reboundCardIDs {
-            recorded.cardMappings = recorded.cardMappings.filter { $0.value != id }
-            recorded.missingSourceCards[id] = nil
+        if !reboundCardIDs.isEmpty {
+            recorded.cardMappings = recorded.cardMappings.filter { !reboundCardIDs.contains($0.value) }
+            for id in reboundCardIDs {
+                recorded.missingSourceCards[id] = nil
+            }
         }
         for (id, origin) in duplicateOrigins {
             if var missing = ownership.missingSourceCards[origin] {
@@ -325,7 +333,8 @@ public struct DashboardLayoutDraft: Sendable {
         if sections.count == 1 {
             guard destinationSectionID == nil else { return false }
             // Flatten in the user's visible order, rather than the backing card array.
-            candidate.cards = section.cardIDs.compactMap { id in current.cards.first { $0.id == id } }
+            let cardsByID = Dictionary(current.cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            candidate.cards = section.cardIDs.compactMap { cardsByID[$0] }
             candidate.sections = nil
         } else {
             if let destinationSectionID {
