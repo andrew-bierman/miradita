@@ -135,10 +135,12 @@ class ProjectReferenceTests(unittest.TestCase):
         project = (ROOT / "Miradita.xcodeproj/project.pbxproj").read_text()
         directories = ("App", "WatchApp", "VisionApp", "Sources/DashboardCore",
                        "UITests", "MacUITests", "MobileUITests", "WatchUITests")
+        excluded = set(re.findall(r'"([^"*]+\.swift)"', " ".join(
+            re.findall(r"excludes: \[(.*)\]", (ROOT / "project.yml").read_text()))))
         missing = [str(path.relative_to(ROOT))
                    for directory in directories
                    for path in sorted((ROOT / directory).rglob("*.swift"))
-                   if f"/* {path.name} */" not in project]
+                   if path.name not in excluded and f"/* {path.name} */" not in project]
         self.assertEqual(missing, [])
 
 
