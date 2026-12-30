@@ -189,6 +189,7 @@ struct MetricUtilizationBar: View, Equatable {
     let percent: Double?
     var height: CGFloat = 5
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.percent == rhs.percent && lhs.height == rhs.height
@@ -214,6 +215,15 @@ struct MetricUtilizationBar: View, Equatable {
                         .frame(width: max(height, proxy.size.width * clampedFraction))
                 }
             }
+            .overlay {
+                if differentiateWithoutColor {
+                    Capsule()
+                        .strokeBorder(
+                            Color.primary.opacity(colorScheme == .dark ? 0.35 : 0.25),
+                            lineWidth: 0.75
+                        )
+                }
+            }
         }
         .frame(height: height)
         .accessibilityHidden(true)
@@ -227,6 +237,8 @@ struct StatusBadgePill: View, Equatable {
     let tint: Color
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.text == rhs.text && lhs.systemImage == rhs.systemImage && lhs.tint == rhs.tint
@@ -241,12 +253,26 @@ struct StatusBadgePill: View, Equatable {
             }
             Text(text)
                 .font(.caption2.weight(.semibold))
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
         }
         .foregroundStyle(foregroundTint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
 
+        pillSurface(label)
+            .overlay {
+                if reduceTransparency || differentiateWithoutColor {
+                    Capsule()
+                        .strokeBorder(
+                            foregroundTint.opacity(colorScheme == .dark ? 0.45 : 0.35),
+                            lineWidth: 1
+                        )
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func pillSurface<LabelContent: View>(_ label: LabelContent) -> some View {
         #if (os(iOS) || os(macOS)) && compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *), !reduceTransparency {
             label.glassEffect(.regular.tint(tint.opacity(colorScheme == .dark ? 0.28 : 0.16)), in: Capsule())
@@ -344,10 +370,33 @@ struct DashboardReflowLayout: Layout {
         let columns: Int
     }
 
-    private struct Placement {
+    struct Placement {
         let x: CGFloat
         let y: CGFloat
         let width: CGFloat
+    }
+
+    struct CacheKey: Equatable {
+        let width: CGFloat
+        let spacing: CGFloat
+        let minimumCardWidth: CGFloat
+        let fold: DashboardFoldMetrics
+        let direction: LayoutDirection
+        let subviewCount: Int
+    }
+
+    struct Cache {
+        var key: CacheKey?
+        var placements: [Placement] = []
+        var contentHeight: CGFloat = 0
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache()
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.key = nil
     }
 
     private func metrics(for width: CGFloat) -> Metrics {
@@ -397,8 +446,9 @@ struct DashboardReflowLayout: Layout {
 
     private func placements(for subviews: Subviews, width: CGFloat) -> ([Placement], CGFloat) {
         let layout = metrics(for: width)
-        // Column indices track physical left/right so unequal fold sides stay anchored.
-        var columnY: [CGFloat] = [0, 0]
+        // Column heights track physical left/right so unequal fold sides stay anchored.
+        var leftY: CGFloat = 0
+        var rightY: CGFloat = 0
         var result: [Placement] = []
         result.reserveCapacity(subviews.count)
         for subview in subviews {
@@ -408,36 +458,66 @@ struct DashboardReflowLayout: Layout {
                 let side = direction == .rightToLeft ? 1 - column : column
                 let childWidth = side == 0 ? layout.leftWidth : layout.rightWidth
                 let x = side == 0 ? layout.leftX : layout.rightX
-                let y = columnY[side]
+                let y = side == 0 ? leftY : rightY
                 let height = subview.sizeThatFits(ProposedViewSize(width: childWidth, height: nil)).height
                 result.append(Placement(x: x, y: y, width: childWidth))
-                columnY[side] = y + height + gap
+                if side == 0 {
+                    leftY = y + height + gap
+                } else {
+                    rightY = y + height + gap
+                }
             } else {
-                let y = max(columnY[0], columnY[1])
+                let y = max(leftY, rightY)
                 let childWidth = layout.fullWidth
                 let height = subview.sizeThatFits(ProposedViewSize(width: childWidth, height: nil)).height
                 result.append(Placement(x: layout.fullX, y: y, width: childWidth))
                 let nextY = y + height + gap
-                columnY = [nextY, nextY]
+                leftY = nextY
+                rightY = nextY
             }
         }
-        let contentHeight = max(0, max(columnY[0], columnY[1]) - gap)
+        let contentHeight = max(0, max(leftY, rightY) - gap)
         return (result, contentHeight)
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    private func cachedPlacements(for subviews: Subviews, width: CGFloat, cache: inout Cache) -> ([Placement], CGFloat) {
+        let resolvedWidth = max(0, width)
+        let key = CacheKey(
+            width: resolvedWidth,
+            spacing: gap,
+            minimumCardWidth: minimumCardWidth,
+            fold: fold,
+            direction: direction,
+            subviewCount: subviews.count
+        )
+        if cache.key == key {
+            return (cache.placements, cache.contentHeight)
+        }
+        let (items, height) = placements(for: subviews, width: resolvedWidth)
+        cache.key = key
+        cache.placements = items
+        cache.contentHeight = height
+        return (items, height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let width: CGFloat
         if let proposed = proposal.width {
             width = max(0, proposed)
         } else {
-            width = max(0, subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0)
+            var widest: CGFloat = 0
+            for subview in subviews {
+                let candidate = subview.sizeThatFits(.unspecified).width
+                if candidate > widest { widest = candidate }
+            }
+            width = widest
         }
-        let (_, height) = placements(for: subviews, width: width)
+        let (_, height) = cachedPlacements(for: subviews, width: width, cache: &cache)
         return CGSize(width: width, height: height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (items, _) = placements(for: subviews, width: bounds.width)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let (items, _) = cachedPlacements(for: subviews, width: bounds.width, cache: &cache)
         for (index, item) in items.enumerated() where index < subviews.count {
             subviews[index].place(
                 at: CGPoint(x: bounds.minX + item.x, y: bounds.minY + item.y),

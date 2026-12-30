@@ -41,6 +41,9 @@ struct DashboardHostChart: View {
     let isDemo: Bool
     let stale: Bool
     let now: Date
+    private var rules: DashboardPresentationRules {
+        DashboardPresentationRules(density: density, visualDensity: visualDensity)
+    }
     var body: some View {
         Group {
             if size != nil && !dynamicTypeSize.isAccessibilitySize {
@@ -52,15 +55,19 @@ struct DashboardHostChart: View {
                 content(compact: false)
             }
         }
-        .padding(size == .small ? 16 : DashboardPresentationRules(density: density, visualDensity: visualDensity).cardPadding)
+        .padding(size == .small ? 16 : rules.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dashboardCardSurface()
     }
     private func content(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : DashboardPresentationRules(density: density, visualDensity: visualDensity).contentSpacing) {
-            Text(title).font(compact ? .headline : visualDensity.titleFont.bold()).lineLimit(compact ? 1 : 2)
+        VStack(alignment: .leading, spacing: compact ? 6 : rules.contentSpacing) {
+            Text(title)
+                .font(compact ? .headline : visualDensity.titleFont.bold())
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : (compact ? 1 : 2))
             HStack {
-                Text(hostName).font(.caption).lineLimit(1)
+                Text(hostName)
+                    .font(.caption)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 if isDemo { Text("DEMO DATA").font(.caption2) }
             }.foregroundStyle(.secondary)
             if stale { Label("Last known history", systemImage: "clock").font(.caption).foregroundStyle(.orange) }
@@ -125,6 +132,7 @@ struct DashboardHostChart: View {
 
 struct DashboardHostSummary: View {
     @Environment(\.dashboardVisualDensity) private var visualDensity
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let host: HostSnapshot
     let size: WidgetSize
     let density: DashboardConfiguration.Density
@@ -133,10 +141,15 @@ struct DashboardHostSummary: View {
     let title: String?
     let notice: String?
     @Environment(\.locale) private var locale
+    private var rules: DashboardPresentationRules {
+        DashboardPresentationRules(density: density, visualDensity: visualDensity)
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: size == .small ? 8 : DashboardPresentationRules(density: density, visualDensity: visualDensity).contentSpacing) {
+        VStack(alignment: .leading, spacing: size == .small ? 8 : rules.contentSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title ?? host.name).font(visualDensity.titleFont.bold()).lineLimit(2)
+                Text(title ?? host.name)
+                    .font(visualDensity.titleFont.bold())
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 Spacer(minLength: 4)
                 if size != .small {
                     StatusBadgePill(
@@ -144,9 +157,15 @@ struct DashboardHostSummary: View {
                         systemImage: stale && host.state == .up ? "clock.badge.exclamationmark" : host.state.systemImage,
                         tint: stale || host.state != .up ? .orange : .green
                     )
+                    .equatable()
                 }
             }
-            if title != nil { Text(host.name).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            if title != nil {
+                Text(host.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            }
             if notice != nil { Text("Configuration notice • see details").font(.caption2).foregroundStyle(.secondary) }
             if size == .small || isDemo {
                 HStack {
@@ -161,7 +180,7 @@ struct DashboardHostSummary: View {
             if size == .small {
                 Text(MetricFormatting.percent(host.cpu, locale: locale))
                     .font(visualDensity.valueFont.bold()).fontDesign(.rounded).monospacedDigit()
-                MetricUtilizationBar(percent: host.cpu, height: 4)
+                MetricUtilizationBar(percent: host.cpu, height: 4).equatable()
                 Text("CPU • RAM \(MetricFormatting.percent(host.memory, locale: locale))").font(.caption).foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 12) {
@@ -187,7 +206,7 @@ struct DashboardHostSummary: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(size == .small ? 16 : DashboardPresentationRules(density: density, visualDensity: visualDensity).cardPadding)
+        .padding(size == .small ? 16 : rules.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dashboardCardSurface()
     }
@@ -196,7 +215,7 @@ struct DashboardHostSummary: View {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Text(MetricFormatting.percent(value, locale: locale))
                 .font(.title3.bold()).fontDesign(.rounded).monospacedDigit()
-            MetricUtilizationBar(percent: value, height: 4)
+            MetricUtilizationBar(percent: value, height: 4).equatable()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -210,15 +229,51 @@ struct DashboardSizedGrid: Layout {
     let sizes: [WidgetSize]
     let direction: LayoutDirection
     var rowUnit: CGFloat? = nil
-    private var rowHeight: CGFloat { rowUnit ?? unit }
-    private var placements: [WidgetGridPlacement] { WidgetGridPlacement.place(sizes: sizes, columns: columns) }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = placements.map { $0.row + $0.span.rows }.max() ?? 0
-        return CGSize(width: CGFloat(columns) * (unit + spacing) - spacing,
-                      height: max(0, CGFloat(rows) * (rowHeight + spacing) - spacing))
+
+    struct Cache {
+        var isValid = false
+        var sizes: [WidgetSize] = []
+        var columns = 0
+        var placements: [WidgetGridPlacement] = []
+        var rowCount = 0
     }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (index, position) in placements.enumerated() where index < subviews.count {
+
+    private var rowHeight: CGFloat { rowUnit ?? unit }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache()
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.isValid = false
+    }
+
+    private func ensurePlacements(in cache: inout Cache) {
+        if cache.isValid && cache.columns == columns && cache.sizes == sizes {
+            return
+        }
+        let placed = WidgetGridPlacement.place(sizes: sizes, columns: columns)
+        var maxRow = 0
+        for position in placed {
+            let endRow = position.row + position.span.rows
+            if endRow > maxRow { maxRow = endRow }
+        }
+        cache.sizes = sizes
+        cache.columns = columns
+        cache.placements = placed
+        cache.rowCount = maxRow
+        cache.isValid = true
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        ensurePlacements(in: &cache)
+        return CGSize(width: CGFloat(columns) * (unit + spacing) - spacing,
+                      height: max(0, CGFloat(cache.rowCount) * (rowHeight + spacing) - spacing))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        ensurePlacements(in: &cache)
+        for (index, position) in cache.placements.enumerated() where index < subviews.count {
             let column = direction == .rightToLeft ? columns - position.column - position.span.columns : position.column
             subviews[index].place(at: CGPoint(x: bounds.minX + CGFloat(column) * (unit + spacing), y: bounds.minY + CGFloat(position.row) * (rowHeight + spacing)), anchor: .topLeading,
                 proposal: ProposedViewSize(width: CGFloat(position.span.columns) * (unit + spacing) - spacing,

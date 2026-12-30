@@ -27,12 +27,26 @@ struct ObservedTimeSeries {
     init(source: OperationalSource) { self.source = source }
     mutating func markInterrupted() { interrupted.formUnion(source.fields.map(\.key)) }
     mutating func ingest(_ snapshot: WidgetSnapshot, now: Date) -> WidgetSnapshot {
-        let samples: [TimeSeriesItem]
-        if case .timeSeries(let values) = snapshot.value { samples = values } else { samples = [] }
         let usable = snapshot.issue == nil && !snapshot.isStale(at: now)
+        var latestByID: [String: TimeSeriesPoint] = [:]
+        if usable, case .timeSeries(let samples) = snapshot.value, !samples.isEmpty {
+            latestByID.reserveCapacity(samples.count)
+            for item in samples where latestByID[item.id] == nil {
+                if let last = item.points.last {
+                    latestByID[item.id] = last
+                }
+            }
+        }
         let values = source.fields.map { field -> TimeSeriesItem in
-            var points = (history[field.key] ?? []).filter { now.timeIntervalSince($0.date) <= 1800 }
-            let candidate = samples.first { $0.id == field.key }?.points.last
+            var points = history[field.key] ?? []
+            if let first = points.first, now.timeIntervalSince(first.date) > 1800 {
+                if let firstValid = points.firstIndex(where: { now.timeIntervalSince($0.date) <= 1800 }) {
+                    points.removeFirst(firstValid)
+                } else {
+                    points.removeAll(keepingCapacity: true)
+                }
+            }
+            let candidate = latestByID[field.key]
             if usable, let candidate, candidate.value.isFinite,
                candidate.date.timeIntervalSince1970.isFinite,
                now.timeIntervalSince(candidate.date) >= -60,
@@ -46,7 +60,9 @@ struct ObservedTimeSeries {
                     interrupted.remove(field.key)
                 }
             } else { interrupted.insert(field.key) }
-            points = Array(points.suffix(60))
+            if points.count > 60 {
+                points.removeFirst(points.count - 60)
+            }
             history[field.key] = points
             return .init(id: field.key, title: field.label, unit: field.unit, points: points)
         }

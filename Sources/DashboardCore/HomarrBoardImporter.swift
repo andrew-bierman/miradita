@@ -6,29 +6,58 @@ public enum HomarrBoardImporter {
         guard data.count <= DashboardConfiguration.maximumBytes else { throw ConfigurationError.tooLarge }
         do {
             let board = try JSONDecoder().decode(Board.self, from: data)
-            guard board.version == nil, board.items.count <= 32,
-                  Set(board.items.map(\.id)).count == board.items.count,
-                  Set(board.layouts.map(\.id)).count == board.layouts.count,
-                  let base = board.layouts.first(where: { $0.role == "base" }),
-                  (1...64).contains(base.columnCount) else { throw ConfigurationError.invalid }
-            let layoutIDs = Set(board.layouts.map(\.id))
-            for item in board.items {
-                guard item.layouts.allSatisfy({ layoutIDs.contains($0.layoutId) && $0.xOffset >= 0 && $0.yOffset >= 0 }),
-                      item.layouts.contains(where: { $0.layoutId == base.id }) else { throw ConfigurationError.invalid }
+            guard board.version == nil, board.items.count <= 32 else { throw ConfigurationError.invalid }
+            var layoutIDs = Set<String>(minimumCapacity: board.layouts.count)
+            var baseLayout: Layout?
+            for layout in board.layouts {
+                guard layoutIDs.insert(layout.id).inserted else { throw ConfigurationError.invalid }
+                if baseLayout == nil && layout.role == "base" {
+                    baseLayout = layout
+                }
             }
-            func position(_ item: Item) -> (String, Int, Int, String) {
-                let layout = item.layouts.first { $0.layoutId == base.id }!
-                return (layout.sectionId, layout.yOffset, layout.xOffset, item.id)
+            guard let base = baseLayout, (1...64).contains(base.columnCount) else { throw ConfigurationError.invalid }
+
+            var seenItemIDs = Set<String>(minimumCapacity: board.items.count)
+            var positionedItems: [(item: Item, sectionId: String, yOffset: Int, xOffset: Int)] = []
+            positionedItems.reserveCapacity(board.items.count)
+            for item in board.items {
+                guard seenItemIDs.insert(item.id).inserted else { throw ConfigurationError.invalid }
+                var basePlacement: Placement?
+                for placement in item.layouts {
+                    guard layoutIDs.contains(placement.layoutId), placement.xOffset >= 0, placement.yOffset >= 0 else {
+                        throw ConfigurationError.invalid
+                    }
+                    if basePlacement == nil && placement.layoutId == base.id {
+                        basePlacement = placement
+                    }
+                }
+                guard let basePlacement else { throw ConfigurationError.invalid }
+                positionedItems.append((item, basePlacement.sectionId, basePlacement.yOffset, basePlacement.xOffset))
+            }
+            if positionedItems.count > 1 {
+                positionedItems.sort { left, right in
+                    if left.sectionId != right.sectionId { return left.sectionId < right.sectionId }
+                    if left.yOffset != right.yOffset { return left.yOffset < right.yOffset }
+                    if left.xOffset != right.xOffset { return left.xOffset < right.xOffset }
+                    return left.item.id < right.item.id
+                }
             }
             var cards: [DashboardConfiguration.Card] = []
-            for item in board.items.sorted(by: { position($0) < position($1) }) {
+            cards.reserveCapacity(positionedItems.count)
+            for entry in positionedItems {
+                let item = entry.item
                 let title = item.advancedOptions?.title
                 if item.kind == "stats", let entries = item.options?.entries {
-                    guard entries.count <= 100, Set(entries.map(\.id)).count == entries.count else { throw ConfigurationError.invalid }
-                    for entry in entries where !entry.hidden {
-                        guard !entry.integrationId.isEmpty, !entry.metric.isEmpty, !entry.id.isEmpty else { throw ConfigurationError.invalid }
-                        cards.append(.init(id: "\(item.id):\(entry.id)", type: "statistics", title: title,
-                                           binding: .init(source: "homarr:\(entry.integrationId)", fieldKeys: [entry.metric], fieldLabels: entry.label.isEmpty ? nil : [entry.metric: entry.label]), compact: entry.compact))
+                    guard entries.count <= 100 else { throw ConfigurationError.invalid }
+                    var seenEntryIDs = Set<String>(minimumCapacity: entries.count)
+                    for statEntry in entries {
+                        guard seenEntryIDs.insert(statEntry.id).inserted else { throw ConfigurationError.invalid }
+                        if statEntry.hidden { continue }
+                        guard !statEntry.integrationId.isEmpty, !statEntry.metric.isEmpty, !statEntry.id.isEmpty else {
+                            throw ConfigurationError.invalid
+                        }
+                        cards.append(.init(id: "\(item.id):\(statEntry.id)", type: "statistics", title: title,
+                                           binding: .init(source: "homarr:\(statEntry.integrationId)", fieldKeys: [statEntry.metric], fieldLabels: statEntry.label.isEmpty ? nil : [statEntry.metric: statEntry.label]), compact: statEntry.compact))
                     }
                 } else {
                     // Unknown kinds and unimplemented provider bindings remain visible; never guess a direct-hub match.
