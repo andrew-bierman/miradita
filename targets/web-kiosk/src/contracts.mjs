@@ -17,6 +17,8 @@
  * - Never trusts unvalidated URLs (rejects javascript:, data:, file:, embedded credentials).
  */
 
+import { isPrometheusResponse, prometheusHosts } from './prometheus.mjs';
+
 export const MAX_CONFIG_BYTES = 262_144;
 export const MAX_SNAPSHOT_BYTES = 524_288;
 export const MAX_EINK_BYTES = 16_384;
@@ -1209,6 +1211,8 @@ function normalizeEinkSnapshot(data, byteLength) {
     hosts,
     hostsTotal,
     canLoadMore,
+    source: 'Compact snapshot',
+    notice: /** @type {string | null} */ (null),
     byteLength,
     withinCompactBudget: byteLength <= EINK_COMPACT_BUDGET_BYTES,
   };
@@ -1295,11 +1299,12 @@ export function einkSnapshotToKioskDocument(eink) {
     partialNotice = `Showing ${eink.hosts.length} of ${eink.hostsTotal} computers.`;
     if (eink.canLoadMore) partialNotice += ` Set perPage=${MAX_RECORD_PAGE_HOSTS} in the endpoint URL to load more.`;
   }
+  const summaryNotice = [eink.notice, partialNotice].filter(Boolean).join(' ') || null;
 
   const binding = { source: 'eink-snapshot' };
   const healthCard = { id: 'eink-health', type: 'health', title: paged ? 'Needs Attention' : 'Host Health', size: 'medium', binding, notice: attentionNotice };
   const summaryCards = [
-    { id: 'eink-summary', type: 'statistics', title: 'Fleet Summary', size: 'small', binding, notice: partialNotice },
+    { id: 'eink-summary', type: 'statistics', title: 'Fleet Summary', size: 'small', binding, notice: summaryNotice },
     { id: 'eink-capacity', type: 'gauges', title: 'Fleet Averages', size: 'small', binding },
   ];
   const hostCardConfigs = hostCards.map((card) => ({
@@ -1329,7 +1334,7 @@ export function einkSnapshotToKioskDocument(eink) {
     sections,
   });
 
-  const sourceLabel = eink.provenance === 'fixture' ? 'Compact snapshot (synthetic)' : 'Compact snapshot';
+  const sourceLabel = eink.provenance === 'fixture' ? `${eink.source} (synthetic)` : eink.source;
   const toSnapshot = (/** @type {string} */ id, /** @type {string} */ title, /** @type {string} */ family, /** @type {any[]} */ items) =>
     parseWidgetSnapshot({
       config: { id, title, family, source: sourceLabel, provenance: eink.provenance, staleAfter: eink.staleAfter },
@@ -1374,6 +1379,7 @@ export function einkSnapshotToKioskDocument(eink) {
  * 2. Compact `/v1/eink-snapshot` or Beszel `RecordPage<SystemRecord>`
  * 3. `WidgetSnapshot[]` or `{ snapshots: [...] }`
  * 4. Standalone `DashboardConfiguration`
+ * 5. Prometheus instant query response
  *
  * @param {unknown} input
  */
@@ -1402,6 +1408,14 @@ export function parseKioskPayload(input) {
   // 2. Compact /v1/eink-snapshot or Beszel systems RecordPage
   if (isPlainObject(data) && (Array.isArray(data.hosts) || Array.isArray(data.systems) || Array.isArray(data.items))) {
     return einkSnapshotToKioskDocument(normalizeEinkSnapshot(data, byteLength));
+  }
+
+  // Prometheus instant query. A fleet like any other from here on, so it pages, ranks what needs
+  // attention and records trends the same way.
+  if (isPrometheusResponse(data)) {
+    const { hosts, sampledAt, notice } = prometheusHosts(data);
+    const fleet = normalizeEinkSnapshot({ title: 'Prometheus Fleet', sampledAt, items: hosts }, byteLength);
+    return einkSnapshotToKioskDocument({ ...fleet, source: 'Prometheus', notice });
   }
 
   // 3. Single WidgetSnapshot object
