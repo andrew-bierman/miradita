@@ -26,6 +26,7 @@ class DisplayBuffer {
   void drawText(int x, int y, const char* text, bool black = true);
 
   std::size_t countBlackPixels() const;
+  std::uint64_t contentHash() const;
   const std::uint8_t* data() const { return buffer_.data(); }
   std::size_t size() const { return buffer_.size(); }
 
@@ -33,11 +34,27 @@ class DisplayBuffer {
   std::array<std::uint8_t, kBufferSize> buffer_{};
 };
 
+enum class HostAlertLevel : std::uint8_t {
+  kHealthy = 0,
+  kWarning = 1,
+  kCritical = 2,
+  kDown = 3
+};
+
+HostAlertLevel classifyHostAlert(const HostMetric& host);
+std::size_t pageCountForSnapshot(const EinkSnapshot& snapshot);
+std::size_t sortHostsByAttention(const EinkSnapshot& snapshot,
+                                 std::array<std::size_t, kMaxHosts>& outIndices);
+bool shouldFlushDisplay(bool hasPreviousHash,
+                        std::uint64_t previousHash,
+                        std::uint64_t currentHash,
+                        std::uint8_t skippedRefreshes);
+
 void formatHostLine(const HostMetric& host, char* out, std::size_t outSize);
 void formatFreshnessBanner(const EinkSnapshot& snapshot, char* out, std::size_t outSize);
 std::uint32_t computeSleepSeconds(const PollConfig& config, bool lastRequestOk, std::uint32_t consecutiveErrors);
 
-void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot);
+void renderSnapshot(DisplayBuffer& canvas, const EinkSnapshot& snapshot, std::size_t pageIndex = 0);
 void renderErrorState(DisplayBuffer& canvas, const char* errorTitle, const char* detail, const EinkSnapshot* cached = nullptr);
 
 }  // namespace miradita::eink
