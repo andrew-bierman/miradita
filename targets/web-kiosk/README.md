@@ -78,7 +78,9 @@ Without query parameters, the kiosk opens in **Demo Mode** so you can verify the
 
 ## Deployment
 
-The kiosk makes plain browser requests, and the reference worker sends no CORS headers. Serve the kiosk and the data **from the same origin**, with a reverse proxy in front of the data source. If the source needs authorization, have the proxy add the `Authorization` header so no credential lives in the page or its URL, and restrict who can reach that proxy.
+For live Beszel hosts, run the [Miradita Gateway](../../services/miradita-gateway/README.md). It serves this kiosk and the data from one origin and keeps the hub password off the display.
+
+To use another source, serve the files yourself. The kiosk makes plain browser requests, and the reference worker sends no CORS headers. Serve the kiosk and the data **from the same origin**, with a reverse proxy in front of the data source. If the source needs authorization, have the proxy add the `Authorization` header so no credential lives in the page or its URL, and restrict who can reach that proxy.
 
 ```nginx
 server {

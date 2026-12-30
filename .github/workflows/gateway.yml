@@ -1,0 +1,47 @@
+name: Gateway
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/miradita-gateway/**'
+      # The gateway serves the kiosk and must satisfy both display parsers.
+      - 'targets/web-kiosk/**'
+      - 'targets/esp32-eink/src/**'
+      - '.github/workflows/gateway.yml'
+  pull_request:
+    paths:
+      - 'services/miradita-gateway/**'
+      # The gateway serves the kiosk and must satisfy both display parsers.
+      - 'targets/web-kiosk/**'
+      - 'targets/esp32-eink/src/**'
+      - '.github/workflows/gateway.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Gateway, kiosk and firmware contracts
+        run: node --test --test-concurrency=2 services/miradita-gateway/test/*.test.mjs
+      - name: Container starts and serves the kiosk
+        run: |
+          docker build -f services/miradita-gateway/Dockerfile -t miradita-gateway .
+          docker run -d --name gateway -p 8788:8788 \
+            -e MIRADITA_BESZEL_URL=http://hub.invalid -e MIRADITA_BESZEL_EMAIL=viewer@example.invalid \
+            -e MIRADITA_BESZEL_PASSWORD=synthetic -e MIRADITA_GATEWAY_PUBLIC_READ=true miradita-gateway
+          curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://localhost:8788/healthz
+          curl -fsSL http://localhost:8788/ | grep -q 'Miradita Wall Kiosk'
+          docker logs gateway

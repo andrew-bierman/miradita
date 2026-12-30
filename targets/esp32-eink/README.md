@@ -22,7 +22,7 @@ c++ -std=c++17 -Wall -Wextra -Werror -I targets/esp32-eink/src \
 
 ## Data source
 
-The only server that implements `/v1/eink-snapshot` today is the synthetic `services/miradita-worker`, so the panel shows demo data marked `[SYNTH]`. No live host data is served yet.
+For live hosts, run the [Miradita Gateway](../../services/miradita-gateway/README.md) next to your Beszel hub and use its `/v1/eink-snapshot`. The synthetic `services/miradita-worker` serves the same endpoint with demo data marked `[SYNTH]`.
 
 ## Flashing ESP32 Hardware
 
@@ -35,4 +35,4 @@ pio run -d targets/esp32-eink -e esp32dev -t upload
 
 - `https` needs the server's root CA as `MIRADITA_CA_CERT` (a PEM string). `-DMIRADITA_TLS_INSECURE` skips verification and exposes the credential to interception.
 - `http` sends the credential in clear text.
-- Use `Basic` authorization. Bearer session tokens expire after 24 hours and the client does not refresh them.
+- With the gateway, use `Bearer` and its access token, which does not expire. With the synthetic worker, use `Basic`: its bearer tokens expire after 24 hours and the client does not refresh them.
