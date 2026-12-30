@@ -57,12 +57,26 @@ public struct BoardImportReport: Sendable {
             guard let number = (try? JSONSerialization.jsonObject(with: Data(token.utf8), options: [.fragmentsAllowed])) as? NSNumber else { return nil }
             return number.stringValue
         }
+        struct HomepageBindingKey: Hashable {
+            let group: String
+            let service: String
+            let index: String
+        }
+        var sourcesByBinding: [HomepageBindingKey: OperationalSource] = Dictionary(minimumCapacity: deployment.sources.count)
+        for source in deployment.sources {
+            guard let binding = source.homepage else { continue }
+            let key = HomepageBindingKey(group: binding.group, service: binding.service, index: String(binding.index))
+            if sourcesByBinding[key] == nil {
+                sourcesByBinding[key] = source
+            }
+        }
         func visit(_ groups: SourceValue, _ path: [SourceFieldPath.Component], ancestorNames: [String] = []) {
             guard case .array(let groups) = groups else { return }
             for (groupIndex, group) in groups.enumerated() {
                 let groupPath = path + [.index(groupIndex)]
                 let groupFields = object(group)
-                let names = ancestorNames + [string(groupFields, "name") ?? ""]
+                let groupName = string(groupFields, "name")
+                let names = ancestorNames + [groupName ?? ""]
                 let indices = groupPath.compactMap { component -> Int? in
                     if case .index(let index) = component { return index }; return nil
                 }
@@ -76,6 +90,7 @@ public struct BoardImportReport: Sendable {
                     for (serviceIndex, service) in services.enumerated() {
                         let servicePath = groupPath + [.key("services"), .index(serviceIndex)]
                         let serviceFields = object(service)
+                        let serviceName = string(serviceFields, "name")
                         for field in serviceFields where field.name != "widgets" {
                             record(servicePath + [.key(field.name)], field.name == "name" ? .applied : .retainedForInspection,
                                    field.name == "name" ? "Used for card title and explicit source binding." : "Service metadata is inspectable but not applied; links do not infer a data source.")
@@ -88,11 +103,12 @@ public struct BoardImportReport: Sendable {
                             let widgetPath = servicePath + [.key("widgets"), .index(widgetPosition)]
                             let fields = object(widget)
                             let widgetType = string(fields, "type")
-                            let source = deployment.sources.first { source in
-                                guard let binding = source.homepage,
-                                      binding.group == string(groupFields, "name"),
-                                      binding.service == string(serviceFields, "name") else { return false }
-                                return String(binding.index) == legacyIndex(value(fields, "index"))
+                            let widgetIndex = legacyIndex(value(fields, "index"))
+                            let source: OperationalSource?
+                            if let groupName, let serviceName, let widgetIndex {
+                                source = sourcesByBinding[.init(group: groupName, service: serviceName, index: widgetIndex)]
+                            } else {
+                                source = nil
                             }
                             let supportedType = widgetType == "customapi" || widgetType == "beszel"
                             record(widgetPath, supportedType && source != nil ? .retainedForInspection : .unsupported,
@@ -100,7 +116,7 @@ public struct BoardImportReport: Sendable {
                                    ? "Original widget array position; declared index is a separate binding field. See candidate card notes for provider acceptance."
                                    : "Unsupported widget type, malformed widget or absent explicit source binding; an explanatory card is produced.")
                             for field in fields where field.name != "mappings" {
-                                let bindingKey = ["type", "index", "service_name", "service_group"].contains(field.name)
+                                let bindingKey = field.name == "type" || field.name == "index" || field.name == "service_name" || field.name == "service_group"
                                 record(widgetPath + [.key(field.name)], bindingKey ? .translated : .retainedForInspection,
                                        bindingKey ? "Consulted for explicit provider/source binding; not a native presentation field." : "Original widget metadata is retained for inspection; application is provider-specific and described by candidate notes.")
                             }
@@ -113,20 +129,26 @@ public struct BoardImportReport: Sendable {
                                 record(mappingsPath, .unsupported, "Mappings are not an array; custom-API candidates select no fields.")
                                 continue
                             }
+                            let canBindCustomAPI = widgetType == "customapi"
+                                && source != nil
+                                && source?.homepageBeszel == nil
+                                && string(fields, "service_name") == serviceName
+                                && string(fields, "service_group") == groupName
+                            let allowedFieldKeys: Set<String> = canBindCustomAPI
+                                ? Set(source!.fields.map(\.key))
+                                : []
                             for (mappingIndex, mapping) in mappings.enumerated() {
                                 let mappingPath = mappingsPath + [.index(mappingIndex)]
                                 let mappingFields = object(mapping)
                                 let key = string(mappingFields, "field")
                                 let outcome: Outcome
                                 let reason: String
-                                if widgetType != "customapi" || source == nil || source?.homepageBeszel != nil
-                                    || string(fields, "service_name") != string(serviceFields, "name")
-                                    || string(fields, "service_group") != string(groupFields, "name") {
+                                if !canBindCustomAPI {
                                     outcome = .unsupported; reason = "No accepted custom-API field binding; inspect the candidate's provider/binding notice."
-                                } else if let key, source!.fields.contains(where: { $0.key == key }) {
+                                } else if let key, allowedFieldKeys.contains(key) {
                                     outcome = .applied; reason = "Selected configured source field, preserving mapping order; string label overrides its card label. Other mapping properties are not applied."
                                 } else if let key, let freshness = source?.freshness,
-                                          [freshness.stateKey, freshness.ageKey, freshness.timestampKey].compactMap({ $0 }).contains(key) {
+                                          key == freshness.stateKey || key == freshness.ageKey || key == freshness.timestampKey {
                                     outcome = .translated; reason = "Translated into freshness status/sample time, not a displayed scalar field."
                                 } else {
                                     outcome = .unsupported; reason = "Missing/non-string field or no matching configured field. Original mapping remains inspectable; no value was substituted."
@@ -136,8 +158,9 @@ public struct BoardImportReport: Sendable {
                                     if field.name == "label", string(mappingFields, "label") == nil {
                                         record(mappingPath + [.key(field.name)], .unsupported, "Only a string label is applied. This original value is inspectable but not used as a card label.")
                                     } else {
-                                        record(mappingPath + [.key(field.name)], ["field", "label"].contains(field.name) ? outcome : .retainedForInspection,
-                                               ["field", "label"].contains(field.name) ? reason : "Unknown mapping property retained for inspection, not applied to native formatting.")
+                                        let isMappingKey = field.name == "field" || field.name == "label"
+                                        record(mappingPath + [.key(field.name)], isMappingKey ? outcome : .retainedForInspection,
+                                               isMappingKey ? reason : "Unknown mapping property retained for inspection, not applied to native formatting.")
                                     }
                                 }
                             }
@@ -153,6 +176,29 @@ public struct BoardImportReport: Sendable {
 }
 
 extension SourceDocument {
+    private static let redactedBoardTransportKeys: Set<String> = [
+        "headers", "header", "auth", "authentication", "environment", "env", "href", "endpoint", "sitemonitor"
+    ]
+
+    /// Matches `(^|\s)//[^\s]+` without compiling an NSRegularExpression per string.
+    private static func containsProtocolRelativeURL(_ text: String) -> Bool {
+        var idx = text.startIndex
+        let end = text.endIndex
+        while idx < end {
+            let next = text.index(after: idx)
+            if text[idx] == "/", next < end, text[next] == "/" {
+                let afterSlashes = text.index(after: next)
+                if afterSlashes < end, !text[afterSlashes].isWhitespace {
+                    if idx == text.startIndex || text[text.index(before: idx)].isWhitespace {
+                        return true
+                    }
+                }
+            }
+            idx = next
+        }
+        return false
+    }
+
     /// Import configuration is more sensitive than measurement payloads; hide entire transport containers.
     func redactedForBoardInspection() -> SourceDocument {
         func redact(_ value: SourceValue) -> SourceValue {
@@ -161,15 +207,14 @@ extension SourceDocument {
                 return .object(fields.map { field in
                     let key = field.name.lowercased().filter { $0.isLetter || $0.isNumber }
                     let hidden = Self.isCredentialKey(field.name)
-                        || ["headers", "header", "auth", "authentication", "environment", "env"].contains(key)
-                        || key.contains("url") || key == "href" || key == "endpoint" || key == "sitemonitor"
+                        || Self.redactedBoardTransportKeys.contains(key)
+                        || key.contains("url")
                     return SourceField(name: field.name, value: hidden ? .redacted : redact(field.value))
                 })
             case .array(let values): return .array(values.map(redact))
             case .string(let text):
                 // Also catches embedded URLs under unfamiliar keys and in arrays.
-                let hasURL = text.contains("://") || (text.contains("//") &&
-                    text.range(of: #"(^|\s)//[^\s]+"#, options: .regularExpression) != nil)
+                let hasURL = text.contains("://") || (text.contains("//") && Self.containsProtocolRelativeURL(text))
                 return hasURL ? .redacted : value
             default: return value
             }
