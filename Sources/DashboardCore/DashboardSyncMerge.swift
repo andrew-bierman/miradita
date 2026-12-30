@@ -236,7 +236,12 @@ struct DashboardSyncMerge: Equatable, Sendable {
 
     /// Puts shared content on a device without disturbing its presentation or credential references.
     static func adopting(layouts: [NamedDashboardLayout], over local: [NamedDashboardLayout]) -> [NamedDashboardLayout] {
-        let localByID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard !local.isEmpty else { return layouts }
+        var localByID: [String: NamedDashboardLayout] = [:]
+        localByID.reserveCapacity(local.count)
+        for layout in local where localByID[layout.id] == nil {
+            localByID[layout.id] = layout
+        }
         return layouts.map { layout in
             localByID[layout.id].map { layout.keepingPresentation(of: $0) } ?? layout
         }
@@ -244,7 +249,12 @@ struct DashboardSyncMerge: Equatable, Sendable {
 
     static func adopting(deployment: DeploymentConfiguration, over local: DeploymentConfiguration) -> DeploymentConfiguration {
         var result = board(of: deployment, keepingAuthorizationOf: local)
-        let localByID = Dictionary(local.sources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard !local.sources.isEmpty else { return result }
+        var localByID: [String: OperationalSource] = [:]
+        localByID.reserveCapacity(local.sources.count)
+        for source in local.sources where localByID[source.id] == nil {
+            localByID[source.id] = source
+        }
         result.sources = deployment.sources.map { source in
             localByID[source.id].map { source.keepingAuthorization(of: $0) } ?? source
         }
@@ -269,18 +279,22 @@ struct DashboardSyncMerge: Equatable, Sendable {
     /// With no shared ancestor, avoid duplicating boards that are identical or were never customized.
     private static func prepareFirstMerge(local: inout [NamedDashboardLayout], remote: inout [NamedDashboardLayout],
                                           renamed: inout [String: String]) throws {
-        var unmatched: [String: String] = [:]
         let localIDs = Set(local.map(\.id))
-        for layout in remote where !localIDs.contains(layout.id) { unmatched[try layout.syncFingerprint()] = layout.id }
         let remoteIDs = Set(remote.map(\.id))
-        for index in local.indices where !remoteIDs.contains(local[index].id) {
-            guard let match = unmatched.removeValue(forKey: try local[index].syncFingerprint()) else { continue }
-            let layout = local[index]
-            renamed[layout.id] = match
-            local[index] = NamedDashboardLayout(id: match, name: layout.name, configuration: layout.configuration,
-                                                ownership: layout.ownership)
+        var unmatched: [String: String] = [:]
+        for layout in remote where !localIDs.contains(layout.id) { unmatched[try layout.syncFingerprint()] = layout.id }
+        var hasSharedID = !localIDs.isDisjoint(with: remoteIDs)
+        if !unmatched.isEmpty {
+            for index in local.indices where !remoteIDs.contains(local[index].id) {
+                guard let match = unmatched.removeValue(forKey: try local[index].syncFingerprint()) else { continue }
+                let layout = local[index]
+                renamed[layout.id] = match
+                local[index] = NamedDashboardLayout(id: match, name: layout.name, configuration: layout.configuration,
+                                                    ownership: layout.ownership)
+                hasSharedID = true
+            }
         }
-        guard Set(local.map(\.id)).isDisjoint(with: remoteIDs) else { return }
+        guard !hasSharedID else { return }
         if local.count == 1, local[0].isUntouchedDefault { local = [] }
         else if remote.count == 1, remote[0].isUntouchedDefault { remote = [] }
     }
@@ -297,8 +311,14 @@ struct DashboardSyncMerge: Equatable, Sendable {
 
     private static func order(local: [String], remote: [String], base: [String]) -> [String] {
         let localLeads = local != base && remote == base
-        var seen = Set<String>()
-        return ((localLeads ? local : remote) + (localLeads ? remote : local)).filter { seen.insert($0).inserted }
+        let primary = localLeads ? local : remote
+        let secondary = localLeads ? remote : local
+        var seen = Set<String>(minimumCapacity: primary.count + secondary.count)
+        var result: [String] = []
+        result.reserveCapacity(primary.count + secondary.count)
+        for id in primary where seen.insert(id).inserted { result.append(id) }
+        for id in secondary where seen.insert(id).inserted { result.append(id) }
+        return result
     }
 
     private static func nameKey(_ name: String) -> String {
