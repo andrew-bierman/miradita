@@ -718,6 +718,7 @@ export function resolveNavigationAction(state, event) {
  * @param {{
  *   settings?: Record<string, unknown>,
  *   cache?: KioskCacheStore | null,
+ *   history?: import('./host-history.mjs').HostHistoryRecorder | null,
  *   nowMs?: number,
  *   isOnline?: boolean,
  *   endpointUrl?: string,
@@ -727,6 +728,7 @@ export function resolveNavigationAction(state, event) {
 export function createKioskController(options = {}) {
   const initialNow = options.nowMs ?? Date.now();
   const cache = options.cache ?? null;
+  const history = options.history ?? null;
   let settings = normalizeKioskSettings(options.settings ?? {});
   let endpointUrl = options.endpointUrl ?? '';
   // Demo data only when no source is configured.
@@ -909,6 +911,9 @@ export function createKioskController(options = {}) {
       retryAtMs = null;
       loading = false;
       if (meta.sourceUrl) endpointUrl = meta.sourceUrl;
+      if (!isDemo) {
+        history?.record(parsed, { source: endpointUrl, nowMs, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+      }
       if (cache && !isDemo) {
         const saved = cache.saveSnapshot({ rawPayload, sourceUrl: endpointUrl, cachedAtMs: nowMs });
         if (saved.ok) cachedAtMs = nowMs;
@@ -949,7 +954,17 @@ export function createKioskController(options = {}) {
       fromCache = true;
       cachedAtMs = loaded.cachedAtMs;
       if (loaded.sourceUrl && !endpointUrl) endpointUrl = loaded.sourceUrl;
+      history?.attach(document, { source: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
       return { restored: true, state: emit() };
+    },
+
+    /** Forgets recorded host trends, including those on screen. */
+    clearHistory() {
+      history?.clear();
+      // A new document identity makes the renderer rebuild its cards.
+      document = { ...document };
+      history?.attach(document, { source: endpointUrl, pollIntervalMs: settings.pollIntervalSeconds * 1000 });
+      return emit();
     },
 
     /**

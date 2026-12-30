@@ -65,3 +65,34 @@ test('switching to demo mode drops the request in flight', async (t) => {
   assert.doesNotMatch(dom.$('dashboard-grid').textContent, /late-host/);
   assert.equal(dom.$('btn-refresh').disabled, false);
 });
+
+test('a source without history gains a CPU trend, and memory when the card is expanded', async (t) => {
+  let minutesAgo = 3;
+  const dom = installFakeDom(t, {
+    search: `?endpoint=${URL_A}`,
+    fetchImpl: async () => new Response(payload('node-1', Date.now() - minutesAgo-- * 60_000)),
+  });
+  const app = bootWebKiosk();
+  t.after(() => app.sync.reset());
+  await settle();
+  const grid = dom.$('dashboard-grid');
+  assert.equal(grid.byClass('host-trend').length, 0);
+  await app.sync.refresh();
+  await app.sync.refresh();
+  assert.equal(grid.byClass('sparkline-line').length, 1);
+  assert.match(grid.textContent, /CPU over 2m Min 20% Avg 20% Peak 20%/);
+
+  grid.children[0].fire('click');
+  assert.match(grid.textContent, /Memory over 2m Min 40%/);
+
+  dom.$('btn-clear-cache').fire('click');
+  assert.equal(grid.byClass('host-trend').length, 0);
+  assert.equal([...dom.stored.keys()].some((key) => key.includes('history')), false);
+});
+
+test('demo mode still shows its supplied history', (t) => {
+  const dom = installFakeDom(t, { fetchImpl: () => assert.fail('no request expected') });
+  const app = bootWebKiosk();
+  t.after(() => app.sync.reset());
+  assert.equal(dom.$('dashboard-grid').byClass('host-trend').length, 2);
+});

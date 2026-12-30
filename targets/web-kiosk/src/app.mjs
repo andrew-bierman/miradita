@@ -21,9 +21,11 @@ import {
   formatCompactAge,
   normalizeKioskSettings,
 } from './kiosk-engine.mjs';
+import { HostHistoryRecorder, hostTrend, trendPoints } from './host-history.mjs';
 import { createSyncEngine } from './sync-engine.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const TREND_MIN_SPAN_PERCENT = 10;
 
 /**
  * Formats bytes/sec throughput cleanly for a 10-foot display.
@@ -153,7 +155,8 @@ export function parseQueryOptions(search) {
  * Respects segment breaks (matching Miradita's MetricSeries.swift — never draws across missing gaps).
  *
  * @param {Array<{ dateMs: number, value: number, segment?: number }>} points
- * @param {{ width?: number, height?: number, pad?: number }} [dims]
+ * @param {{ width?: number, height?: number, pad?: number, minSpan?: number }} [dims]
+ *   `minSpan` is the smallest value range the height may represent, so noise is not drawn as a spike.
  */
 export function buildSparklineSegments(points, dims = {}) {
   const width = dims.width ?? 240;
@@ -174,7 +177,9 @@ export function buildSparklineSegments(points, dims = {}) {
   const minTime = ordered[0].dateMs;
   const maxTime = ordered[ordered.length - 1].dateMs;
   const timeSpan = Math.max(1, maxTime - minTime);
-  const valueSpan = max - min === 0 ? 1 : max - min;
+  const valueSpan = Math.max(max - min, dims.minSpan ?? 0) || 1;
+  // Center the data in a widened range without inventing room below zero.
+  const floor = min >= 0 ? Math.max(0, (min + max - valueSpan) / 2) : (min + max - valueSpan) / 2;
   const innerW = Math.max(1, width - pad * 2);
   const innerH = Math.max(1, height - pad * 2);
 
@@ -185,7 +190,7 @@ export function buildSparklineSegments(points, dims = {}) {
     const x = ordered.length === 1
       ? width / 2
       : pad + ((pt.dateMs - minTime) / timeSpan) * innerW;
-    const normalizedY = max === min ? 0.5 : (pt.value - min) / valueSpan;
+    const normalizedY = max === min && !dims.minSpan ? 0.5 : (pt.value - floor) / valueSpan;
     const y = pad + (1 - normalizedY) * innerH;
     const list = groups.get(seg) ?? [];
     list.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
@@ -258,12 +263,12 @@ function svgEl(tag, attrs = {}, children = []) {
 /**
  * Renders an inline SVG sparkline with segmented paths (never bridges gaps).
  * @param {Array<{ dateMs: number, value: number, segment?: number }>} points
- * @param {{ compact?: boolean, ariaLabel?: string }} [options]
+ * @param {{ compact?: boolean, ariaLabel?: string, minSpan?: number }} [options]
  */
 function renderSparklineSvg(points, options = {}) {
   const width = 240;
   const height = options.compact ? 40 : 68;
-  const geom = buildSparklineSegments(points, { width, height, pad: options.compact ? 4 : 6 });
+  const geom = buildSparklineSegments(points, { width, height, pad: options.compact ? 4 : 6, minSpan: options.minSpan });
 
   const svg = svgEl('svg', {
     class: options.compact ? 'sparkline-svg sparkline-svg--compact' : 'sparkline-svg',
@@ -357,11 +362,39 @@ function renderMeter(label, value, unit, fractionOverride = null) {
 }
 
 /**
+ * Renders one host metric over time with its range, or null when there is no line to draw.
+ * @param {string} name
+ * @param {import('./host-history.mjs').HostTrend} trend
+ * @param {'cpu' | 'memory'} metric
+ * @param {string} label
+ */
+function renderHostTrend(name, trend, metric, label) {
+  const points = trendPoints(trend, metric);
+  if (points.length < 2) return null;
+  const { svg, geom } = renderSparklineSvg(points, {
+    compact: true,
+    ariaLabel: `${name} ${label} history`,
+    minSpan: TREND_MIN_SPAN_PERCENT,
+  });
+  const seconds = (points[points.length - 1].dateMs - points[0].dateMs) / 1000;
+  return el('div', { className: 'host-trend' }, [
+    el('div', { className: 'series-summary' }, [
+      el('span', { textContent: `${label} over ${formatUptime(seconds)}` }),
+      el('span', { textContent: `Min ${formatMetricValue(geom.min)}` }),
+      el('span', { textContent: `Avg ${formatMetricValue(geom.avg)}` }),
+      el('span', { textContent: `Peak ${formatMetricValue(geom.max)}` }),
+    ]),
+    svg,
+  ]);
+}
+
+/**
  * Renders the body of one WidgetSnapshot according to its family.
  * @param {any} card
  * @param {any} snapshot
+ * @param {boolean} [expanded]
  */
-function renderWidgetBody(card, snapshot) {
+function renderWidgetBody(card, snapshot, expanded = false) {
   const body = el('div', { className: 'card-body' });
 
   if (!snapshot) {
@@ -417,17 +450,10 @@ function renderWidgetBody(card, snapshot) {
         children.push(el('div', { className: 'host-meta-row' }, metaParts.map((text) => el('span', { textContent: text }))));
       }
 
-      if (Array.isArray(host.history) && host.history.length >= 2) {
-        const cpuPoints = host.history
-          .filter((p) => p.cpu !== null)
-          .map((p) => ({ dateMs: p.dateMs, value: p.cpu, segment: 0 }));
-        if (cpuPoints.length >= 2) {
-          const { svg } = renderSparklineSvg(cpuPoints, {
-            compact: true,
-            ariaLabel: `${host.name} CPU history`,
-          });
-          children.push(svg);
-        }
+      const trend = hostTrend(host);
+      if (trend) {
+        children.push(renderHostTrend(host.name, trend, 'cpu', 'CPU'));
+        if (expanded) children.push(renderHostTrend(host.name, trend, 'memory', 'Memory'));
       }
 
       list.append(el('div', { className: 'host-item' }, children));
@@ -683,6 +709,7 @@ export function bootWebKiosk() {
   const controller = createKioskController({
     settings: initialSettings,
     cache,
+    history: new HostHistoryRecorder(storage),
     nowMs: Date.now(),
     isOnline: navigator.onLine !== false,
     endpointUrl: initialEndpoint,
@@ -867,7 +894,7 @@ export function bootWebKiosk() {
             el('div', { className: 'card-badges' }, badges),
           ]),
           card.notice ? el('p', { className: 'card-notice', textContent: card.notice }) : null,
-          renderWidgetBody(card, snapshot),
+          renderWidgetBody(card, snapshot, isExpanded),
           el('div', { className: 'card-footer' }, [
             el('span', { textContent: ageText }),
             el('span', { textContent: isExpanded ? 'Press Esc to collapse' : card.type }),
@@ -995,8 +1022,9 @@ export function bootWebKiosk() {
 
   btnClearCache.addEventListener('click', () => {
     cache.clearSnapshot();
+    controller.clearHistory();
     settingsErrorEl.hidden = false;
-    settingsErrorEl.textContent = 'Offline snapshot cache cleared.';
+    settingsErrorEl.textContent = 'Offline snapshot and recorded trends cleared.';
   });
 
   settingsForm.addEventListener('submit', (event) => {

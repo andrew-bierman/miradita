@@ -788,6 +788,7 @@ export function computeGaugeFraction(value, minimum, maximum) {
 
 /**
  * Normalizes a host snapshot item (from WidgetValue.metrics, Beszel RecordPage, or e-ink payload).
+ * Also accepts its own output, because compact snapshots are normalized again as widgets.
  * @param {unknown} raw
  * @param {number} index
  */
@@ -823,13 +824,13 @@ function normalizeHostItem(raw, index) {
     ? rawLa.slice(0, 3).map(finiteNumber).filter((n) => n !== null)
     : null;
 
-  const sampledAtMs = parseTimestampMs(raw.sampledAt ?? raw.updated ?? raw.ts ?? raw.timestamp);
+  const sampledAtMs = parseTimestampMs(raw.sampledAt ?? raw.sampledAtMs ?? raw.updated ?? raw.ts ?? raw.timestamp);
 
   const rawHistory = Array.isArray(raw.history) ? raw.history.slice(-MAX_HISTORY_POINTS) : [];
   const history = rawHistory
     .filter(isPlainObject)
     .map((point) => ({
-      dateMs: parseTimestampMs(point.date ?? point.ts ?? point.created),
+      dateMs: parseTimestampMs(point.date ?? point.dateMs ?? point.ts ?? point.created),
       cpu: finiteNumber(point.cpu),
       memory: finiteNumber(point.memory ?? point.mp),
     }))

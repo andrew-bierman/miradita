@@ -22,6 +22,11 @@ Zero-dependency HTML5, CSS, and native ES Module wall-display target for Miradit
   - Honors `Retry-After` (up to one hour). `401`/`403` go straight to the slowest retry rate
   - Sends `If-None-Match` when the source provides an `ETag`; a `304` keeps the current payload and its sample time. Across origins this needs CORS to expose `ETag` and allow `If-None-Match`
   - Stops polling while the page is hidden, and catches up when it is shown or the network returns
+- **Host trends** (`src/host-history.mjs`):
+  - `/v1/eink-snapshot` and system records carry only the current sample, so the kiosk keeps the ones it receives and draws CPU per host, plus memory when the card is expanded
+  - One sample per minute at the source's measurement time, for up to 120 samples (two hours at the default poll) and 32 hosts. Samples without a timestamp are not recorded
+  - Missed intervals and missing values break the line. A host that supplies its own `history` uses that instead
+  - Kept in `localStorage` for the current endpoint only. **Clear Offline Cache** in Settings, or a different endpoint, erases it
 - **High-contrast themes** (`styles.css`):
   - **OLED Pure Black** (`#000000` canvas for OLED TVs and tablets)
   - **Dark Slate** (`#0f172a` ambient wall displays)
