@@ -268,26 +268,42 @@ public struct WidgetGridPlacement: Equatable, Sendable {
     /// never backfill above earlier widgets and alter the visible reading order.
     public static func place(sizes: [WidgetSize], columns requestedColumns: Int) -> [Self] {
         let columns = min(4, max(1, requestedColumns))
-        struct Cell: Hashable { let row: Int; let column: Int }
-        var occupied = Set<Cell>()
+        // Columns are clamped to 1...4, so each row's occupancy fits in 4 bits.
+        var rowMasks: [UInt8] = []
+        rowMasks.reserveCapacity(sizes.count)
         var cursor = 0
-        return sizes.map { size in
+        var placements: [Self] = []
+        placements.reserveCapacity(sizes.count)
+        for size in sizes {
             let span = size.span(inColumns: columns)
             while true {
                 let row = cursor / columns
                 let column = cursor % columns
                 if column + span.columns <= columns {
-                    let cells = (row..<(row + span.rows)).flatMap { r in
-                        (column..<(column + span.columns)).map { Cell(row: r, column: $0) }
+                    let spanMask = UInt8(((1 << span.columns) - 1) << column)
+                    let endRow = row + span.rows
+                    var fits = true
+                    for r in row..<endRow where r < rowMasks.count {
+                        if (rowMasks[r] & spanMask) != 0 {
+                            fits = false
+                            break
+                        }
                     }
-                    if cells.allSatisfy({ !occupied.contains($0) }) {
-                        occupied.formUnion(cells)
+                    if fits {
+                        if rowMasks.count < endRow {
+                            rowMasks.append(contentsOf: repeatElement(0, count: endRow - rowMasks.count))
+                        }
+                        for r in row..<endRow {
+                            rowMasks[r] |= spanMask
+                        }
                         cursor += span.columns
-                        return Self(row: row, column: column, span: span)
+                        placements.append(Self(row: row, column: column, span: span))
+                        break
                     }
                 }
                 cursor += 1
             }
         }
+        return placements
     }
 }
