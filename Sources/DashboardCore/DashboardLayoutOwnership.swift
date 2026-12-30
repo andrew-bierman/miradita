@@ -50,7 +50,7 @@ public struct DashboardLayoutOwnership: Codable, Equatable, Sendable {
         _ = try configuration.validated()
         return .init(configuration: configuration, ownership: .init())
     }
-    @discardableResult public func validated() throws -> Self {
+    private func validateFields() throws {
         guard version == 1 else { throw DashboardOwnershipError.invalid }
         if let baseline {
             _ = try baseline.validated()
@@ -73,19 +73,21 @@ public struct DashboardLayoutOwnership: Codable, Equatable, Sendable {
         if let order = overrides.sectionOrder {
             guard Set(order).count == order.count, order.allSatisfy(SourceLayoutBaseline.validID) else { throw DashboardOwnershipError.invalid }
         }
-        guard try JSONEncoder().encode(self).count <= Self.maximumBytes else { throw DashboardOwnershipError.tooLarge }
+    }
+    @discardableResult public func validated() throws -> Self {
+        try validateFields()
+        guard try DashboardJSONCoders.sortedEncoder.encode(self).count <= Self.maximumBytes else { throw DashboardOwnershipError.tooLarge }
         return self
     }
     public func encoded() throws -> Data {
-        _ = try validated()
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(self)
+        try validateFields()
+        let data = try DashboardJSONCoders.sortedEncoder.encode(self)
         guard data.count <= Self.maximumBytes else { throw DashboardOwnershipError.tooLarge }
         return data
     }
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= maximumBytes else { throw DashboardOwnershipError.tooLarge }
-        return try JSONDecoder().decode(Self.self, from: data).validated()
+        return try DashboardJSONCoders.decoder.decode(Self.self, from: data).validated()
     }
 }
 
