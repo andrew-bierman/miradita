@@ -32,6 +32,25 @@ describe('Report', () => {
     assert.equal(undated.status, 'warning');
   });
 
+  test('missing, partial and unsupported data are never ok', () => {
+    const messages = (payload) => {
+      const value = buildReport(parseKioskPayload(payload), NOW);
+      assert.equal(value.status, 'warning');
+      return value.alerts.map((a) => a.message);
+    };
+    assert.deepEqual(messages([]), ['No data reported']);
+    assert.ok(messages({ v: 1, ts: NOW, hosts: [] }).includes('No data reported'));
+    assert.deepEqual(messages({ ts: NOW, totalItems: 50, items: [host('a')] }), ['Only part of the fleet was sent']);
+    const configuration = { version: 1, title: 'T', columns: 1, cards: [{ id: 'q', type: 'list', binding: { source: 's' } }] };
+    assert.ok(messages({ configuration, snapshots: [] }).includes('No data reported'));
+    assert.deepEqual(messages([{ config: { id: 'x', family: 'unsupported' }, sampledAt: NOW, value: { family: 'unsupported', reason: 'n/a' } }]), ['Unsupported data']);
+  });
+
+  test('a host without the sample time its peers have is named', () => {
+    const value = buildReport(parseKioskPayload({ items: [host('a', { updated: NOW }), host('b')] }), NOW);
+    assert.deepEqual(value.alerts.map((a) => [a.subject, a.message]), [['b', 'No sample time']]);
+  });
+
   test('one host lagging behind a fresh source is named', () => {
     const value = report([host('a', { updated: NOW }), host('late', { updated: NOW - 600_000 })]);
     assert.deepEqual(value.alerts, [{ severity: 'warning', subject: 'late', message: 'No recent sample' }]);
@@ -51,9 +70,10 @@ describe('Report', () => {
   });
 
   test('JSON keeps unknown readings null and dates ISO', () => {
-    const json = reportToJson(report([host('a', { cpu: null, mem: 0 })]), NOW);
-    assert.equal(json.hosts[0].cpu, null);
-    assert.equal(json.hosts[0].memory, 0);
+    const json = reportToJson(report([host('a', { cpu: null, mem: 0 }), host('odd', { updated: 1e300 })]), NOW);
+    assert.equal(json.hosts.find((h) => h.id === 'odd').sampledAt, null);
+    assert.equal(json.hosts.find((h) => h.id === 'a').cpu, null);
+    assert.equal(json.hosts.find((h) => h.id === 'a').memory, 0);
     assert.equal(json.sampledAt, '2026-12-29T13:00:00.000Z');
   });
 });
@@ -65,7 +85,7 @@ describe('Rendering', () => {
       host('日本語サーバー名前', { status: 'down' }),
       host('🚀 launch'),
     ]);
-    for (let width = 24; width <= 160; width += 1) {
+    for (let width = 4; width <= 160; width += 1) {
       for (const line of render(value, { width, color: true, footer: 'r refresh · q quit' })) {
         assert.ok(displayWidth(stripVTControlCharacters(line)) <= width, `${width}: ${line}`);
       }

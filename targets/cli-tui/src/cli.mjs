@@ -11,7 +11,7 @@
  * - Everything a source sends is stripped of control characters before it reaches the terminal.
  */
 
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
   ContractValidationError,
@@ -35,9 +35,9 @@ const MAX_FILE_BYTES = 4 * 1_048_576;
 const HELP = `Miradita in the terminal.
 
 Usage:
-  miradita status [source] [--json]           Print the fleet once
-  miradita watch [source] [--interval 30]     Keep it on screen (q quits, r refreshes)
-  miradita validate-config <file|-> [--json]  Check a dashboard configuration
+  miradita status [--endpoint <url> | --file <path>]    Print the fleet once
+  miradita watch [--endpoint <url>] [--interval <sec>]  Keep it on screen (q quits, r refreshes)
+  miradita validate-config <file|->                     Check a dashboard configuration
 
 Source:
   --endpoint <url>   /v1/eink-snapshot, a kiosk bundle, or a Beszel systems record page
@@ -55,7 +55,7 @@ Environment:
 
 Exit codes:
   0  healthy, or the configuration is valid
-  1  something needs attention or is stale, or the configuration is invalid
+  1  something needs attention, or data is stale or missing, or the configuration is invalid
   2  wrong usage or unreadable file
   3  the source could not be reached or understood
 `;
@@ -80,19 +80,15 @@ function displayUrl(/** @type {string} */ url) {
 
 async function readInput(/** @type {string} */ path, /** @type {Io} */ io) {
   try {
-    if (path !== '-') {
-      const bytes = await readFile(path);
-      if (bytes.byteLength > MAX_FILE_BYTES) throw new UsageError('File is larger than 4 MiB.');
-      return bytes.toString('utf8');
-    }
     const chunks = [];
     let total = 0;
-    for await (const chunk of io.stdin) {
+    for await (const chunk of path === '-' ? io.stdin : createReadStream(path)) {
       total += chunk.length;
       if (total > MAX_FILE_BYTES) throw new UsageError('Input is larger than 4 MiB.');
       chunks.push(Buffer.from(chunk));
     }
-    return Buffer.concat(chunks).toString('utf8');
+    // Unlike toString, TextDecoder drops the byte order mark some editors add.
+    return new TextDecoder().decode(Buffer.concat(chunks));
   } catch (err) {
     throw err instanceof UsageError ? err : new UsageError(`Cannot read ${path === '-' ? 'standard input' : path}: ${messageOf(err)}`);
   }
@@ -117,6 +113,13 @@ function endpointFrom(/** @type {string | undefined} */ option, /** @type {Io} *
   }
 }
 
+/** Checked here because fetch quotes an unusable header value, token included, in its error. */
+function tokenFrom(/** @type {Io} */ io) {
+  const token = (io.env.MIRADITA_TOKEN ?? '').trim();
+  if (/[^\x21-\x7e]/.test(token)) throw new UsageError('MIRADITA_TOKEN contains spaces, line breaks or other characters a token cannot have.');
+  return token;
+}
+
 const usesColor = (/** @type {any} */ values, /** @type {Io} */ io) =>
   !values['no-color'] && !io.env.NO_COLOR && Boolean(io.stdout.isTTY) && io.env.TERM !== 'dumb';
 
@@ -133,9 +136,10 @@ async function status(/** @type {any} */ values, /** @type {Io} */ io) {
     }
   } else {
     const url = endpointFrom(values.endpoint, io);
+    const token = tokenFrom(io);
     const sync = createSyncEngine({
       getTarget: () => ({ url, pollIntervalMs: DEFAULT_INTERVAL_SECONDS * 1000, pollable: false }),
-      getBearerToken: () => io.env.MIRADITA_TOKEN ?? '',
+      getBearerToken: () => token,
       onPayload: (text) => { document = parsePayload(text); },
       onUnchanged: () => {},
       onFailure: ({ message }) => { failure = `${displayUrl(url)}: ${stripControlChars(message, { collapseWhitespace: true })}`; },
@@ -166,6 +170,7 @@ async function watch(/** @type {any} */ values, /** @type {Io} */ io) {
   const interval = Number(values.interval ?? DEFAULT_INTERVAL_SECONDS);
   if (!Number.isInteger(interval) || interval < 5 || interval > 3_600) throw new UsageError('--interval must be 5 to 3600 seconds.');
   const url = endpointFrom(values.endpoint, io);
+  const token = tokenFrom(io);
   const pollIntervalMs = interval * 1000;
   const live = Boolean(io.stdout.isTTY) && !values.json;
   const color = usesColor(values, io);
@@ -213,7 +218,7 @@ async function watch(/** @type {any} */ values, /** @type {Io} */ io) {
 
   const sync = createSyncEngine({
     getTarget: () => ({ url, pollIntervalMs, pollable: true }),
-    getBearerToken: () => io.env.MIRADITA_TOKEN ?? '',
+    getBearerToken: () => token,
     onStart: () => {
       refreshing = true;
       if (live) draw();
@@ -247,6 +252,8 @@ async function watch(/** @type {any} */ values, /** @type {Io} */ io) {
   let ticker = /** @type {NodeJS.Timeout | undefined} */ (undefined);
 
   for (const signal of signals) process.on(signal, onStop);
+  // A closed pipe has nobody left to print for.
+  io.stdout.on('error', onStop);
   try {
     if (live) {
       io.stdout.write('\x1b[?1049h\x1b[?25l');
@@ -265,6 +272,7 @@ async function watch(/** @type {any} */ values, /** @type {Io} */ io) {
     sync.reset();
     clearInterval(ticker);
     for (const signal of signals) process.off(signal, onStop);
+    io.stdout.off('error', onStop);
     if (readsKeys) {
       io.stdin.off('data', onKey);
       io.stdin.setRawMode(false);
@@ -346,12 +354,15 @@ export async function main(argv, io = /** @type {any} */ (process)) {
       io.stdout.write(HELP);
       return EXIT.ok;
     }
-    if (rest.length > (command === 'validate-config' ? 1 : 0)) throw new UsageError(`Unexpected argument: ${rest.at(-1)}`);
+    if (rest.length > (command === 'validate-config' ? 1 : 0)) {
+      // Not echoed: it may be an endpoint with a credential in its query.
+      throw new UsageError('Unexpected argument. Pass a source with --endpoint or --file.');
+    };
     switch (command) {
       case 'status': return await status(values, io);
       case 'watch': return await watch(values, io);
       case 'validate-config': return await validateConfig(values, rest[0], io);
-      default: throw new UsageError(command ? `Unknown command: ${command}` : 'No command.');
+      default: throw new UsageError(command ? 'Unknown command.' : 'No command.');
     }
   } catch (err) {
     if (!(err instanceof UsageError)) throw err;

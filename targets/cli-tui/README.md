@@ -34,11 +34,11 @@ STATE   COMPUTER      CPU  MEMORY   DISK  CPU TREND
 | Code | Meaning |
 | --- | --- |
 | 0 | Healthy, or the configuration is valid |
-| 1 | Something needs attention or is stale, or the configuration is invalid |
+| 1 | Something needs attention, data is stale or missing, or the configuration is invalid |
 | 2 | Wrong usage or an unreadable file |
 | 3 | The source could not be reached or understood |
 
-A host needs attention when it is not up, when CPU, memory or disk reaches 90%, or when its sample is old. Stale and undated data never count as healthy.
+A host needs attention when it is not up, when CPU, memory or disk reaches 90%, or when its sample is old. Stale, undated, missing and partial data never count as healthy.
 
 ## Sources and security
 

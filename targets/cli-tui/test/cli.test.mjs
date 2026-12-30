@@ -72,6 +72,24 @@ describe('miradita', { concurrency: 4 }, () => {
     assert.equal(requests.find((r) => r.url.startsWith('/private')).authorization, 'Bearer sekret-token');
   });
 
+  test('mistakes with secrets are reported without repeating them', async () => {
+    const [token, positional] = await Promise.all([
+      run(['status', '--json', '--endpoint', `${base}/ok`], { env: { MIRADITA_TOKEN: 'sekret1\nsekret2' } }),
+      run(['status', `${base}/ok?token=sekret`]),
+    ]);
+    for (const result of [token, positional]) {
+      assert.equal(result.code, 2);
+      assert.doesNotMatch(result.out + result.err, /sekret/);
+    }
+  });
+
+  test('a closed pipe does not hide the verdict', async () => {
+    const child = start(['status', '--endpoint', `${base}/down`]);
+    child.stdout.destroy();
+    const [code] = await once(child, 'exit');
+    assert.equal(code, 1);
+  });
+
   test('redirects are not followed, so a token cannot be forwarded', async () => {
     assert.equal((await run(['status', '--endpoint', `${base}/redirect`])).code, 3);
   });
@@ -79,7 +97,7 @@ describe('miradita', { concurrency: 4 }, () => {
   test('status reads files and standard input', async () => {
     const [file, stdin, layout, missing] = await Promise.all([
       run(['status', '--file', `${FIXTURES}systems.json`]),
-      run(['status', '--file', '-'], { input: fleet() }),
+      run(['status', '--file', '-'], { input: `\uFEFF${fleet()}` }),
       run(['status', '--file', `${FIXTURES}kitchen-sink-layout.json`]),
       run(['status', '--file', '/nonexistent']),
     ]);

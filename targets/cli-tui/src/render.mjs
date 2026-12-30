@@ -133,7 +133,14 @@ function hostTable(hosts, width, paint) {
     if (drop === 0) break;
     columns = columns.filter((column) => column.drop !== drop);
   }
-  name.width = Math.max(4, Math.min(fullName, shortName + width - total()));
+  if (total() > width) {
+    // Too narrow for the word; the symbol alone still tells states apart.
+    const state = columns[0];
+    state.title = '';
+    state.cells = state.cells.map((cell) => ({ ...cell, text: cell.text.slice(0, 1) }));
+    state.width = 1;
+  }
+  name.width = Math.max(1, Math.min(fullName, shortName + width - total()));
 
   const line = (/** @type {(column: (typeof columns)[number]) => Cell} */ cellOf) => columns.map((column, i) => {
     const cell = cellOf(column);
@@ -194,7 +201,7 @@ export function renderReport(report, { nowMs, width, color, maxRows = Infinity, 
   /** @type {string[]} */
   const body = [];
   if (report.alerts.length > 0) {
-    body.push('', paint('ALERTS', 'dim'));
+    body.push('', plain('ALERTS', 'dim'));
     for (const alert of report.alerts) {
       const critical = alert.severity === 'critical';
       body.push(plain(`${critical ? '✕ Critical' : '▲ Warning '}  ${alert.subject}: ${alert.message}`, critical ? 'red' : 'yellow'));
