@@ -4,7 +4,7 @@
 
 ## Source configuration
 
-- [Project definition](../../project.yml): `CloudDebug` and `CloudRelease` use the production `com.biermancollective.miradita.app` identifier for the tvOS, iOS and macOS apps with team `666HGMV2LU` and automatic signing. Ordinary Debug/Release configurations retain the engineering identifiers; local and CI simulator builds pass `CODE_SIGNING_ALLOWED=NO` explicitly. The TestFlight workflow signs its archives ad hoc, so a fresh runner creates no development certificate; the export then signs with App Store Connect's cloud-managed distribution certificate, using API credentials received at runtime.
+- [Project definition](../../project.yml): `CloudDebug` and `CloudRelease` use the production `com.biermancollective.miradita.app` identifier for the tvOS, iOS and macOS apps with team `666HGMV2LU` and automatic signing. Ordinary Debug/Release configurations retain the engineering identifiers; local and CI simulator builds pass `CODE_SIGNING_ALLOWED=NO` explicitly. The TestFlight workflow builds unsigned archives and signs them ad hoc with their entitlements (`tools/archive-signing.sh`), so a fresh runner creates no development certificate; the export then signs with App Store Connect's cloud-managed distribution certificate, using API credentials received at runtime.
 - [Shared scheme](../../Miradita.xcodeproj/xcshareddata/xcschemes/MiraditaCloud.xcscheme): testing uses `CloudDebug`; its archive configuration is `CloudRelease` for product discovery. That scheme setting does not enable a workflow Archive action.
 - [Test plan](../../UITests/MiraditaCloud.xctestplan): selects only `ViewModeUITests/testContentOnlyViewSettingsAndDone()`, with English/U.S. locale and `SOURCE_FIELDS_DISPOSABLE_SIMULATOR=1` in the test environment.
 

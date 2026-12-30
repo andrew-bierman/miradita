@@ -323,7 +323,7 @@ jobs:
           /usr/bin/plutil -replace destination -string "export" "$EXPORT_OPTIONS"
           echo "EXPORT_OPTIONS_PLIST=$EXPORT_OPTIONS" >> "$GITHUB_ENV"
 
-      # Archives are signed ad hoc, which keeps the entitlements and needs no certificate. Automatic
+      # Archives are built unsigned and then signed ad hoc by tools/archive-signing.sh. Automatic
       # signing made a new development certificate on every fresh runner, until Apple refused more.
       # The export signs for the App Store with the cloud-managed distribution certificate.
       - name: Archive & upload tvOS build to TestFlight
@@ -340,13 +340,12 @@ jobs:
             -configuration CloudRelease \
             -destination 'generic/platform=tvOS' \
             -archivePath "$RUNNER_TEMP/Miradita-tvOS.xcarchive" \
-            CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_ALLOWED=NO \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          tools/archive-signing.sh sign "$RUNNER_TEMP/Miradita-tvOS.xcarchive" \
+            App/Miradita.entitlements "$APPLE_TEAM_ID" com.biermancollective.miradita.app
           ARCHIVED="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Miradita-tvOS.xcarchive/Info.plist")"
           if [ "v$ARCHIVED" != "$GITHUB_REF_NAME" ]; then
             echo "::error::The archive says $ARCHIVED, but the tag is $GITHUB_REF_NAME"
@@ -370,6 +369,8 @@ jobs:
             echo "::error::Exported tvOS .ipa not found in $EXPORT_DIR"
             exit 1
           fi
+
+          tools/archive-signing.sh verify "$ARTIFACT"
 
           UPLOAD_LOG="$RUNNER_TEMP/altool-tvos.json"
           if ! xcrun altool --upload-app \
@@ -411,13 +412,12 @@ jobs:
             -configuration CloudRelease \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Miradita-iOS.xcarchive" \
-            CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_ALLOWED=NO \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          tools/archive-signing.sh sign "$RUNNER_TEMP/Miradita-iOS.xcarchive" \
+            App/MiraditaMobile.entitlements "$APPLE_TEAM_ID" com.biermancollective.miradita.app
           ARCHIVED="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Miradita-iOS.xcarchive/Info.plist")"
           if [ "v$ARCHIVED" != "$GITHUB_REF_NAME" ]; then
             echo "::error::The archive says $ARCHIVED, but the tag is $GITHUB_REF_NAME"
@@ -441,6 +441,8 @@ jobs:
             echo "::error::Exported iOS .ipa not found in $EXPORT_DIR"
             exit 1
           fi
+
+          tools/archive-signing.sh verify "$ARTIFACT"
 
           UPLOAD_LOG="$RUNNER_TEMP/altool-ios.json"
           if ! xcrun altool --upload-app \
@@ -482,13 +484,12 @@ jobs:
             -configuration CloudRelease \
             -destination 'generic/platform=macOS' \
             -archivePath "$RUNNER_TEMP/Miradita-macOS.xcarchive" \
-            CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_ALLOWED=NO \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             PRODUCT_BUNDLE_IDENTIFIER="com.biermancollective.miradita.app" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          tools/archive-signing.sh sign "$RUNNER_TEMP/Miradita-macOS.xcarchive" \
+            App/MiraditaMac.entitlements "$APPLE_TEAM_ID" com.biermancollective.miradita.app
           ARCHIVED="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Miradita-macOS.xcarchive/Info.plist")"
           if [ "v$ARCHIVED" != "$GITHUB_REF_NAME" ]; then
             echo "::error::The archive says $ARCHIVED, but the tag is $GITHUB_REF_NAME"
@@ -512,6 +513,8 @@ jobs:
             echo "::error::Exported macOS .pkg not found in $EXPORT_DIR"
             exit 1
           fi
+
+          tools/archive-signing.sh verify "$ARTIFACT"
 
           UPLOAD_LOG="$RUNNER_TEMP/altool-macos.json"
           if ! xcrun altool --upload-app \

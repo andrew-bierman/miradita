@@ -150,10 +150,10 @@ class TestFlightReleaseContractTests(unittest.TestCase):
                 # A development certificate per fresh runner exhausts the account's limit.
                 self.assertNotIn("-allowProvisioningUpdates", archive)
                 self.assertNotIn("-authenticationKey", archive)
-                self.assertIn("CODE_SIGNING_ALLOWED=YES", archive)
-                self.assertIn("CODE_SIGN_STYLE=Manual", archive)
-                self.assertIn('CODE_SIGN_IDENTITY="-"', archive)
-                self.assertIn('PROVISIONING_PROFILE_SPECIFIER=""', archive)
+                self.assertIn("CODE_SIGNING_ALLOWED=NO", archive)
+                # The export takes the entitlements from the ad hoc signature.
+                self.assertRegex(archive, r'tools/archive-signing\.sh sign [^\n]+\\\n +App/\w+\.entitlements ')
+                self.assertLess(export.index('tools/archive-signing.sh verify "$ARTIFACT"'), export.index("--upload-app"))
                 self.assertIn('DEVELOPMENT_TEAM="$APPLE_TEAM_ID"', archive)
                 self.assertIn(f'PRODUCT_BUNDLE_IDENTIFIER="{TESTFLIGHT_BUNDLE_ID}"', archive)
                 self.assertIn('CURRENT_PROJECT_VERSION="$BUILD_NUMBER"', archive)
@@ -164,9 +164,6 @@ class TestFlightReleaseContractTests(unittest.TestCase):
                 self.assertIn('-authenticationKeyIssuerID "$ASC_ISSUER_ID"', export)
                 self.assertIn('--apiKey "$ASC_KEY_ID"', block)
                 self.assertIn('--apiIssuer "$ASC_ISSUER_ID"', block)
-                # Unsigned archives would drop the entitlements.
-                self.assertNotIn("CODE_SIGNING_ALLOWED=NO", block)
-                self.assertNotIn("CODE_SIGNING_REQUIRED=NO", block)
 
     def test_preserves_version_tag_check_xcode_27_guard_and_export_compliance_checks(self):
         self.assertIn("runs-on: xcode-27", self.workflow)
