@@ -128,6 +128,20 @@ class AppModuleTests(unittest.TestCase):
                     self.fail("\ntypes declared twice in one app module; rename or delete one:\n" + "\n".join(found))
 
 
+class ProjectReferenceTests(unittest.TestCase):
+    def test_every_app_source_is_in_the_committed_project(self):
+        # App targets build from Miradita.xcodeproj, so a file it lacks passes `swift test` and
+        # breaks (or silently drops out of) the app. Regenerate with `xcodegen generate`.
+        project = (ROOT / "Miradita.xcodeproj/project.pbxproj").read_text()
+        directories = ("App", "WatchApp", "VisionApp", "Sources/DashboardCore",
+                       "UITests", "MacUITests", "MobileUITests", "WatchUITests")
+        missing = [str(path.relative_to(ROOT))
+                   for directory in directories
+                   for path in sorted((ROOT / directory).rglob("*.swift"))
+                   if f"/* {path.name} */" not in project]
+        self.assertEqual(missing, [])
+
+
 class CheckerTests(unittest.TestCase):
     def assert_detects(self, rule, violating, clean):
         for snippet in violating:
