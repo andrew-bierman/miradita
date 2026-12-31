@@ -176,6 +176,29 @@ final class DashboardMacUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5), "Cancel must return to Settings")
     }
 
+    /// A screen that asks for more width than the Settings sheet has is clipped on both sides.
+    @MainActor
+    func testSettingsScreensFitTheSheet() {
+        let app = launchFixtures()
+        let settings = app.buttons["dashboard-settings-open"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.click()
+        let sheet = app.sheets.firstMatch
+        for route in ["settings-sources", "settings-metrics", "settings-advanced", "settings-about"] {
+            let row = app.buttons[route]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), route)
+            reveal(row, in: app)
+            row.click()
+            XCTAssertTrue(row.wait(for: \.exists, toEqual: false, timeout: 5), route)
+            for text in sheet.staticTexts.allElementsBoundByIndex where text.exists && text.frame.width > 0 {
+                XCTAssertGreaterThanOrEqual(text.frame.minX, sheet.frame.minX, "\(route): \(text.value ?? text.label)")
+                XCTAssertLessThanOrEqual(text.frame.maxX, sheet.frame.maxX, "\(route): \(text.value ?? text.label)")
+            }
+            capture("mac-" + route)
+            goBack(app)
+        }
+    }
+
     @MainActor
     private func launchFixtures(extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false

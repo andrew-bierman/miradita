@@ -10,14 +10,17 @@ struct AttentionStrip<Destination: View>: View {
     var body: some View {
         if let first = report.active.first {
             DashboardCardLink(destination: destination) {
-                HStack(spacing: 10) {
+                // Side by side, accessibility text sizes squeeze both sentences into narrow columns.
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(spacing: 10))
+                layout {
                     Image(systemName: first.severity.systemImage)
                         .foregroundStyle(first.severity == .critical ? Color.red : .orange)
                         .accessibilityLabel(first.severity.title(locale: locale))
                     Text("Needs attention: \(report.active.count)").font(.callout.weight(.semibold))
                     Text("\(first.title) • \(first.reasonText(locale: locale))")
                         .font(.callout).foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
                 }
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .padding(14)

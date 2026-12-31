@@ -1098,6 +1098,78 @@ final class DashboardMobileUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
     }
 
+    /// Many long-named sources, unreachable and rejected ones included, must stay inside the screen.
+    @MainActor func testHomepageSourcesFitTheScreenWithManyLongSources() {
+        continueAfterFailure = false
+        let origin = "http://127.0.0.1:8791"
+        let titles = ["Living room media server download queue and library statistics",
+                      "NAS", "Reverse-proxy-for-the-whole-house-with-an-unbroken-hostname.internal.example",
+                      "Backup status", "Home automation energy dashboard (upstairs and garage)",
+                      "DNS filter", "Photo library indexing workers", "Printer"]
+        let sources = titles.enumerated().map { index, title -> [String: Any] in
+            let endpoint = index % 4 == 1 ? "http://127.0.0.1:9/offline" : index % 4 == 2 ? origin + "/unauthorized" : origin + "/ok/a/rather/long/path/to/the/widget/summary/endpoint"
+            return ["id": "source-\(index)", "title": title, "presentation": "statistics", "endpoint": endpoint, "staleAfter": 180,
+                    "fields": [["key": "observed", "label": "Observed", "kind": "count", "unit": "jobs", "detail": ""]]]
+        }
+        let cards = titles.indices.map { ["id": "card-\($0)", "type": "statistics", "title": titles[$0], "binding": ["source": "source-\($0)"]] as [String: Any] }
+        func json(_ object: [String: Any]) -> String { String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self) }
+        let app = XCUIApplication()
+        let deployment = json(["version": 1, "sources": sources, "boardURL": origin + "/a/very/long/homepage/board/endpoint/path/api/services"])
+        let board = json(["version": 1, "title": "Sources", "columns": 3, "cards": cards])
+        for (suffix, extra) in [("", [String]()), ("-large-text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])] {
+            app.launchArguments = ["--deployment-json", deployment, "--dashboard-json", board] + extra
+            app.launch()
+            XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 20))
+            sleep(4)
+            capture("home" + suffix)
+            openSettings(app)
+            capture("settings" + suffix)
+            let row = app.buttons["settings-sources"]
+            reveal(row, in: app); row.tap()
+            XCTAssertTrue(app.navigationBars["Source configuration"].waitForExistence(timeout: 5))
+            sleep(1)
+            capture("sources" + suffix)
+            assertFitsWidth(app)
+            for page in 1...6 where !app.buttons["deployment-reload"].isHittable {
+                dragContentUp(in: app); capture("sources-page\(page)" + suffix)
+            }
+            let advanced = app.buttons["deployment-advanced"]
+            for _ in 0..<10 where !(advanced.exists && advanced.isHittable) { dragContentDown(in: app) }
+            reveal(advanced, in: app); advanced.tap()
+            dragContentUp(in: app); capture("sources-advanced" + suffix)
+            assertFitsWidth(app)
+            let credentials = app.buttons["deployment-source-credentials"]
+            for _ in 0..<12 where !(credentials.exists && credentials.isHittable) { dragContentDown(in: app) }
+            reveal(credentials, in: app); credentials.tap()
+            XCTAssertTrue(app.navigationBars["Source credentials"].waitForExistence(timeout: 5))
+            capture("credentials" + suffix)
+            assertFitsWidth(app)
+            let add = app.buttons.matching(identifier: "source-connection-add").firstMatch
+            reveal(add, in: app); add.tap()
+            XCTAssertTrue(app.navigationBars["Source connection"].waitForExistence(timeout: 5))
+            capture("connection" + suffix)
+            dragContentUp(in: app); capture("connection-page1" + suffix)
+            assertFitsWidth(app)
+            app.terminate()
+        }
+    }
+
+    @MainActor private func assertFitsWidth(_ app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        for text in app.staticTexts.allElementsBoundByIndex where text.exists && text.isHittable {
+            XCTAssertGreaterThanOrEqual(text.frame.minX, window.minX - 1, text.label)
+            XCTAssertLessThanOrEqual(text.frame.maxX, window.maxX + 1, text.label)
+        }
+    }
+
+    @MainActor private func dragContentDown(in app: XCUIApplication) {
+        let frame = activeScrollView(in: app).frame.intersection(app.frame)
+        let x = frame.minX + frame.width * 0.94 - app.frame.minX
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: x, dy: frame.minY + frame.height * 0.3 - app.frame.minY))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: frame.minY + frame.height * 0.85 - app.frame.minY)))
+    }
+
     @MainActor private func launchStandardBoard() -> XCUIApplication {
         let app = XCUIApplication()
         app.launch()
