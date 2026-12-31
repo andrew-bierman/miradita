@@ -303,7 +303,9 @@ extension View {
         sheet(isPresented: isPresented, onDismiss: onDismiss) {
             content()
                 .environment(\.settingsDetailDismiss, nil)
-                .frame(minWidth: 520, idealWidth: 580, minHeight: 540, idealHeight: 640)
+                // The one width for every Mac sheet, within the 720pt minimum window. Screens pushed
+                // inside must not ask for more: a wider child is clipped on both sides.
+                .frame(minWidth: 640, idealWidth: 660, minHeight: 540, idealHeight: 640)
         }
         #else
         sheet(isPresented: isPresented, onDismiss: onDismiss) {

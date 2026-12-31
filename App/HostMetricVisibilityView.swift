@@ -75,9 +75,6 @@ struct HostMetricVisibilityView: View {
             }
         }
         #endif
-        #if os(macOS)
-        .frame(minWidth: 560, minHeight: 520)
-        #endif
     }
     private func cardTitle(_ card: DashboardConfiguration.Card) -> String {
         if let title = card.title { return title }

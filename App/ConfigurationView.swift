@@ -255,9 +255,6 @@ struct ConfigurationView: View {
             }
         }
         #endif
-        #if os(macOS)
-        .frame(minWidth: 580, minHeight: 540)
-        #endif
         .editorPresentation(isPresented: $showSources) { NavigationStack { DeploymentView(store: deployment, connections: connections) } }
         .editorPresentation(isPresented: $showHostMetrics, onDismiss: {
             if refreshDraftAfterMetrics { updateDraft() }
@@ -412,6 +409,9 @@ struct DeploymentView: View {
     @State private var confirmReload = false
     @State private var showAdvanced = false
     @State private var saveError: String?
+    #if os(macOS)
+    @FocusState private var boardURLFocused: Bool
+    #endif
     private var staleJSON: Bool { initialized && draft != savedJSON && expectedGeneration != store.generation }
     private func sourceType(_ presentation: OperationalSource.Presentation) -> LocalizedStringKey {
         switch presentation {
@@ -423,16 +423,40 @@ struct DeploymentView: View {
         }
     }
     var body: some View {
+        #if os(macOS)
+        // AppKit focuses the first text field of a pushed screen and scrolls to it,
+        // which opens this one past the saved sources. Hand focus back and start at the top.
+        ScrollViewReader { proxy in
+            form.task {
+                try? await Task.sleep(for: .milliseconds(150))
+                boardURLFocused = false
+                // Slightly below the top edge, so the section header stays visible.
+                proxy.scrollTo("saved-sources-top", anchor: UnitPoint(x: 0.5, y: 0.1))
+            }
+        }
+        #else
+        form
+        #endif
+    }
+    private var form: some View {
         Form {
             Section("Saved sources") {
                 if store.configuration.sources.isEmpty {
                     Text("No operational sources configured. Computer sign-in is available in Settings → Beszel sign-in.")
+                        .id("saved-sources-top")
                 }
                 ForEach(store.configuration.sources) { source in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(source.title).font(.headline)
                         Text(sourceType(source.presentation)).foregroundStyle(.secondary)
+                        // Tells apart sources that share a title, and shows which one is failing.
+                        Text(verbatim: source.endpoint.absoluteString)
+                            .font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("saved-source-" + source.id)
+                    .id(source.id == store.configuration.sources.first?.id ? "saved-sources-top" : source.id)
                 }
             }
             Section("Authentication") {
@@ -445,6 +469,9 @@ struct DeploymentView: View {
                     .submitLabel(.done)
                     .onSubmit { saveBoardEndpoint() }
                     .accessibilityIdentifier("deployment-board-url")
+                    #if os(macOS)
+                    .focused($boardURLFocused)
+                    #endif
                     #if !os(macOS)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
@@ -536,9 +563,6 @@ struct DeploymentView: View {
         .onChange(of: store.generation) { _, _ in refreshDrafts() }
         .disabled(connections.working)
         .background(.background)
-        #if os(macOS)
-        .frame(minWidth: 640, minHeight: 540)
-        #endif
     }
     private func saveBoardEndpoint() {
         guard initialized, !connections.working else { return }

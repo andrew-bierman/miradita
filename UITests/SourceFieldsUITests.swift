@@ -285,6 +285,43 @@ final class SourceFieldsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Field added to this draft")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["available"].exists, "Selected field must remain in the draft before Save")
     }
+    /// Many long-named sources, unreachable and rejected ones included, stay inside the screen.
+    @MainActor func testHomepageSourcesScreensWithManyLongSources() throws {
+        continueAfterFailure = false
+        let origin = "http://127.0.0.1:8791"
+        let titles = ["Living room media server download queue and library statistics",
+                      "NAS", "Reverse-proxy-for-the-whole-house-with-an-unbroken-hostname.internal.example",
+                      "Backup status", "Home automation energy dashboard (upstairs and garage)",
+                      "DNS filter", "Photo library indexing workers", "Printer"]
+        let sources = titles.enumerated().map { index, title -> [String: Any] in
+            let endpoint = index % 4 == 1 ? "http://127.0.0.1:9/offline" : index % 4 == 2 ? origin + "/unauthorized" : origin + "/ok/a/rather/long/path/to/the/widget/summary/endpoint"
+            return ["id": "source-\(index)", "title": title, "presentation": "statistics", "endpoint": endpoint, "staleAfter": 180,
+                    "fields": [["key": "observed", "label": "Observed", "kind": "count", "unit": "jobs", "detail": ""]]]
+        }
+        let cards = titles.indices.map { ["id": "card-\($0)", "type": "statistics", "title": titles[$0], "binding": ["source": "source-\($0)"]] as [String: Any] }
+        func json(_ object: [String: Any]) throws -> String { String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self) }
+        let app = XCUIApplication()
+        app.launchArguments = ["--deployment-json", try json(["version": 1, "sources": sources]),
+                               "--dashboard-json", try json(["version": 1, "title": "Sources", "columns": 3, "cards": cards])]
+        app.launch()
+        XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 20))
+        sleep(4)
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        capture("home")
+        try SessionPersistenceUITests.openSettings(app)
+        try select(app, "settings-sources")
+        XCTAssertTrue(app.buttons["deployment-source-credentials"].waitForExistence(timeout: 5))
+        capture("sources")
+        for index in titles.indices {
+            let row = app.descendants(matching: .any).matching(identifier: "saved-source-source-\(index)").firstMatch
+            if row.exists { XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX) }
+        }
+        try select(app, "deployment-source-credentials")
+        XCTAssertTrue(app.buttons["source-connection-add"].firstMatch.waitForExistence(timeout: 5))
+        capture("credentials")
+    }
     @MainActor private func select(_ app: XCUIApplication, _ identifier: String) throws {
         let target = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5), "Missing control: \(identifier)")
