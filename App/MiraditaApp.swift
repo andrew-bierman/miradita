@@ -11,6 +11,104 @@ private extension Notification.Name {
 }
 #endif
 
+/// The data behind the window and, on the Mac, the menu bar. One instance, so nothing is fetched twice.
+@MainActor @Observable final class DashboardData {
+    static let windowID = "main"
+    let store = DashboardStore(provider: FixtureProvider(scenario: .atLaunch, now: Date()))
+    let operational: OperationalStore
+    let session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: DashboardSyncPolicy.keychainSyncEnabled(policy: .current, preferenceEnabled: UserDefaults.standard.bool(forKey: DashboardSyncPolicy.keychainSyncPreferenceKey))))
+    var activeSourceIdentity = ""
+    var restoringSession = true
+    var didRestoreSession = false
+    var activeSessionRevision: Int?
+    var scenario = DemoScenario.atLaunch
+    #if DEBUG
+    var selectedServer = ServerAddress.previewAddress(arguments: ProcessInfo.processInfo.arguments)
+    #else
+    var selectedServer: ServerAddress?
+    #endif
+    let policy: CapabilityPolicy
+    let configuration: ConfigurationStore
+    let deployment: DeploymentStore
+
+    init(policy: CapabilityPolicy, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore) {
+        self.policy = policy
+        self.deployment = deployment
+        self.configuration = configuration
+        operational = OperationalStore(provider: OperationalClient(authorization: sourceConnections.authorization))
+    }
+
+    /// Only sources that a card shows are read.
+    var liveSources: [OperationalSource] {
+        configuration.configuration.cards.compactMap { card in
+            guard configuration.ownedLayout.ownership.missingSourceCards[card.id] == nil else { return nil }
+            let source = deployment.configuration.source(id: card.binding.source)
+            return policy.resolve(card: card, source: source) == nil ? source : nil
+        }
+    }
+
+    private var attentionSources: [AttentionSource] {
+        guard policy.allows(.homepage) else { return [] }
+        let shown = Set(liveSources.map(\.id))
+        return deployment.configuration.sources.filter { shown.contains($0.id) }.map {
+            AttentionSource(id: $0.id, title: $0.title, snapshot: operational.snapshots[$0.id])
+        }
+    }
+
+    func attentionReport(at now: Date) -> AttentionReport {
+        Attention.evaluate(AttentionInput(
+            hosts: store.hosts,
+            hostsLoaded: store.lastSuccess != nil,
+            hostsInterrupted: store.error != nil,
+            alerts: store.alerts,
+            alertsLoaded: store.alertsLoaded,
+            alertsUnavailable: store.alertsUnavailable,
+            sources: attentionSources,
+            hostsAsOf: store.isDemo ? store.startedAt : nil
+        ), now: now)
+    }
+
+    #if os(macOS)
+    var settingsRequested = false
+    private(set) var openWindows = 0
+    private var windowlessPolling: Task<Void, Never>?
+
+    func menuBarSummary(at now: Date, locale: Locale) -> MenuBarSummary {
+        MenuBarSummary(report: attentionReport(at: now), hosts: store.hosts, sources: attentionSources,
+                       needsSignIn: store.needsSignIn,
+                       now: store.isDemo ? store.startedAt : now, locale: locale)
+    }
+
+    func windowOpened() {
+        openWindows += 1
+        windowlessPolling?.cancel()
+        windowlessPolling = nil
+    }
+
+    /// The window runs the polling loops while it is open. With none open, the same stores keep
+    /// going for the menu bar.
+    func windowClosed() {
+        openWindows = max(0, openWindows - 1)
+        let menuBar = UserDefaults.standard.object(forKey: MiraditaMenuBar.preferenceKey) as? Bool ?? true
+        guard openWindows == 0, menuBar, windowlessPolling == nil else { return }
+        let store = store, operational = operational, sources = liveSources, hosts = policy.allows(.beszel)
+        windowlessPolling = Task {
+            async let computers: Void = hosts ? store.poll() : ()
+            async let summaries: Void = operational.poll(sources: sources)
+            _ = await (computers, summaries)
+        }
+    }
+
+    func refresh() {
+        Task {
+            async let computers: Void = policy.allows(.beszel) ? store.refresh() : ()
+            async let summaries: Void = operational.refresh(sources: liveSources)
+            _ = await (computers, summaries)
+        }
+    }
+    #endif
+}
+
 @main struct MiraditaApp: App {
     private static var keychainSyncEnabled: Bool {
         DashboardSyncPolicy.keychainSyncEnabled(
@@ -18,9 +116,20 @@ private extension Notification.Name {
             preferenceEnabled: UserDefaults.standard.bool(forKey: DashboardSyncPolicy.keychainSyncPreferenceKey)
         )
     }
-    @State private var sourceConnections = SourceConnectionCoordinator(store: KeychainSourceCredentialStore(synchronizable: Self.keychainSyncEnabled))
-    @State private var deployment = DeploymentStore()
-    @State private var configuration = ConfigurationStore()
+    @State private var sourceConnections: SourceConnectionCoordinator
+    @State private var deployment: DeploymentStore
+    @State private var configuration: ConfigurationStore
+    @State private var data: DashboardData
+
+    init() {
+        let connections = SourceConnectionCoordinator(store: KeychainSourceCredentialStore(synchronizable: Self.keychainSyncEnabled))
+        let deployment = DeploymentStore()
+        let configuration = ConfigurationStore()
+        _sourceConnections = State(initialValue: connections)
+        _deployment = State(initialValue: deployment)
+        _configuration = State(initialValue: configuration)
+        _data = State(initialValue: DashboardData(policy: .current, sourceConnections: connections, deployment: deployment, configuration: configuration))
+    }
     #if DEBUG
     static var screenshotAppearance: ColorScheme? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -34,8 +143,8 @@ private extension Notification.Name {
     }
     #endif
     var body: some Scene {
-        WindowGroup {
-            DashboardView(sourceConnections: sourceConnections, deployment: deployment, configuration: configuration)
+        WindowGroup(id: DashboardData.windowID) {
+            DashboardView(sourceConnections: sourceConnections, deployment: deployment, configuration: configuration, data: data)
                 #if DEBUG
                 .preferredColorScheme(Self.screenshotAppearance)
                 .transformEnvironment(\.layoutDirection) { direction in
@@ -52,6 +161,12 @@ private extension Notification.Name {
         .defaultPosition(.center)
         .windowResizability(.contentMinSize)
         .commands {
+            // One dashboard window, so one set of polling loops over the shared stores.
+            // Close stays here: an empty group would remove the File menu and Cmd-W with it.
+            CommandGroup(replacing: .newItem) {
+                Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+                    .keyboardShortcut("w", modifiers: .command)
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
                     NotificationCenter.default.post(name: .miraditaSettingsCommand, object: nil)
@@ -65,6 +180,9 @@ private extension Notification.Name {
                 .keyboardShortcut("r", modifiers: .command)
             }
         }
+        #endif
+        #if os(macOS)
+        MiraditaMenuBar(data: data)
         #endif
     }
 }
@@ -89,13 +207,38 @@ struct DashboardView: View {
     private let policy: CapabilityPolicy
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
-    @State private var store = DashboardStore(provider: FixtureProvider(scenario: .atLaunch, now: Date()))
     let configuration: ConfigurationStore
-    @State private var operational: OperationalStore
     let sourceConnections: SourceConnectionCoordinator
     let deployment: DeploymentStore
     @State private var sync: DashboardSyncEngine
-    @State private var activeSourceIdentity = ""
+    @State private var data: DashboardData
+    private var store: DashboardStore { data.store }
+    private var operational: OperationalStore { data.operational }
+    private var session: BeszelSessionCoordinator { data.session }
+    private var activeSourceIdentity: String {
+        get { data.activeSourceIdentity }
+        nonmutating set { data.activeSourceIdentity = newValue }
+    }
+    private var restoringSession: Bool {
+        get { data.restoringSession }
+        nonmutating set { data.restoringSession = newValue }
+    }
+    private var didRestoreSession: Bool {
+        get { data.didRestoreSession }
+        nonmutating set { data.didRestoreSession = newValue }
+    }
+    private var activeSessionRevision: Int? {
+        get { data.activeSessionRevision }
+        nonmutating set { data.activeSessionRevision = newValue }
+    }
+    private var selectedServer: ServerAddress? {
+        get { data.selectedServer }
+        nonmutating set { data.selectedServer = newValue }
+    }
+    private var scenario: DemoScenario {
+        get { data.scenario }
+        nonmutating set { data.scenario = newValue }
+    }
     @State private var previewError: String?
     @State private var viewMode: DashboardViewMode = .view
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -107,22 +250,13 @@ struct DashboardView: View {
     @State private var foldMetrics = DashboardFoldMetrics()
     @State private var fixtureTime = Date()
     @State private var showConnection = false
-    @State private var session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: DashboardSyncPolicy.keychainSyncEnabled(policy: .current, preferenceEnabled: UserDefaults.standard.bool(forKey: DashboardSyncPolicy.keychainSyncPreferenceKey))))
-    @State private var restoringSession = true
-    @State private var didRestoreSession = false
-    @State private var activeSessionRevision: Int?
     @AppStorage("beszel.selected-server.v1") private var savedServerOrigin = ""
     /// Someone signed in here and has not chosen "Disconnect and forget" since. Holds no account details.
     @AppStorage("beszel.has-signed-in.v1") private var hasSignedIn = false
-    #if DEBUG
-    @State private var selectedServer = ServerAddress.previewAddress(arguments: ProcessInfo.processInfo.arguments)
-    #else
-    @State private var selectedServer: ServerAddress?
-    #endif
-    @State private var scenario = DemoScenario.atLaunch
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    init(policy: CapabilityPolicy = .current, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore) {
+    init(policy: CapabilityPolicy = .current, sourceConnections: SourceConnectionCoordinator, deployment: DeploymentStore, configuration: ConfigurationStore, data: DashboardData? = nil) {
+        _data = State(initialValue: data ?? DashboardData(policy: policy, sourceConnections: sourceConnections, deployment: deployment, configuration: configuration))
         self.policy = policy
         self.sourceConnections = sourceConnections
         self.deployment = deployment
@@ -131,7 +265,6 @@ struct DashboardView: View {
             policy: policy, configuration: configuration, deployment: deployment,
             deviceName: { SyncHistorySettingsView.currentDeviceName }
         ))
-        _operational = State(initialValue: OperationalStore(provider: OperationalClient(authorization: sourceConnections.authorization)))
     }
     @State private var screenPage = 0
     #if os(macOS)
@@ -155,6 +288,15 @@ struct DashboardView: View {
     var body: some View {
         let viewPolicy = dashboardViewPolicy
         rootNavigation
+        #if os(macOS)
+        .onAppear { data.windowOpened() }
+        .onDisappear { data.windowClosed() }
+        .onChange(of: data.settingsRequested, initial: true) { _, requested in
+            guard requested else { return }
+            data.settingsRequested = false
+            showSettings = true
+        }
+        #endif
         .modifier(DashboardSyncLifecycle(sync: sync, configuration: configuration, deployment: deployment))
         #if os(macOS)
         // Menu commands are app-wide notifications; only the key window acts on them.
@@ -588,22 +730,7 @@ struct DashboardView: View {
         }
     }
     private var attentionList: some View { AttentionView(report: { attentionReport(at: $0) }, store: store) }
-    private func attentionReport(at now: Date) -> AttentionReport {
-        // Only sources that a card shows are read, so only those can be judged.
-        let shown = Set(liveSources.map(\.id))
-        return Attention.evaluate(AttentionInput(
-            hosts: store.hosts,
-            hostsLoaded: store.lastSuccess != nil,
-            hostsInterrupted: store.error != nil,
-            alerts: store.alerts,
-            alertsLoaded: store.alertsLoaded,
-            alertsUnavailable: store.alertsUnavailable,
-            sources: policy.allows(.homepage) ? deployment.configuration.sources.filter { shown.contains($0.id) }.map {
-                AttentionSource(id: $0.id, title: $0.title, snapshot: operational.snapshots[$0.id])
-            } : [],
-            hostsAsOf: store.isDemo ? store.startedAt : nil
-        ), now: now)
-    }
+    private func attentionReport(at now: Date) -> AttentionReport { data.attentionReport(at: now) }
     /// True while a saved session is being restored, so sample computers never appear first.
     private var awaitingRealComputers: Bool { restoringSession && hasSignedIn }
     private var isPollingActive: Bool {
@@ -723,13 +850,7 @@ struct DashboardView: View {
     private var hasHostCards: Bool {
         configuration.configuration.cards.contains { !isMissingSource($0.id) && ["hosts", "hostChart"].contains($0.type) && $0.binding.source == "beszel" && policy.resolve(card: $0, source: nil) == nil }
     }
-    private var liveSources: [OperationalSource] {
-        configuration.configuration.cards.compactMap { card in
-            guard !isMissingSource(card.id) else { return nil }
-            let source = deployment.configuration.source(id: card.binding.source)
-            return policy.resolve(card: card, source: source) == nil ? source : nil
-        }
-    }
+    private var liveSources: [OperationalSource] { data.liveSources }
     private var runtimeRules: DashboardPresentationRules {
         let compactGrid = configuration.configuration.cards.allSatisfy { $0.presentationDensity == .compact }
         return .init(density: compactGrid ? .compact : .standard, visualDensity: configuration.configuration.resolvedVisualDensity)

@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E01F52754B3CBAA22021CECB /* MacMenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB1B2EE2ACAC48BE8A7C8EA /* MacMenuBar.swift */; };
+		5DF33C5B3F7BD881F7E46502 /* MacMenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB1B2EE2ACAC48BE8A7C8EA /* MacMenuBar.swift */; };
+		25F811D435AD0B2E4C5D0019 /* MacMenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB1B2EE2ACAC48BE8A7C8EA /* MacMenuBar.swift */; };
+		6BC85137B552BDD79CC5678C /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
+		21D1BB4B853769328086BCED /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
+		BAA54D0B876DA2F5186623EA /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
+		24C91C3DA7DFD94388430DDC /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
+		7554DDA23A8D3FB5BF85E4DC /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
 		0167D33A8BD52682FA57ADCF /* HomepageLayoutInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457682AE646382689779ECEC /* HomepageLayoutInventory.swift */; };
 		01E1AFEE99BF85BA4DA6AA99 /* BoardImportEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC99C97040A923E0DCB7C27 /* BoardImportEvidence.swift */; };
 		0221B94FBAF647706C50F80A /* DashboardImportChoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC8315BCCF02F0688F1F3FB /* DashboardImportChoicesView.swift */; };
@@ -555,6 +563,7 @@
 		1AB5AA43B1CE91F56DD3B71A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1BB8946AC8CBC53569D3877F /* DeploymentConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeploymentConfiguration.swift; sourceTree = "<group>"; };
 		1CAFF25D6FACFBAF7622D674 /* ObservedTimeSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservedTimeSeries.swift; sourceTree = "<group>"; };
+		43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarSummary.swift; sourceTree = "<group>"; };
 		1E746BF4F620EFB59E58FED1 /* SourceFieldsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceFieldsEditor.swift; sourceTree = "<group>"; };
 		1EC99C97040A923E0DCB7C27 /* BoardImportEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardImportEvidence.swift; sourceTree = "<group>"; };
 		21110479F223F3F2CA3283FA /* NativeLayoutOverrides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeLayoutOverrides.swift; sourceTree = "<group>"; };
@@ -665,6 +674,7 @@
 		E1F3CB8373947EAB6D21370D /* FleetHealthRollup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FleetHealthRollup.swift; sourceTree = "<group>"; };
 		E37738410903A4B15810F0FA /* AgentActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
 		E41B3EE7648072E97A837373 /* MiraditaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiraditaApp.swift; sourceTree = "<group>"; };
+		5AB1B2EE2ACAC48BE8A7C8EA /* MacMenuBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMenuBar.swift; sourceTree = "<group>"; };
 		E5ADABAF9DE5758414C9A452 /* MiraditaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MiraditaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E6C104B33FDC876A1D07E35A /* DashboardViewEditPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewEditPolicy.swift; sourceTree = "<group>"; };
 		E84AF237EDABA24F90357FC4 /* SourceConnectionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceConnectionCoordinator.swift; sourceTree = "<group>"; };
@@ -772,6 +782,7 @@
 				39870469D5A63D9DD72889A5 /* Localizable.xcstrings */,
 				B63A02BD936F44771595AE79 /* MetricFormatting.swift */,
 				E41B3EE7648072E97A837373 /* MiraditaApp.swift */,
+				5AB1B2EE2ACAC48BE8A7C8EA /* MacMenuBar.swift */,
 				CBA710B84C0147091980FC46 /* PrivacyInfo.xcprivacy */,
 				ED6FE193FE7895DC710F9C17 /* SavedLayoutNameEditor.swift */,
 				D81A8FEA29FA9894241D4623 /* SavedLayoutsView.swift */,
@@ -869,6 +880,7 @@
 				29FEA40EF55F8DD0125AFF82 /* NamedDashboardLayout.swift */,
 				21110479F223F3F2CA3283FA /* NativeLayoutOverrides.swift */,
 				1CAFF25D6FACFBAF7622D674 /* ObservedTimeSeries.swift */,
+				43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */,
 				716529551F0D11FDA92422D3 /* OperationalClient.swift */,
 				D6021EF8E0E3C0666B43E1AC /* OperationalSnapshots.swift */,
 				64A84ABE09846AC1FB38278E /* OperationalStore.swift */,
@@ -1275,10 +1287,12 @@
 				BD9072B5ECE9AF42093D5CDC /* MetricSeries.swift in Sources */,
 				7280A44BEBC3DDA6D38A0F90 /* MetricThresholds.swift in Sources */,
 				02B1C78EE0AF712D7E533AE9 /* MiraditaApp.swift in Sources */,
+				25F811D435AD0B2E4C5D0019 /* MacMenuBar.swift in Sources */,
 				4C8B7CC2D9EA2765AC07A71A /* Models.swift in Sources */,
 				36486A952BD6A5C9F71333D4 /* NamedDashboardLayout.swift in Sources */,
 				3A7E9D06E1091B7B25622E64 /* NativeLayoutOverrides.swift in Sources */,
 				8F2C9864485FEFB2CF38B03C /* ObservedTimeSeries.swift in Sources */,
+				BAA54D0B876DA2F5186623EA /* MenuBarSummary.swift in Sources */,
 				B6A59427D1A60B960DB05F84 /* OperationalClient.swift in Sources */,
 				44716195CBAD2BF6EB256126 /* OperationalSnapshots.swift in Sources */,
 				BC3C7BA44AD34B0DBF36B688 /* OperationalStore.swift in Sources */,
@@ -1389,10 +1403,12 @@
 				876417EC2D227A3CF7C5714F /* MetricSeries.swift in Sources */,
 				724504130045ADEB90F8AFCE /* MetricThresholds.swift in Sources */,
 				FA1E38E11C8FD6F86E2C6E43 /* MiraditaApp.swift in Sources */,
+				E01F52754B3CBAA22021CECB /* MacMenuBar.swift in Sources */,
 				2943021289662703019C8413 /* Models.swift in Sources */,
 				DFB36A3C553651E19FB7A446 /* NamedDashboardLayout.swift in Sources */,
 				1DBEE02D7AF47B9C6BB21CEC /* NativeLayoutOverrides.swift in Sources */,
 				A7F53B4CA3E0D00723C0BA52 /* ObservedTimeSeries.swift in Sources */,
+				21D1BB4B853769328086BCED /* MenuBarSummary.swift in Sources */,
 				40154FBDDF1BBAAEE557ECAC /* OperationalClient.swift in Sources */,
 				F68FB01361254E26A3EF6877 /* OperationalSnapshots.swift in Sources */,
 				7F8423A2C02ADFBD389A5E83 /* OperationalStore.swift in Sources */,
@@ -1493,6 +1509,7 @@
 				0CF8D83A5566B1C14F5BFEEE /* NamedDashboardLayout.swift in Sources */,
 				28B84A63C849193E356708FD /* NativeLayoutOverrides.swift in Sources */,
 				5A653D0C6B3D201DC8574981 /* ObservedTimeSeries.swift in Sources */,
+				24C91C3DA7DFD94388430DDC /* MenuBarSummary.swift in Sources */,
 				1F6DB1112D426D221183E102 /* OperationalClient.swift in Sources */,
 				4B602C3EEB29C2FA41CEA1CF /* OperationalSnapshots.swift in Sources */,
 				51C959076AEBFCA2004BEC37 /* OperationalStore.swift in Sources */,
@@ -1574,6 +1591,7 @@
 				F50C8EF41D54C7C0F0E9B404 /* NamedDashboardLayout.swift in Sources */,
 				600BD638B36C45C24CE17DCF /* NativeLayoutOverrides.swift in Sources */,
 				04B7421F815F139EB05B3B53 /* ObservedTimeSeries.swift in Sources */,
+				7554DDA23A8D3FB5BF85E4DC /* MenuBarSummary.swift in Sources */,
 				F6A33B45A57B17B5A88147F2 /* OperationalClient.swift in Sources */,
 				DE7900AE46BE82764E09392D /* OperationalSnapshots.swift in Sources */,
 				4F919FCF1A29E55C1C2EA1C0 /* OperationalStore.swift in Sources */,
@@ -1708,10 +1726,12 @@
 				AAF768EA3C31E5BBFECB4947 /* MetricSeries.swift in Sources */,
 				6451B1D818955D58C518F0F2 /* MetricThresholds.swift in Sources */,
 				0A971E9F0A99AE8FC4EF63AC /* MiraditaApp.swift in Sources */,
+				5DF33C5B3F7BD881F7E46502 /* MacMenuBar.swift in Sources */,
 				090A3069030ECBDA93A4A2CC /* Models.swift in Sources */,
 				2E26C96E5578265C47429BAB /* NamedDashboardLayout.swift in Sources */,
 				770BA6929B43969EAC4ED0A7 /* NativeLayoutOverrides.swift in Sources */,
 				E69138CB82E428E0CE898C3C /* ObservedTimeSeries.swift in Sources */,
+				6BC85137B552BDD79CC5678C /* MenuBarSummary.swift in Sources */,
 				E3ACBE155FDF5BADCE419D09 /* OperationalClient.swift in Sources */,
 				18177ADAEFBFBCAC0C5308E8 /* OperationalSnapshots.swift in Sources */,
 				5DCE68EC0A008CC3227DE01F /* OperationalStore.swift in Sources */,
