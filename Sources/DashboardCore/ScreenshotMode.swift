@@ -138,6 +138,12 @@ public extension ScreenshotScene {
             let unconstrained: @convention(block) (AnyObject, NSRect, NSScreen?) -> NSRect = { _, frame, _ in frame }
             method_setImplementation(method, imp_implementationWithBlock(unconstrained))
         }
+        // Draw the window as the active one without ever taking focus.
+        for name in ["_hasActiveAppearance", "_hasKeyAppearance", "hasKeyAppearance", "hasMainAppearance", "isKeyWindow", "isMainWindow"] {
+            guard let method = class_getInstanceMethod(type(of: window), NSSelectorFromString(name)) else { continue }
+            let always: @convention(block) (AnyObject) -> Bool = { _ in true }
+            method_setImplementation(method, imp_implementationWithBlock(always))
+        }
         let right = NSScreen.screens.map(\.frame.maxX).max() ?? 0
         let frame = NSRect(x: right + 2_000, y: 0, width: 1_280, height: 800)
         window.setFrame(frame, display: true)
@@ -149,6 +155,8 @@ public extension ScreenshotScene {
             fail("window \(window.frame) still on screens \(NSScreen.screens.map(\.frame))", 3)
         }
         window.alphaValue = 1
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
         try? await Task.sleep(for: .seconds(6))
         // CGWindowListCreateImage is gone from the SDK but still lets a process image its own window.
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
