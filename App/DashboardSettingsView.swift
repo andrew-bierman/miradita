@@ -25,6 +25,9 @@ struct DashboardSettingsView<Destination: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var confirmDisconnect = false
+    #if os(macOS)
+    @AppStorage(MiraditaMenuBar.preferenceKey) private var showsMenuBarExtra = true
+    #endif
     @State private var selectedRoute: Route?
 
     var body: some View {
@@ -142,6 +145,12 @@ struct DashboardSettingsView<Destination: View>: View {
                           icon: "icloud.and.arrow.up", route: .syncHistory)
                 }
             }
+            #if os(macOS)
+            Section("Menu bar") {
+                Toggle("Show in menu bar", isOn: $showsMenuBarExtra)
+                    .accessibilityIdentifier("settings-menubar")
+            }
+            #endif
             Section("Advanced") {
                 entry("Import & configuration", detail: "Preview a board before replacing your layout",
                       icon: "square.and.arrow.down", route: .advanced)
