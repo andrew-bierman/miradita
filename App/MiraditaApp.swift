@@ -1511,7 +1511,7 @@ struct HostHistoryView: View {
                         } else {
                             Chart {
                                 ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })) { point in
-                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)"))
+                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)"), stacking: .unstacked)
                                         .interpolationMethod(.catmullRom)
                                         .foregroundStyle(by: .value("Metric", "CPU"))
                                         .opacity(0.14)
@@ -1521,7 +1521,7 @@ struct HostHistoryView: View {
                                         .foregroundStyle(by: .value("Metric", "CPU"))
                                 }
                                 ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.memory })) { point in
-                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)"))
+                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)"), stacking: .unstacked)
                                         .interpolationMethod(.catmullRom)
                                         .foregroundStyle(by: .value("Metric", "RAM"))
                                         .opacity(0.14)
