@@ -1557,9 +1557,6 @@ struct ConnectionView: View {
                 connectButton
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 460)
-        #endif
         #endif
         #if AUTH_ACCEPTANCE
         .task {
@@ -1687,9 +1684,6 @@ struct AboutPrivacyView: View {
                     #endif
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 540, minHeight: 460)
-        #endif
         #endif
     }
     @ViewBuilder private var aboutSections: some View {
