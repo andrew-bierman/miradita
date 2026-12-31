@@ -48,8 +48,21 @@ public final class KeychainSourceCredentialStore: SourceCredentialStoring, @unch
     }
     public func load(_ reference: SourceAuthorizationReference) throws -> SourceCredential? {
         try lock.withLock {
-            var request = query(reference); request[kSecMatchLimit as String] = kSecMatchLimitOne; request[kSecReturnData as String] = true
-            let (status, value) = access.copy(request)
+            var (status, value) = copy(query(reference))
+            if synchronizable {
+                // Credentials saved before iCloud Keychain was turned on move there, so other devices receive them.
+                var local = query(reference)
+                local[kSecAttrSynchronizable as String] = false
+                if status == errSecSuccess {
+                    // A leftover copy would bring a forgotten credential back.
+                    _ = access.delete(local)
+                } else if status == errSecItemNotFound {
+                    (status, value) = copy(local)
+                    if status == errSecSuccess, let data = value as? Data, store(data, for: reference) == errSecSuccess {
+                        _ = access.delete(local)
+                    }
+                }
+            }
             if status == errSecItemNotFound { return nil }
             guard status == errSecSuccess, let data = value as? Data,
                   let payload = try? JSONDecoder().decode(Payload.self, from: data), payload.reference == reference,
@@ -62,16 +75,27 @@ public final class KeychainSourceCredentialStore: SourceCredentialStoring, @unch
         try lock.withLock {
             guard credential.method == reference.method else { throw SourceAuthorizationError.invalidCredential }
             let data = try JSONEncoder().encode(Payload(reference: reference, username: credential.username, secret: credential.secret))
-            let accessible: CFString = synchronizable ? kSecAttrAccessibleWhenUnlocked : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            let attributes: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: accessible]
-            let match = query(reference)
-            let status = access.add(match.merging(attributes) { _, new in new })
-            guard (status == errSecDuplicateItem ? access.update(match, attributes: attributes) : status) == errSecSuccess else { throw SourceAuthorizationError.secureStorage }
+            guard store(data, for: reference) == errSecSuccess else { throw SourceAuthorizationError.secureStorage }
         }
+    }
+    private func copy(_ match: [String: Any]) -> (OSStatus, CFTypeRef?) {
+        var request = match
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        request[kSecReturnData as String] = true
+        return access.copy(request)
+    }
+    private func store(_ data: Data, for reference: SourceAuthorizationReference) -> OSStatus {
+        let accessible: CFString = synchronizable ? kSecAttrAccessibleWhenUnlocked : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let attributes: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: accessible]
+        let match = query(reference)
+        let status = access.add(match.merging(attributes) { _, new in new })
+        return status == errSecDuplicateItem ? access.update(match, attributes: attributes) : status
     }
     public func delete(_ reference: SourceAuthorizationReference) throws {
         try lock.withLock {
-            guard [errSecSuccess, errSecItemNotFound].contains(access.delete(query(reference))) else { throw SourceAuthorizationError.secureStorage }
+            var match = query(reference)
+            if synchronizable { match[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny }
+            guard [errSecSuccess, errSecItemNotFound].contains(access.delete(match)) else { throw SourceAuthorizationError.secureStorage }
         }
     }
 }

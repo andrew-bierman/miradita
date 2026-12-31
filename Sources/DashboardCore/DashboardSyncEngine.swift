@@ -105,7 +105,8 @@ public enum DashboardSyncChoice: Equatable, Sendable {
     private struct Record: Codable, Equatable {
         static let maximumAncestors = 8
         var deviceID = UUID().uuidString
-        var isEnabled = false
+        /// On until the user turns it off; a saved record keeps their choice.
+        var isEnabled = true
         var collectionID: String?
         var needsAccountReview = false
         var revision = 0
@@ -145,7 +146,12 @@ public enum DashboardSyncChoice: Equatable, Sendable {
         self.now = now
         let allowed = policy.allows(.iCloudSync)
         let saved = allowed ? deviceStore.data(forKey: Self.deviceRecordKey) : nil
-        record = saved.flatMap { try? DashboardJSONCoders.decoder.decode(Record.self, from: $0) } ?? Record()
+        if let saved {
+            // An unreadable record may have said "off", so it never turns sync back on.
+            record = (try? DashboardJSONCoders.decoder.decode(Record.self, from: saved)) ?? Record(isEnabled: false)
+        } else {
+            record = Record()
+        }
         status = allowed ? .off : .unavailable
         guard allowed else { return }
         publishRecord()
@@ -211,9 +217,12 @@ public enum DashboardSyncChoice: Equatable, Sendable {
             reconcile(.external)
         case .accountChange:
             createdCollectionThisSession = false
-            record.needsAccountReview = true
-            // The in-memory flag still pauses this session if the record cannot be saved.
-            try? saveRecord()
+            // A device that never synced holds nothing from another account to protect.
+            if record.collectionID != nil {
+                record.needsAccountReview = true
+                // The in-memory flag still pauses this session if the record cannot be saved.
+                try? saveRecord()
+            }
             reconcile(.external)
         case .quotaViolation:
             status = .failed("iCloud storage for this app is full. Dashboards on this device are saved, but may not reach your other devices.")
@@ -329,7 +338,9 @@ public enum DashboardSyncChoice: Equatable, Sendable {
                     status = .paused(.accountChanged)
                 }
             } else if record.collectionID == nil {
-                try replaceICloud(nil)
+                // A new installation can run before iCloud has downloaded the account's data set.
+                // Uploading its untouched board would compete with that copy, so it waits for a real change.
+                if hasLocalContentToShare { try replaceICloud(nil) } else { status = .current }
             } else {
                 status = .paused(.cloudDataMissing)
             }
@@ -446,6 +457,11 @@ public enum DashboardSyncChoice: Equatable, Sendable {
     }
 
     // MARK: Local state
+
+    private var hasLocalContentToShare: Bool {
+        let layouts = configuration.layouts
+        return layouts.count != 1 || !layouts[0].isUntouchedDefault || deployment.configuration != .empty
+    }
 
     private func requireReadableLocalState() throws {
         // An unreadable store looks empty in memory; syncing it would delete everything elsewhere.

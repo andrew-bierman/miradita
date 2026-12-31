@@ -9,9 +9,10 @@ Owner issue: [#9](https://github.com/andrew-bierman/miradita/issues/9).
   `kSecAttrAccessGroup` (Data Protection Keychain on macOS). The selected-identity pointer is written
   only after the credential write succeeds. `delete(_:)` removes a known account even with a corrupt
   selection, and explicit `deleteAll()` purges unselected or partially written sessions as well.
-  Release builds never enable iCloud Keychain sync: `CapabilityPolicy.release` excludes `.iCloudSync`,
-  and `DashboardSyncPolicy.keychainSyncEnabled` requires that capability as well as the stored
-  preference. The development-only opt-in uses `kSecAttrAccessibleWhenUnlocked` when synchronizing.
+  iCloud Keychain sync is an opt-in: `DashboardSyncPolicy.keychainSyncEnabled` requires the
+  `.iCloudSync` capability and the stored preference. Synchronizing items use
+  `kSecAttrAccessibleWhenUnlocked`. Turning it on moves a device's existing sign-ins into the
+  synchronizable items when they are next read; forgetting then removes both kinds.
 - **Source credentials (`KeychainSourceCredentialStore`)**: Stored separately from Beszel sign-in,
   keyed by the opaque `SourceAuthorizationReference.id` (`basic` / `bearer`). Decoding verifies the
   full stored reference equals the requested reference, so a forged reference with the same UUID but a

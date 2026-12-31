@@ -35,13 +35,15 @@ private final class RecordingSyncStore: KeyValueSyncStore, @unchecked Sendable {
     let engine: DashboardSyncEngine
 
     init(cloud: RecordingSyncStore, name: String = "Device", policy: CapabilityPolicy = .development,
-         prepare: (UserDefaults) -> Void = { _ in }) {
+         freshInstall: Bool = false, prepare: (UserDefaults) -> Void = { _ in }) {
         defaults = UserDefaults(suiteName: suite)!
         prepare(defaults)
         self.cloud = cloud
         configuration = ConfigurationStore(defaults: defaults, arguments: [], policy: policy)
         deployment = DeploymentStore(defaults: defaults, arguments: [])
         engine = Self.makeEngine(cloud, defaults, configuration, deployment, changes, name, policy)
+        // Most scenarios begin with sync off and turn it on at a chosen moment.
+        if !freshInstall { engine.setEnabled(false) }
     }
 
     static func makeEngine(_ cloud: RecordingSyncStore, _ defaults: UserDefaults, _ configuration: ConfigurationStore,
@@ -86,8 +88,8 @@ final class DashboardSyncEngineTests: XCTestCase {
     @MainActor private var devices: [Device] = []
 
     @MainActor private func device(_ cloud: RecordingSyncStore, _ name: String = "Device", policy: CapabilityPolicy = .development,
-                        prepare: (UserDefaults) -> Void = { _ in }) -> Device {
-        let device = Device(cloud: cloud, name: name, policy: policy, prepare: prepare)
+                        freshInstall: Bool = false, prepare: (UserDefaults) -> Void = { _ in }) -> Device {
+        let device = Device(cloud: cloud, name: name, policy: policy, freshInstall: freshInstall, prepare: prepare)
         devices.append(device)
         return device
     }
@@ -149,16 +151,13 @@ final class DashboardSyncEngineTests: XCTestCase {
         XCTAssertEqual(tv.names, ["Everyday", "Local"])
     }
 
-    @MainActor func testSyncIsOffUntilEnabledAndPersistsAcrossRelaunch() throws {
+    @MainActor func testSyncIsOnByDefaultAndTurningItOffPersistsAcrossRelaunch() throws {
         defer { finish() }
         let cloud = RecordingSyncStore()
-        let phone = device(cloud)
+        let phone = device(cloud, freshInstall: true)
+        XCTAssertTrue(phone.engine.isEnabled)
         phone.engine.start()
         phone.add("Home")
-        XCTAssertEqual(phone.engine.status, .off)
-        XCTAssertEqual(cloud.writtenKeys, [])
-
-        phone.engine.setEnabled(true)
         XCTAssertEqual(phone.engine.status, .current)
         XCTAssertEqual(try payload(cloud).layouts.map(\.name), ["Everyday", "Home"])
 
@@ -173,12 +172,48 @@ final class DashboardSyncEngineTests: XCTestCase {
         XCTAssertEqual(cloud.writtenKeys.count, writes)
 
         relaunched.setEnabled(false)
+        let off = Device.makeEngine(cloud, phone.defaults, phone.configuration, phone.deployment, ManualChangeObserver(), "iPhone", .development)
+        XCTAssertFalse(off.isEnabled)
+        XCTAssertEqual(off.status, .off)
         XCTAssertTrue(phone.configuration.createLayout(name: "Offline"))
         relaunched.localConfigurationDidChange()
         XCTAssertFalse(changes.isActive)
         XCTAssertFalse(try payload(cloud).layouts.contains { $0.name == "Offline" })
         relaunched.setEnabled(true)
         XCTAssertTrue(try payload(cloud).layouts.contains { $0.name == "Offline" })
+    }
+
+    // MARK: First launch
+
+    @MainActor func testNewDeviceDoesNotUploadItsUntouchedBoardBeforeICloudArrives() throws {
+        defer { finish() }
+        let phone = device(RecordingSyncStore(), "iPhone", freshInstall: true)
+        phone.engine.start()
+        phone.add("Home")
+
+        // The new device launches before iCloud has downloaded anything, then quits.
+        let tv = device(RecordingSyncStore(), "Apple TV", freshInstall: true)
+        tv.engine.start()
+        XCTAssertEqual(tv.engine.status, .current)
+        XCTAssertEqual(tv.cloud.writtenKeys, [])
+
+        // On the next launch the account's data set is there: it is adopted, not treated as another account.
+        tv.cloud.replaceContents(phone.cloud.contents)
+        let changes = ManualChangeObserver()
+        let relaunched = Device.makeEngine(tv.cloud, tv.defaults, tv.configuration, tv.deployment, changes, "Apple TV", .development)
+        relaunched.start()
+        XCTAssertEqual(relaunched.status, .current)
+        XCTAssertEqual(tv.names, ["Everyday", "Home"])
+        XCTAssertEqual(try payload(tv.cloud).layouts.map(\.name), ["Everyday", "Home"])
+    }
+
+    @MainActor func testAccountChangeBeforeTheFirstSyncDoesNotPause() throws {
+        defer { finish() }
+        let tv = device(RecordingSyncStore(), "Apple TV", freshInstall: true)
+        tv.engine.start()
+        tv.changes.send(.accountChange)
+        XCTAssertEqual(tv.engine.status, .current)
+        XCTAssertEqual(tv.cloud.writtenKeys, [])
     }
 
     // MARK: Initial merge

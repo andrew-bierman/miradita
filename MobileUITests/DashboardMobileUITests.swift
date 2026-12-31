@@ -181,6 +181,34 @@ final class DashboardMobileUITests: XCTestCase {
         closeConfiguration(app)
     }
 
+    @MainActor func testICloudSyncIsOnByDefaultAndTurningItOffPersists() {
+        continueAfterFailure = false
+        let app = launchStandardBoard()
+        let entry = app.buttons["settings-syncHistory"]
+        let toggle = app.switches["sync-history-enabled"]
+        func openSync() {
+            openSettings(app)
+            reveal(entry, in: app)
+            entry.tap()
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        }
+        func closeSync() {
+            tapBarButton("sync-history-close", title: "Version History & Sync", in: app)
+            closeSettings(app)
+        }
+        openSync()
+        XCTAssertEqual(toggle.value as? String, "1", "A new installation syncs without being asked")
+        capture("mobile-sync-default")
+        flip(toggle, to: "0")
+        closeSync()
+        app.terminate()
+        app.launch()
+        openSync()
+        XCTAssertEqual(toggle.value as? String, "0", "Turning sync off must survive a relaunch")
+        flip(toggle, to: "1")
+        closeSync()
+    }
+
     @MainActor func testDetailedDensityChangesDashboardAndPersists() {
         continueAfterFailure = false
         let app = launchStandardBoard()

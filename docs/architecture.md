@@ -42,7 +42,11 @@ Miradita is the selected product name. Legacy technical asset/project names do n
 
 ## iCloud sync
 
-Sync is gated by the `iCloudSync` capability: Release builds disable both iCloud configuration sync and iCloud Keychain credential sync (`DashboardSyncPolicy.keychainSyncEnabled`) and never open the iCloud store. In development builds it is off until enabled under Settings → Version History & Sync. Local stores stay authoritative, so editing never depends on iCloud or a network.
+Sync is gated by the `iCloudSync` capability, which Release and development builds enable. It is on by default on each device; turning it off under Settings → Version History & Sync is remembered. A device whose board is still the untouched default, with no sources, uploads nothing until it has a change to share, so a new installation cannot compete with data iCloud has not downloaded yet. Local stores stay authoritative, so editing never depends on iCloud or a network.
+
+Only builds signed with the `com.biermancollective.miradita.app` identifier share one key-value store: the `CloudDebug` and `CloudRelease` configurations on tvOS, iOS and macOS, which is what TestFlight ships. `Debug`, `Release`, and the unsigned GitHub archives do not sync with them. Watch and Vision do not sync.
+
+iCloud Keychain sync stays opt-in per device. Sign-ins already saved on a device move to iCloud Keychain the next time they are read after it is turned on.
 
 | Shared | Kept on each device |
 | --- | --- |
@@ -57,4 +61,4 @@ A payload carries the ID of its data set. A different or missing data set pauses
 
 The payload and its history share the 1 MB key-value quota. A larger collection reports an error and stays local; supporting the full 8 MiB collection would need a CloudKit transport.
 
-Before enabling sync in Release: give all platforms one shared key-value store identifier (the entitlements currently derive it from each target's bundle ID, so targets with different IDs do not share data), then verify signed phone/iPad ↔ Apple TV propagation, reconnect and account isolation.
+Signed phone/iPad ↔ Apple TV ↔ Mac propagation, reconnect and account isolation still need verification on physical devices.
