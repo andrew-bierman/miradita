@@ -12,7 +12,8 @@ private final class SyncKeychainFake: SessionKeychainAccess, @unchecked Sendable
     private func key(_ query: [String: Any]) -> String {
         let service = query[kSecAttrService as String] as? String ?? ""
         let account = query[kSecAttrAccount as String] as? String ?? ""
-        return "\(service):\(account)"
+        let synced = query[kSecAttrSynchronizable as String] as? Bool ?? false
+        return "\(service):\(account):\(synced)"
     }
 
     func copy(_ query: [String: Any]) -> (OSStatus, CFTypeRef?) {
@@ -46,8 +47,25 @@ private final class SyncKeychainFake: SessionKeychainAccess, @unchecked Sendable
     func delete(_ query: [String: Any]) -> OSStatus {
         lock.withLock {
             queries.append(query)
-            items.removeValue(forKey: key(query))
-            return errSecSuccess
+            // A service-wide or "any" delete matches several items, like the Keychain.
+            var match = [query]
+            if query[kSecAttrSynchronizable as String] as? String == kSecAttrSynchronizableAny as String {
+                match = [true, false].map { flag in query.merging([kSecAttrSynchronizable as String: flag]) { _, new in new } }
+            }
+            var removed = false
+            for item in match {
+                if item[kSecAttrAccount as String] != nil {
+                    if items.removeValue(forKey: key(item)) != nil { removed = true }
+                } else {
+                    let service = item[kSecAttrService as String] as? String ?? ""
+                    let suffix = ":\(item[kSecAttrSynchronizable as String] as? Bool ?? false)"
+                    for id in items.keys where id.hasPrefix(service + ":") && id.hasSuffix(suffix) {
+                        items[id] = nil
+                        removed = true
+                    }
+                }
+            }
+            return removed ? errSecSuccess : errSecItemNotFound
         }
     }
 }
@@ -228,7 +246,8 @@ final class ICloudSyncHistoryTests: XCTestCase {
         XCTAssertTrue(syncSourceStore.synchronizable)
         try syncSourceStore.save(cred, for: ref)
         XCTAssertEqual(try syncSourceStore.load(ref)?.secret, "synthetic-secret")
-        XCTAssertEqual(syncSourceFake.queries.last?[kSecAttrSynchronizable as String] as? Bool, true)
+        XCTAssertFalse(syncSourceFake.items.isEmpty)
+        XCTAssertTrue(syncSourceFake.items.keys.allSatisfy { $0.hasSuffix(":true") })
         XCTAssertEqual(syncSourceFake.writes.last?[kSecAttrAccessible as String] as? String, kSecAttrAccessibleWhenUnlocked as String)
 
         let sessionFake = SyncKeychainFake()
@@ -247,7 +266,44 @@ final class ICloudSyncHistoryTests: XCTestCase {
         XCTAssertTrue(syncSessionStore.synchronizable)
         try syncSessionStore.save(sessionCred)
         XCTAssertEqual(try syncSessionStore.loadSelected()?.token, "synthetic-token")
-        XCTAssertEqual(syncSessionFake.queries.last?[kSecAttrSynchronizable as String] as? Bool, true)
+        XCTAssertFalse(syncSessionFake.items.isEmpty)
+        XCTAssertTrue(syncSessionFake.items.keys.allSatisfy { $0.hasSuffix(":true") })
         XCTAssertEqual(syncSessionFake.writes.last?[kSecAttrAccessible as String] as? String, kSecAttrAccessibleWhenUnlocked as String)
+    }
+
+    func testTurningOnKeychainSyncMovesExistingSignInsToICloudKeychain() throws {
+        let fake = SyncKeychainFake()
+        let ref = try SourceAuthorizationReference(origin: URL(string: "https://source.example")!, method: .bearer)
+        let sourceCredential = try SourceCredential(method: .bearer, secret: "synthetic-secret")
+        let session = try SessionCredential(
+            identity: SessionIdentity(server: ServerAddress("https://beszel.example"), accountID: "user"),
+            token: "synthetic-token"
+        )
+        try KeychainSourceCredentialStore(service: "source", access: fake).save(sourceCredential, for: ref)
+        try KeychainSessionTokenStore(service: "session", access: fake).save(session)
+
+        // Next launch with the toggle on: this device's sign-ins move to the synchronizable items.
+        let sources = KeychainSourceCredentialStore(service: "source", synchronizable: true, access: fake)
+        let sessions = KeychainSessionTokenStore(service: "session", synchronizable: true, access: fake)
+        XCTAssertEqual(try sources.load(ref)?.secret, "synthetic-secret")
+        XCTAssertEqual(try sessions.loadSelected()?.token, "synthetic-token")
+        XCTAssertEqual(fake.items.count, 3)
+        XCTAssertTrue(fake.items.keys.allSatisfy { $0.hasSuffix(":true") })
+
+        // Forgetting leaves nothing to resurrect.
+        try sources.delete(ref)
+        try sessions.deleteAll()
+        XCTAssertNil(try sources.load(ref))
+        XCTAssertNil(try sessions.loadSelected())
+        XCTAssertEqual(fake.items, [:])
+    }
+
+    func testForgettingBeforeASignInMovedAlsoRemovesTheLocalCopy() throws {
+        let fake = SyncKeychainFake()
+        let ref = try SourceAuthorizationReference(origin: URL(string: "https://source.example")!, method: .bearer)
+        try KeychainSourceCredentialStore(service: "source", access: fake)
+            .save(SourceCredential(method: .bearer, secret: "synthetic-secret"), for: ref)
+        try KeychainSourceCredentialStore(service: "source", synchronizable: true, access: fake).delete(ref)
+        XCTAssertEqual(fake.items, [:])
     }
 }

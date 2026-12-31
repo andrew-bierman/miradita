@@ -66,7 +66,7 @@ App Store review and external Beta App Review are separate queues. Waiting for R
 ## Scope and feedback
 
 This candidate targets tvOS; other Apple platforms remain experimental and Android is unsupported.
-iCloud synchronization is a future enhancement, not part of this release.
+Layouts and source definitions sync through the user's own iCloud key-value storage. Sync is on by default and can be turned off under Settings → Version History & Sync. Passwords and tokens are not part of it.
 Homepage, Beszel and the healthy demo are enabled; experimental Homarr import and developer scenarios are disabled.
 Public support uses https://github.com/andrew-bierman/miradita/issues and privacy policy is at https://biermancollective.com/privacy-policy (Data Not Collected; privacy sign-off cleared). Keep private App Review contact details in Apple's private fields.
 Feedback should identify the build, screen and observed behavior; never include passwords, tokens or private configuration.

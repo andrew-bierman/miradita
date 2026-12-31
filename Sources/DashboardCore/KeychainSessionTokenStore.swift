@@ -84,7 +84,7 @@ public final class KeychainSessionTokenStore: SessionTokenStore, @unchecked Send
     /// Explicit user-requested forgetting includes unselected and partially written sessions.
     public func deleteAll() throws {
         lock.lock(); defer { lock.unlock() }
-        let status = access.delete(serviceQuery())
+        let status = access.delete(includingLocalCopies(serviceQuery()))
         if status != errSecItemNotFound { try check(status) }
     }
 
@@ -114,7 +114,28 @@ public final class KeychainSessionTokenStore: SessionTokenStore, @unchecked Send
         return value
     }
     private func read(account: String) throws -> Data? {
-        var value = query(account: account)
+        guard synchronizable else { return try read(query(account: account)) }
+        // Sign-ins saved before iCloud Keychain was turned on move there, so other devices receive them.
+        var local = query(account: account)
+        local[kSecAttrSynchronizable as String] = false
+        if let data = try read(query(account: account)) {
+            // A leftover copy would bring a forgotten sign-in back.
+            _ = access.delete(local)
+            return data
+        }
+        guard let data = try read(local) else { return nil }
+        if (try? write(data, account: account)) != nil { _ = access.delete(local) }
+        return data
+    }
+    /// Forgetting on a synchronizing device also removes a copy that was never moved.
+    private func includingLocalCopies(_ query: [String: Any]) -> [String: Any] {
+        guard synchronizable else { return query }
+        var value = query
+        value[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        return value
+    }
+    private func read(_ match: [String: Any]) throws -> Data? {
+        var value = match
         value[kSecMatchLimit as String] = kSecMatchLimitOne
         value[kSecReturnData as String] = true
         let (status, result) = access.copy(value)
@@ -134,7 +155,7 @@ public final class KeychainSessionTokenStore: SessionTokenStore, @unchecked Send
         } else { try check(status) }
     }
     private func remove(account: String) throws {
-        let status = access.delete(query(account: account))
+        let status = access.delete(includingLocalCopies(query(account: account)))
         if status != errSecItemNotFound { try check(status) }
     }
     private func check(_ status: OSStatus) throws {

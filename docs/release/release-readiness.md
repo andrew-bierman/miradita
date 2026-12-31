@@ -144,7 +144,7 @@ The public service returns invented data and does not proxy private monitoring s
 
 ## Scope boundaries
 
-iCloud sync is a future enhancement without an approved design, not a launch gate.
+iCloud sync ships on by default (see [architecture](../architecture.md#icloud-sync)); propagation between signed physical devices is not yet verified.
 Layouts and credentials are device-local; no synchronization entitlement is included.
 Other Apple-platform targets are experimental and unqualified for release.
 Android is not a supported target of this candidate.
