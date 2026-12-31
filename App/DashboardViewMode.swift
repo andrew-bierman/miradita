@@ -86,18 +86,22 @@ private struct NativeDashboardMode: ViewModifier {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Arrange", systemImage: "rectangle.grid.2x2", action: openLayout)
                                 .accessibilityIdentifier("dashboard-arrange-open")
+                                .labelStyle(.iconOnly)
                         }
                     }
                     if policy.exposesSettingsAction {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Settings", systemImage: "gearshape", action: openSettings)
                                 .accessibilityIdentifier("dashboard-settings-open")
+                                .labelStyle(.iconOnly)
                         }
                     }
                     if policy.exposesDoneAction {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done", systemImage: "checkmark") { mode = policy.modeAfterDone }
                                 .accessibilityIdentifier("dashboard-edit-done")
+                                // The tvOS navigation bar clips a title beside an icon.
+                                .labelStyle(.iconOnly)
                         }
                     }
                 } else if let entry = policy.editEntry {
