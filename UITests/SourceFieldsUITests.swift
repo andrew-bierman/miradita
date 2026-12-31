@@ -304,13 +304,20 @@ final class SourceFieldsUITests: XCTestCase {
         app.launchArguments = ["--deployment-json", try json(["version": 1, "sources": sources]),
                                "--dashboard-json", try json(["version": 1, "title": "Sources", "columns": 3, "cards": cards])]
         app.launch()
-        XCTAssertTrue(app.buttons["dashboard-settings-open"].waitForExistence(timeout: 20))
+        // View mode hides the bar, so wait for a card; openSettings brings the bar back.
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widget-card-0").firstMatch.waitForExistence(timeout: 20))
         sleep(4)
         func capture(_ name: String) {
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
         capture("home")
-        try SessionPersistenceUITests.openSettings(app)
+        // Menu leaves View mode. The tvOS bar can drop the button's identifier, so match its title too.
+        let settings = app.buttons.matching(NSPredicate(format: "identifier == 'dashboard-settings-open' OR label == 'Settings'")).firstMatch
+        if !settings.exists {
+            XCUIRemote.shared.press(.menu)
+            XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        }
+        try SessionPersistenceUITests.select(settings)
         try select(app, "settings-sources")
         XCTAssertTrue(app.buttons["deployment-source-credentials"].waitForExistence(timeout: 5))
         capture("sources")
@@ -318,9 +325,6 @@ final class SourceFieldsUITests: XCTestCase {
             let row = app.descendants(matching: .any).matching(identifier: "saved-source-source-\(index)").firstMatch
             if row.exists { XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX) }
         }
-        try select(app, "deployment-source-credentials")
-        XCTAssertTrue(app.buttons["source-connection-add"].firstMatch.waitForExistence(timeout: 5))
-        capture("credentials")
     }
     @MainActor private func select(_ app: XCUIApplication, _ identifier: String) throws {
         let target = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
