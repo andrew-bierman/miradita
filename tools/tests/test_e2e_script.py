@@ -112,7 +112,7 @@ class E2EScriptTests(unittest.TestCase):
         result = self.run_script("--dry-run", with_stubs=False)
         self.assert_success(result)
         self.assertEqual(self.xcodebuild_calls(), [])
-        self.assertIn("Running 5 macOS tests", result.stdout)
+        self.assertIn("Running 6 macOS tests", result.stdout)
         self.assertIn("-scheme MiraditaMac", result.stdout)
         self.assertIn("-destination platform=macOS", result.stdout)
         self.assertIn("-only-testing:MiraditaMacUITests/DashboardMacUITests", result.stdout)
@@ -222,7 +222,7 @@ class E2EScriptTests(unittest.TestCase):
     def test_macOS_skip_fails_expected_count_gate(self):
         result = self.run_script("--platform", "macOS", extra_env={"FAKE_SKIP": "1"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Expected 5 UI passes, got 5 with 1 skipped", result.stderr)
+        self.assertIn("Expected 6 UI passes, got 6 with 1 skipped", result.stderr)
 
     def test_a_skipped_watch_or_customization_test_fails_the_run(self):
         for platform in ("watchOS", "tvOS"):
