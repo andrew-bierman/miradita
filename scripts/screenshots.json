@@ -1,87 +1,17 @@
 {
-  "version": 1,
-  "app": {
-    "name": "Miradita",
-    "scheme": "MiraditaMobile",
-    "bundle_id": "local.miradita.BeszelMobile"
-  },
-  "background": {
-    "gradient": [
-      "#062235",
-      "#094056",
-      "#12635F"
-    ]
+  "version": 2,
+  "palette": {"field": "#40113F", "headline": "#FFFFFF", "accent": "#FFE23A", "sub": "#E4CCFA", "bezel": "#14081A", "rim": "#8E6A99"},
+  "slides": {
+    "overview": {"headline": ["Your homelab,", "at a glance."], "sub": "Live CPU, memory and disk for every server."},
+    "host": {"headline": ["Spot the", "spike."], "sub": "History for CPU, memory, disk and network."},
+    "services": {"headline": ["Services,", "side by side."], "sub": "Queues, health checks and gauges as cards."},
+    "attention": {"headline": ["Know what", "needs you."], "sub": "Down servers and Beszel alerts in one list."},
+    "metrics": {"headline": ["Every sensor,", "charted."], "sub": "Cores, load, disks, network and temperatures."}
   },
   "targets": {
-    "iphone-6-9": {
-      "label": "iPhone 6.9\" Display",
-      "width": 1320,
-      "height": 2868,
-      "corner_radius": 88,
-      "bezel_width": 16,
-      "device_family": "iphone"
-    },
-    "ipad-13": {
-      "label": "iPad 13\" Display",
-      "width": 2064,
-      "height": 2752,
-      "corner_radius": 64,
-      "bezel_width": 18,
-      "device_family": "ipad"
-    },
-    "apple-tv": {
-      "label": "Apple TV 4K",
-      "width": 1920,
-      "height": 1080,
-      "corner_radius": 12,
-      "bezel_width": 14,
-      "device_family": "tv",
-      "scheme": "Miradita",
-      "bundle_id": "local.miradita.BeszelTV",
-      "slides": [
-        "dashboard",
-        "showcase"
-      ]
-    },
-    "macos": {
-      "label": "Mac Desktop",
-      "width": 2880,
-      "height": 1800,
-      "corner_radius": 32,
-      "bezel_width": 12,
-      "device_family": "mac",
-      "scheme": "MiraditaMac",
-      "bundle_id": "local.miradita.BeszelMac"
-    }
-  },
-  "slides": [
-    {
-      "id": "dashboard",
-      "filename": "01-dashboard.png",
-      "title": "Your servers at a glance",
-      "subtitle": "Follow CPU, memory and disk use in one dashboard.",
-      "accent": "#99F6E4",
-      "arguments": []
-    },
-    {
-      "id": "showcase",
-      "filename": "02-showcase.png",
-      "title": "Every service in one view",
-      "subtitle": "Track queues, workers, health checks and capacity gauges.",
-      "accent": "#99F6E4",
-      "arguments": [
-        "--screenshot-showcase"
-      ]
-    },
-    {
-      "id": "host",
-      "filename": "03-host.png",
-      "title": "Deep host telemetry",
-      "subtitle": "Inspect CPU, memory, disks, network and containers.",
-      "accent": "#99F6E4",
-      "arguments": [
-        "--screenshot-host"
-      ]
-    }
-  ]
+    "iphone-6-9": {"width": 1320, "height": 2868, "family": "iphone", "platform": "ios", "simulator": "iPhone 18 Pro Max", "slides": ["overview", "host", "services", "attention"]},
+    "ipad-13": {"width": 2064, "height": 2752, "family": "ipad", "platform": "ios", "simulator": "iPad Pro 13-inch (M5)", "slides": ["overview", "metrics", "services", "attention"], "text_size": "extra-extra-large"},
+    "apple-tv": {"width": 3840, "height": 2160, "family": "tv", "platform": "tvos", "simulator": "Apple TV 4K (4th generation)", "slides": ["overview", "services", "metrics"]},
+    "macos": {"width": 2880, "height": 1800, "family": "mac", "platform": "macos", "slides": ["overview", "metrics", "services", "attention"]}
+  }
 }

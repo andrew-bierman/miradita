@@ -1,85 +1,80 @@
 #!/usr/bin/env bash
+# Regenerate every App Store screenshot on a Mac: build, capture real app screens, frame them.
+# usage: scripts/app_store_screenshots.sh [iphone-6-9 ipad-13 apple-tv macos]   (default: all)
+# Uses its own throwaway simulators and launches the Mac app hidden, so nothing appears on screen.
+# Never uploads anything; App Store Connect is only changed by the asc-submit workflow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-root=${BUILD_ROOT:-"$HOME/.cache/screenshots-polish/miradita"}
-export TMPDIR="$HOME/.cache/screenshots-polish/tmp"
-mkdir -p "$TMPDIR" "$root/raw"
+export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
+root=${BUILD_ROOT:-"$HOME/.cache/miradita-screenshots"}
+raw="$root/raw"
 spec=scripts/screenshots.json
-field() { plutil -extract "$1" raw -o - "$spec"; }
-build() {
-  nice -n 10 xcodebuild -jobs 3 -project Miradita.xcodeproj -scheme "$1" \
-    -configuration Debug -destination "$2" -derivedDataPath "$root/dd-$1" "${@:3}" build
+mkdir -p "$raw"
+
+query() { python3 -I -c 'import json,sys
+value = json.load(open(sys.argv[1]))
+for key in sys.argv[2].split("/"): value = value[key]
+print(" ".join(value) if isinstance(value, list) else " ".join(value.keys()) if isinstance(value, dict) else value)' "$spec" "$1"; }
+
+# The asset catalog holds only launcher icons, which no capture shows. Leaving it out also avoids
+# actool failing without a message on some Xcode 27 installs.
+build() { # scheme destination derived-data [settings...]
+  local scheme=$1 destination=$2 data=$3; shift 3
+  nice -n 10 xcodebuild -jobs 3 -project Miradita.xcodeproj -scheme "$scheme" -configuration Debug \
+    -destination "$destination" -derivedDataPath "$data" \
+    EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets ASSETCATALOG_COMPILER_APPICON_NAME= "$@" build \
+    > "$root/build-$scheme.log" 2>&1 || { grep -E "error:|BUILD" "$root/build-$scheme.log" >&2; exit 1; }
 }
-sim() {
-  python3 -c 'import subprocess, sys
-subprocess.run(["xcrun", "simctl", *sys.argv[1:]], timeout=120, check=True)' "$@"
-}
-lookup_udid() {
-  xcrun simctl list devices available -j | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-target = sys.argv[1]
-for devs in d["devices"].values():
-    for dev in devs:
-        if dev["name"] == target:
-            print(dev["udid"])
-            sys.exit(0)
-' "$1"
-}
-capture_sim() (
-  target=$1; dev=$2; scheme=$3; bundle=$4; is_tv=$5; shift 5
-  id=$(lookup_udid "$dev")
-  if [[ -z "$id" ]]; then
-    id=$(xcrun simctl create "Miradita-$target-$$" "$dev")
-    trap 'xcrun simctl delete "$id"' EXIT
-  else
-    trap 'xcrun simctl shutdown "$id" 2>/dev/null || true' EXIT
-  fi
-  xcrun simctl bootstatus "$id" -b
-  sleep 5
-  if [[ "$is_tv" == "0" ]]; then
-    sim status_bar "$id" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-  fi
-  prod=$([[ "$is_tv" == "1" ]] && echo "Debug-appletvsimulator" || echo "Debug-iphonesimulator")
-  if ! xcrun simctl install "$id" "$root/dd-$scheme/Build/Products/$prod/$scheme.app"; then
-    xcrun simctl shutdown "$id" 2>/dev/null || true
-    xcrun simctl bootstatus "$id" -b
-    sleep 5
-    sim install "$id" "$root/dd-$scheme/Build/Products/$prod/$scheme.app"
-  fi
-  mkdir -p "$root/raw/$target"
-  for slide_spec in "$@"; do
-    sid=${slide_spec%%:*}
-    arg=${slide_spec#*:}
-    xcrun simctl terminate "$id" "$bundle" 2>/dev/null || true
-    sleep 1
-    if [[ -n "$arg" ]]; then
-      sim launch "$id" "$bundle" "$arg"
-    else
-      sim launch "$id" "$bundle"
-    fi
-    sleep 7
-    sim io "$id" screenshot "$root/raw/$target/$sid.png"
+
+sim=""
+cleanup() { if [[ -n "$sim" ]]; then xcrun simctl shutdown "$sim" 2>/dev/null || true; xcrun simctl delete "$sim" || true; sim=""; fi; }
+trap cleanup EXIT
+
+capture_simulator() { # target
+  local target=$1 platform scheme bundle sdk device scene
+  platform=$(query "targets/$target/platform")
+  if [[ $platform == tvos ]]; then scheme=Miradita bundle=local.miradita.BeszelTV sdk=appletvsimulator
+  else scheme=MiraditaMobile bundle=local.miradita.BeszelMobile sdk=iphonesimulator; fi
+  device=$(query "targets/$target/simulator")
+  sim=$(xcrun simctl create "MiraditaShots-$target" "$device")
+  xcrun simctl boot "$sim"
+  xcrun simctl bootstatus "$sim" >/dev/null
+  # Larger system text keeps a wide screen readable at store thumbnail size.
+  local text_size
+  text_size=$(query "targets/$target/text_size" 2>/dev/null) && xcrun simctl ui "$sim" content_size "$text_size"
+  build "$scheme" "id=$sim" "$root/dd-$scheme" CODE_SIGN_IDENTITY=-
+  xcrun simctl install "$sim" "$root/dd-$scheme/Build/Products/Debug-$sdk/$scheme.app"
+  rm -rf "${raw:?}/$target"; mkdir -p "$raw/$target"
+  for scene in $(query "targets/$target/slides"); do
+    xcrun simctl terminate "$sim" "$bundle" 2>/dev/null || true
+    # The status bar matches the sample times the app prints.
+    [[ $platform == tvos ]] || xcrun simctl status_bar "$sim" override --time "$(python3 -I -c 'import datetime; print(datetime.datetime.now().astimezone().isoformat(timespec="milliseconds"))')" \
+      --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+    xcrun simctl launch "$sim" "$bundle" --screenshot "$scene" --screenshot-appearance dark >/dev/null
+    sleep "${SETTLE_SECONDS:-12}"
+    xcrun simctl io "$sim" screenshot "$raw/$target/$scene.png"
   done
-)
+  cleanup
+}
 
-mobile=$(field app.scheme)
-mobile_id=$(field app.bundle_id)
-build "$mobile" "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
-capture_sim iphone-6-9 "iPhone 18 Pro Max" "$mobile" "$mobile_id" 0 "dashboard:" "showcase:--screenshot-showcase" "host:--screenshot-host"
-capture_sim ipad-13 "iPad Pro 13-inch (M5)" "$mobile" "$mobile_id" 0 "dashboard:" "showcase:--screenshot-showcase" "host:--screenshot-host"
+capture_mac() {
+  # A separate bundle id keeps captures away from the preferences of an installed app.
+  build MiraditaMac "platform=macOS" "$root/dd-MiraditaMac" CODE_SIGNING_ALLOWED=NO \
+    PRODUCT_BUNDLE_IDENTIFIER=local.miradita.screenshots
+  rm -rf "${raw:?}/macos"; mkdir -p "$raw/macos"
+  local scene
+  for scene in $(query "targets/macos/slides"); do
+    # -j launches hidden; the app moves its window off every screen before drawing it there.
+    open -n -g -j -W --stderr "$root/mac-window.log" "$root/dd-MiraditaMac/Build/Products/Debug/MiraditaMac.app" --args \
+      -ApplePersistenceIgnoreState YES -showsMenuBarExtra NO --screenshot "$scene" --screenshot-window "$raw/macos/$scene.png"
+    [[ -s "$raw/macos/$scene.png" ]] || { echo "Mac capture failed: $scene" >&2; tail -5 "$root/mac-window.log" >&2; exit 1; }
+  done
+}
 
-tv=$(field targets.apple-tv.scheme)
-tv_id=$(field targets.apple-tv.bundle_id)
-build "$tv" "generic/platform=tvOS Simulator" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
-capture_sim apple-tv "Apple TV 4K (4th generation) (at 1080p)" "$tv" "$tv_id" 1 "dashboard:" "showcase:--screenshot-showcase"
+targets=("$@")
+[[ ${#targets[@]} -gt 0 ]] || read -r -a targets <<<"$(query targets)"
+for target in "${targets[@]}"; do
+  if [[ $target == macos ]]; then capture_mac; else capture_simulator "$target"; fi
+done
 
-mac=$(field targets.macos.scheme)
-build "$mac" "platform=macOS" CODE_SIGNING_ALLOWED=NO
-mkdir -p "$root/raw/macos"
-nice -n 10 swift scripts/capture-window.swift "$root/dd-$mac/Build/Products/Debug/$mac.app" "$root/raw/macos/dashboard.png"
-nice -n 10 swift scripts/capture-window.swift "$root/dd-$mac/Build/Products/Debug/$mac.app" "$root/raw/macos/showcase.png" --screenshot-showcase
-nice -n 10 swift scripts/capture-window.swift "$root/dd-$mac/Build/Products/Debug/$mac.app" "$root/raw/macos/host.png" --screenshot-host
-
-nice -n 10 uv run --with pillow==12.2.0 python scripts/frame_asc_screenshots.py "$root/raw"
+nice -n 10 uv run --with pillow==12.2.0 --with resvg_py python scripts/frame_asc_screenshots.py "$raw" "${targets[@]}"
