@@ -15,6 +15,11 @@
 		BAA54D0B876DA2F5186623EA /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
 		24C91C3DA7DFD94388430DDC /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
 		7554DDA23A8D3FB5BF85E4DC /* MenuBarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B238210F2C07EAD19FE204 /* MenuBarSummary.swift */; };
+		042D34691999F275EB5CE50B /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */; };
+		3A2304E2B20A3C9FAECC2DEB /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */; };
+		990D8B64CC3119763888F70A /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */; };
+		23D7B0791302A8193C9A59DC /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */; };
+		BEEF3CB2EE56494BA7225A7B /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */; };
 		0167D33A8BD52682FA57ADCF /* HomepageLayoutInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457682AE646382689779ECEC /* HomepageLayoutInventory.swift */; };
 		01E1AFEE99BF85BA4DA6AA99 /* BoardImportEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC99C97040A923E0DCB7C27 /* BoardImportEvidence.swift */; };
 		0221B94FBAF647706C50F80A /* DashboardImportChoicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC8315BCCF02F0688F1F3FB /* DashboardImportChoicesView.swift */; };
@@ -616,6 +621,7 @@
 		7BF5CCE015A931D2AFDB45CA /* SourceConnectionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceConnectionSettingsView.swift; sourceTree = "<group>"; };
 		7D9CE7BF4288CF822046AA1F /* SourceFieldCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceFieldCatalog.swift; sourceTree = "<group>"; };
 		834116BD93724D477EC9F969 /* FixtureProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureProvider.swift; sourceTree = "<group>"; };
+		09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotMode.swift; sourceTree = "<group>"; };
 		83EB32CB3932C0C4F4393A44 /* CardFieldSelectionActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFieldSelectionActions.swift; sourceTree = "<group>"; };
 		840D8A653967C084931873BD /* SourceFieldsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceFieldsUITests.swift; sourceTree = "<group>"; };
 		84858F2FCD6D43CBB211DACA /* DashboardCardEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCardEditor.swift; sourceTree = "<group>"; };
@@ -858,6 +864,7 @@
 				2A12A3AAF7FFB76FAE2F9103 /* DeploymentStore.swift */,
 				454A4714D78466514270898E /* FixtureCustomWidget.swift */,
 				834116BD93724D477EC9F969 /* FixtureProvider.swift */,
+				09BBBA7EBD1BFEA1A39AAA24 /* ScreenshotMode.swift */,
 				E1F3CB8373947EAB6D21370D /* FleetHealthRollup.swift */,
 				FCDD53A5E9857C9580978FC7 /* HomarrBoardImporter.swift */,
 				43BAAE4D98941D0CF58D196A /* HomarrStatistics.swift */,
@@ -1263,6 +1270,7 @@
 				FA2DA5BD0C9B1FA2DFB0569F /* DeploymentStore.swift in Sources */,
 				16CA08C6F09778B73C91E7A9 /* FixtureCustomWidget.swift in Sources */,
 				611EB33303A07D6170120F04 /* FixtureProvider.swift in Sources */,
+				990D8B64CC3119763888F70A /* ScreenshotMode.swift in Sources */,
 				995BFAAF7CC0ED774D89C2F0 /* FleetHealthRollup.swift in Sources */,
 				536C0CAAA36E202DCA5DF77A /* HomarrBoardImporter.swift in Sources */,
 				BD0FF1D21F20E57071C2844E /* HomarrStatistics.swift in Sources */,
@@ -1379,6 +1387,7 @@
 				B3938CCDF6B4E16293C12316 /* DeploymentStore.swift in Sources */,
 				069B9694D7F91DC1EFECF544 /* FixtureCustomWidget.swift in Sources */,
 				2DCA9A6D85FBB9358CB633C2 /* FixtureProvider.swift in Sources */,
+				BEEF3CB2EE56494BA7225A7B /* ScreenshotMode.swift in Sources */,
 				A3AAAF260A4E91769E5CEF60 /* FleetHealthRollup.swift in Sources */,
 				A629DC12BAFA2395326A9D97 /* HomarrBoardImporter.swift in Sources */,
 				42AE0D49AF77C4C342DF8D55 /* HomarrStatistics.swift in Sources */,
@@ -1484,6 +1493,7 @@
 				3494461DB17369B3AD72EA30 /* DeploymentStore.swift in Sources */,
 				B09D8EEBA8DF9C3B08B009B6 /* FixtureCustomWidget.swift in Sources */,
 				3F8CDC405394DB20D862BC82 /* FixtureProvider.swift in Sources */,
+				23D7B0791302A8193C9A59DC /* ScreenshotMode.swift in Sources */,
 				B8C92C2661F927D50442E7F6 /* FleetHealthRollup.swift in Sources */,
 				57B77F467292298F42995F8C /* HomarrBoardImporter.swift in Sources */,
 				D5DA71EC312E372D8601DC9A /* HomarrStatistics.swift in Sources */,
@@ -1567,6 +1577,7 @@
 				7C5BEDEA6F0C434EE6F0E105 /* DeploymentStore.swift in Sources */,
 				252F05FACA851D58479FF3DC /* FixtureCustomWidget.swift in Sources */,
 				731B9C26E745FE87B6FB3D7F /* FixtureProvider.swift in Sources */,
+				3A2304E2B20A3C9FAECC2DEB /* ScreenshotMode.swift in Sources */,
 				C2C51E29CEA42FF0469562BA /* FleetHealthRollup.swift in Sources */,
 				566A1610C11E08CC0C467CF7 /* HomarrBoardImporter.swift in Sources */,
 				9ECCCAC8BB7B8B293A400370 /* HomarrStatistics.swift in Sources */,
@@ -1702,6 +1713,7 @@
 				A0CCE4D58B05DF0CB23DEDC3 /* DeploymentStore.swift in Sources */,
 				CD26DB180477D54C4210BC5B /* FixtureCustomWidget.swift in Sources */,
 				EB6FD6A32A2D2AB331DAE211 /* FixtureProvider.swift in Sources */,
+				042D34691999F275EB5CE50B /* ScreenshotMode.swift in Sources */,
 				798AD05A034E0E0CDDF1D31D /* FleetHealthRollup.swift in Sources */,
 				C60B7EA2E91232AF049A2652 /* HomarrBoardImporter.swift in Sources */,
 				38F8A5FB84324E7B0DBC70F6 /* HomarrStatistics.swift in Sources */,

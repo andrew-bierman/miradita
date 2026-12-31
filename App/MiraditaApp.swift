@@ -14,7 +14,11 @@ private extension Notification.Name {
 /// The data behind the window and, on the Mac, the menu bar. One instance, so nothing is fetched twice.
 @MainActor @Observable final class DashboardData {
     static let windowID = "main"
+    #if DEBUG
+    let store = DashboardStore(provider: ScreenshotScene.current?.provider ?? FixtureProvider(scenario: .atLaunch, now: Date()))
+    #else
     let store = DashboardStore(provider: FixtureProvider(scenario: .atLaunch, now: Date()))
+    #endif
     let operational: OperationalStore
     let session = BeszelSessionCoordinator(store: KeychainSessionTokenStore(synchronizable: DashboardSyncPolicy.keychainSyncEnabled(policy: .current, preferenceEnabled: UserDefaults.standard.bool(forKey: DashboardSyncPolicy.keychainSyncPreferenceKey))))
     var activeSourceIdentity = ""
@@ -371,6 +375,18 @@ struct DashboardView: View {
                 restoringSession = false
             }
             #if DEBUG
+            if let scene = ScreenshotScene.current {
+                if let data = try? scene.configuration.encoded() { configuration.apply(data) }
+                #if os(iOS)
+                if scene == .attention { selectedMobileTab = .attention }
+                #elseif os(macOS)
+                if scene == .attention { selectedSidebarItem = .attention }
+                #endif
+                await refreshHosts()
+                #if os(macOS)
+                await ScreenshotScene.captureOffscreenIfRequested()
+                #endif
+            }
             if policy.allows(.homepage), ProcessInfo.processInfo.arguments.contains("--import-homepage"), deployment.configuration.boardURL != nil {
                 do {
                     let board = try await sourceConnections.client.fetchConfiguredBoard(deployment: deployment.configuration)
@@ -397,23 +413,10 @@ struct DashboardView: View {
 
     @ViewBuilder private var rootNavigation: some View {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--screenshot-showcase") {
-            NavigationStack { HealthyDemoView() }
-        } else if ProcessInfo.processInfo.arguments.contains("--screenshot-host"), let first = store.hosts.first {
-            #if os(macOS)
-            NavigationSplitView {
-                List {
-                    ForEach(store.hosts) { host in
-                        Label(host.name, systemImage: "desktopcomputer")
-                    }
-                }
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230)
-            } detail: {
-                NavigationStack { HostDetailView(store: store, hostID: first.id) }
-            }
-            #else
+        if ScreenshotScene.current == .metrics, let first = store.hosts.first {
+            NavigationStack { HostMetricsDetail(host: first, isDemo: false) }
+        } else if ScreenshotScene.current == .host, let first = store.hosts.first {
             NavigationStack { HostDetailView(store: store, hostID: first.id) }
-            #endif
         } else {
             standardRootNavigation
         }
@@ -1125,7 +1128,10 @@ struct DashboardView: View {
         }
     }
     private func configuredSnapshot(_ card: DashboardConfiguration.Card) -> WidgetSnapshot {
-        DashboardCardSnapshotResolver.resolveSnapshot(
+        #if DEBUG
+        if let snapshot = ScreenshotScene.current?.snapshot(sourceID: card.binding.source, now: fixtureTime) { return snapshot }
+        #endif
+        return DashboardCardSnapshotResolver.resolveSnapshot(
             card: card,
             configuredSource: deployment.configuration.source(id: card.binding.source),
             operationalSnapshots: operational.snapshots,
@@ -1147,7 +1153,13 @@ struct DashboardView: View {
         Task { await refreshHosts() }
     }
 
-    private func useDemo() { store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true) }
+    private func useDemo() {
+        #if DEBUG
+        // Screenshot captures show the invented homelab as an ordinary connected hub.
+        if let scene = ScreenshotScene.current { return store.use(scene.provider, demo: false) }
+        #endif
+        store.use(FixtureProvider(scenario: scenario, now: Date()), demo: true)
+    }
 }
 #if os(iOS)
 /// Computers navigate rows into host history. NavigationSplitView keeps the list
@@ -1511,7 +1523,7 @@ struct HostHistoryView: View {
                         } else {
                             Chart {
                                 ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.cpu })) { point in
-                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)"))
+                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "CPU-\(point.segment)"), stacking: .unstacked)
                                         .interpolationMethod(.catmullRom)
                                         .foregroundStyle(by: .value("Metric", "CPU"))
                                         .opacity(0.14)
@@ -1521,7 +1533,7 @@ struct HostHistoryView: View {
                                         .foregroundStyle(by: .value("Metric", "CPU"))
                                 }
                                 ForEach(MetricSeries.oneMinutePoints(from: host.history, value: { $0.memory })) { point in
-                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)"))
+                                    AreaMark(x: .value("Time", point.date), y: .value("Percent", point.value), series: .value("Segment", "RAM-\(point.segment)"), stacking: .unstacked)
                                         .interpolationMethod(.catmullRom)
                                         .foregroundStyle(by: .value("Metric", "RAM"))
                                         .opacity(0.14)

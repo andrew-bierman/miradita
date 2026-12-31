@@ -4,7 +4,7 @@ Miradita brings your home server and service dashboards to Apple TV, iPhone, iPa
 
 [App Store](https://apps.apple.com/us/app/miradita/id6824043944) · Apple TV (tvOS 17+), iPhone, iPad, and Mac.
 
-![Miradita on Apple TV](docs/app-store/screenshots/apple-tv/01-dashboard.png)
+![Miradita on Apple TV](docs/app-store/screenshots/apple-tv/01-overview.png)
 
 ## What it does
 

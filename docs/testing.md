@@ -59,7 +59,7 @@ Keep credentials/private endpoints out of logs, screenshots and exported evidenc
 
 ## App Store screenshots
 
-Run `bash scripts/app_store_screenshots.sh` on a clean Mac test account with English as the system language, Xcode 26.5, the iOS simulator runtime, uv and Screen Recording access. Use an account with no saved Miradita sources or credentials. The script builds Release, creates temporary iPhone 17 Pro Max and iPad Pro 13-inch (M5) simulators, and captures a separate Mac window. The capture checks for the visible demo label, CPU and disk headings before framing. Review the sample data and framed PNGs in `docs/app-store/screenshots` before committing. Keep authenticated evidence private. The tvOS submission uses separate Apple TV assets outside the Cirque device frames.
+Run `bash scripts/app_store_screenshots.sh` on a Mac with Xcode 27, the iOS and tvOS simulator runtimes and uv. Pass target names (`iphone-6-9`, `ipad-13`, `apple-tv`, `macos`) to redo only some. It builds Debug with `--screenshot <scene>` data from `Sources/DashboardCore/ScreenshotMode.swift` (an invented homelab, compiled out of Release), creates and deletes its own simulators, and launches the Mac app hidden so it draws its window off every screen. Headlines, palette, sizes and scene order are in `scripts/screenshots.json`; framed PNGs land in `docs/app-store/screenshots`. Nothing is uploaded: App Store Connect changes only through the ASC submit workflow. Review every PNG before committing, and only show features the submitted build has.
 
 ## End-to-end tests
 
