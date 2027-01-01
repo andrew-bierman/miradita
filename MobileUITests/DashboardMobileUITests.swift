@@ -322,8 +322,10 @@ final class DashboardMobileUITests: XCTestCase {
         let field = app.textFields["deployment-board-url"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         reveal(field, in: app)
-        field.tap()
-        field.typeText("not a url\n")
+        // Tap past the text so a saved address can be deleted; typing after one makes a valid path.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        let saved = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: saved.count) + "not a url\n")
         let error = app.staticTexts["deployment-board-error"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
         // No scrolling: Save looked dead while the reason sat below the screen.
