@@ -409,6 +409,8 @@ struct DeploymentView: View {
     @State private var confirmReload = false
     @State private var showAdvanced = false
     @State private var saveError: String?
+    /// A refused board address, shown beside its field; the Source status section is a screen away.
+    @State private var boardError: String?
     #if os(macOS)
     @FocusState private var boardURLFocused: Bool
     #endif
@@ -475,13 +477,14 @@ struct DeploymentView: View {
                     #if !os(macOS)
                     .textInputAutocapitalization(.never).keyboardType(.URL)
                     #endif
+                if let error = boardError { Text(error).foregroundStyle(.orange).accessibilityIdentifier("deployment-board-error") }
                 Text("Use HTTP or HTTPS without embedded credentials. HTTP is unencrypted; enter credentials separately in Source credentials.").font(.caption).foregroundStyle(.secondary)
                 Button("Save board endpoint") {
                     saveBoardEndpoint()
                 }
                     .accessibilityIdentifier("deployment-save-board-url")
                     .disabled(!initialized)
-                if let error = store.error, error != saveError { Text(error).foregroundStyle(.orange) }
+                if let error = store.error, error != saveError, error != boardError { Text(error).foregroundStyle(.orange) }
             }
             Section {
                 Button(showAdvanced ? "Hide advanced source options" : "Advanced: source JSON") { showAdvanced.toggle() }
@@ -556,7 +559,7 @@ struct DeploymentView: View {
             Button("Cancel", role: .cancel) { }
         } message: { Text("This removes operational sources and the Homepage board endpoint from this device. Your dashboard layout and computer sign-in stay unchanged.") }
         .alert("Reload saved sources?", isPresented: $confirmReload) {
-            Button("Reload saved sources", role: .destructive) { saveError = nil; refreshDrafts(discardEdits: true) }
+            Button("Reload saved sources", role: .destructive) { saveError = nil; boardError = nil; refreshDrafts(discardEdits: true) }
             Button("Cancel", role: .cancel) { }
         } message: { Text("This replaces your unsaved source JSON and board endpoint entries with the saved values.") }
         .onAppear { refreshDrafts() }
@@ -568,9 +571,10 @@ struct DeploymentView: View {
         guard initialized, !connections.working else { return }
         let text = boardURL, expectedBoard = capturedBoardURL
         saveError = nil
+        boardError = nil
         Task {
             if await connections.saveBoardURL(text, expectedBoardURL: expectedBoard, deployment: store) { closeView() }
-            else { saveError = connections.error }
+            else { boardError = connections.error }
         }
     }
     private func closeView() {
