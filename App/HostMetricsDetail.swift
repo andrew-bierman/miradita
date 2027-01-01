@@ -139,38 +139,44 @@ struct HostMetricsDetail: View {
     }
 
     #if !os(tvOS)
+    /// One full-width column at accessibility text sizes, where a narrow tile breaks values apart.
     private var liveKPIStrip: some View {
-        let minTileWidth: CGFloat = typeSize.isAccessibilitySize ? 220 : 148
-        let columns = [GridItem(.adaptive(minimum: minTileWidth, maximum: 280), spacing: 12)]
+        let columns = [GridItem(.adaptive(minimum: 148, maximum: 280), spacing: 12)]
         return DashboardGlassContainer(spacing: 12) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                kpiTile(
-                    title: String(localized: "CPU", locale: locale),
-                    systemImage: "cpu",
-                    valueText: MetricFormatting.percent(host.cpu, locale: locale),
-                    percent: host.cpu
-                )
-                kpiTile(
-                    title: String(localized: "Memory", locale: locale),
-                    systemImage: "memorychip",
-                    valueText: MetricFormatting.percent(host.memory, locale: locale),
-                    percent: host.memory
-                )
-                kpiTile(
-                    title: String(localized: "Disk", locale: locale),
-                    systemImage: "internaldrive",
-                    valueText: MetricFormatting.percent(host.disk, locale: locale),
-                    percent: host.disk
-                )
-                kpiTile(
-                    title: String(localized: "Network", locale: locale),
-                    systemImage: "network",
-                    valueText: MetricFormatting.network(host.bytesPerSecond, locale: locale),
-                    percent: nil
-                )
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 12) { kpiTiles }
+            } else {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) { kpiTiles }
             }
         }
         .accessibilityIdentifier("detail-kpi-strip")
+    }
+
+    @ViewBuilder private var kpiTiles: some View {
+        kpiTile(
+            title: String(localized: "CPU", locale: locale),
+            systemImage: "cpu",
+            valueText: MetricFormatting.percent(host.cpu, locale: locale),
+            percent: host.cpu
+        )
+        kpiTile(
+            title: String(localized: "Memory", locale: locale),
+            systemImage: "memorychip",
+            valueText: MetricFormatting.percent(host.memory, locale: locale),
+            percent: host.memory
+        )
+        kpiTile(
+            title: String(localized: "Disk", locale: locale),
+            systemImage: "internaldrive",
+            valueText: MetricFormatting.percent(host.disk, locale: locale),
+            percent: host.disk
+        )
+        kpiTile(
+            title: String(localized: "Network", locale: locale),
+            systemImage: "network",
+            valueText: MetricFormatting.network(host.bytesPerSecond, locale: locale),
+            percent: nil
+        )
     }
 
     private func kpiTile(
@@ -189,7 +195,7 @@ struct HostMetricsDetail: View {
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .foregroundStyle(accent ?? .primary)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
             if percent != nil {
                 MetricUtilizationBar(percent: percent, height: 4)
                     .equatable()
@@ -335,7 +341,7 @@ struct HostMetricsDetail: View {
                     #endif
                 }
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) {
+                    AxisMarks(values: .automatic(desiredCount: typeSize.isAccessibilitySize ? 2 : 5)) {
                         AxisGridLine()
                         AxisTick()
                         AxisValueLabel(format: showsDates ? .dateTime.month(.abbreviated).day().locale(locale) : .dateTime.hour().minute().locale(locale))
